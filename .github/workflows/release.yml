@@ -43,17 +43,53 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  build:
+  validate:
     needs: identity
     uses: ./.github/workflows/validate.yml
-    with:
-      version: ${{ needs.identity.outputs.version }}
     permissions:
       contents: read
 
+  hip-bundle:
+    needs: [identity, validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    # No self-hosted runner, GPU devices, host mounts or release credentials.
+    container:
+      image: quay.io/fedora/fedora@sha256:6bb66dcc2bbdd683cd2dce170f5696e1e7544b863d6d9391e5348f2c908f7dfa # Fedora 44 amd64
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      VERSION: ${{ needs.identity.outputs.version }}
+    steps:
+      - name: Provision disposable builder (never the operator's host)
+        run: >-
+          dnf install -y git gcc gcc-c++ cmake ninja-build python3 binutils
+          rocm-hip-devel rocblas-devel hipblas-devel rocm-device-libs
+          rocm-comgr-devel rocm-clang-devel numactl-devel libdrm-devel
+          elfutils-libelf-devel libcurl-devel openssl-devel libzstd-devel
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Reconstruct the pinned ROCr repair and exercise its policy regression
+        run: bash ci/prepare-rocr.sh "$RUNNER_TEMP/rocr-source"
+      - name: Compile both HIP engines, adapter and repaired ROCr; assemble source and binary assets
+        run: python3 -B ci/build_release.py --version "$VERSION" --rocr "$RUNNER_TEMP/rocr-source" --work "$RUNNER_TEMP/release-build"
+      - name: Verify every asset checksum
+        working-directory: ${{ runner.temp }}/release-build/dist
+        run: sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-bundles
+          path: ${{ runner.temp }}/release-build/dist/*
+          if-no-files-found: error
+          retention-days: 30
+
   draft:
     if: github.event_name == 'push'
-    needs: [identity, build]
+    needs: [identity, hip-bundle]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

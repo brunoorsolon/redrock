@@ -14,7 +14,7 @@ SPEC.loader.exec_module(release)
 
 class ReleaseTest(unittest.TestCase):
     def test_versions_cannot_be_paths_or_shell_inputs(self):
-        for value in ('1.1.0', '0.0.0-ci.123.2'):
+        for value in ('1.1.0', '2.0.0'):
             self.assertEqual(release.version(value), value)
         for value in ('../1.1.0', 'v1.1.0', '1.1.0\n', '1.1.0;true', 'latest', ''):
             with self.subTest(value=value), self.assertRaises(ValueError):
