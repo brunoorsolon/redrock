@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# CPU-only checks; the fake engine tests protocol behavior, not model quality.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+build=${1:?usage: ci/validate.sh BUILD_DIRECTORY}
+export PYTHONDONTWRITEBYTECODE=1
+python3 "$root/tools/redrock.py" check
+python3 -m unittest discover -s "$root/tools" -p 'test_*.py'
+cmake -S "$root" -B "$build" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$build/bin" \
+  -DSTRATA_PORTABLE=ON -DSTRATA_BUILD_TESTS=ON -DSTRATA_BUILD_CONVERSATION_TESTS=ON \
+  -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_ENABLE_HIP=OFF -DSTRATA_FRONTEND=ON \
+  -DGGML_NATIVE=OFF -DGGML_CPU_KLEIDIAI=OFF -DGGML_OPENMP_FETCH=OFF \
+  -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
+cmake --build "$build" --parallel 2
+cmake --build "$build" --parallel 2 --target engine_test literals_test picture_cache_test hy4_sampling_test
+# These two require a private full expert pack; they remain part of attended model validation.
+ctest --test-dir "$build" --output-on-failure --no-tests=error --timeout 120 --parallel 2 \
+  --exclude-regex '^(expert_parity|pool_test)$'
+"$build/bin/engine_test" "$root/frontend/tests/fake-engine.py"
+for test in literals_test picture_cache_test hy4_sampling_test; do
+  "$build/bin/$test"
+done
+timeout 180 bash "$root/frontend/tests/e2e.sh" "$build/bin/unbiased-strata"
