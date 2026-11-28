@@ -78,7 +78,8 @@ else:
 
     def commit(self, repo):
         self.git(repo, "add", ".")
-        self.git(repo, "commit", "-m", "Fixture source")
+        self.git(repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@invalid",
+                 "-c", "commit.gpgsign=false", "commit", "-m", "Fixture source")
 
     def test_candidate_contains_only_selected_engine_metadata_and_licenses(self):
         redrock.build_candidate(self.args)
