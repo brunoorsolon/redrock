@@ -1,5 +1,7 @@
 # Models and backends
 
+> **Inherited upstream reference, not Redrock setup or API documentation.** The installers (`setup.sh`, `setup.py`, `START-HERE.bat`), Python CLI (`polystrata.py`), model registry/switching endpoints (`/api/models*`) and web UI described below were removed from Redrock. Do not run these historical installation instructions. Use the [Redrock README](../README.md) for supported preparation/build/serving, the [engine token protocol](PROTOCOL.md) for integration, and the linked release/qualification records for actual support claims. The upstream technical discussion and measurements below are preserved as historical reference, not Redrock validation.
+
 PolyStrata runs more than one model family. This page says which, how the engine is put together so that it can,
 how a model is recognized, how to add one, and how to change the model that answers.
 
