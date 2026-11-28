@@ -14,7 +14,9 @@ cmake -S "$root" -B "$build" -G Ninja \
   -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
 cmake --build "$build" --parallel 2
 cmake --build "$build" --parallel 2 --target engine_test literals_test picture_cache_test hy4_sampling_test
-ctest --test-dir "$build" --output-on-failure --no-tests=error --timeout 120 --parallel 2
+# These two require a private full expert pack; they remain part of attended model validation.
+ctest --test-dir "$build" --output-on-failure --no-tests=error --timeout 120 --parallel 2 \
+  --exclude-regex '^(expert_parity|pool_test)$'
 for test in engine_test literals_test picture_cache_test hy4_sampling_test; do
   "$build/bin/$test"
 done

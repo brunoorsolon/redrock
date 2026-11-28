@@ -38,6 +38,13 @@ class Policy(unittest.TestCase):
         self.assertIsNone(G.judge("?act_quant_q8_1@cpu@kernels@strata@@YAXPEBMHAEAUActQ@123@@Z",
                                   "strata_kernels_cpu:expert.cpp.obj", "", False, False, False))
 
+    def test_guarded_iq_and_tq_entries_but_not_their_probes_are_allowed(self):
+        for name, obj in (("iq512x_rows", "iq_avx512.cpp.o"), ("tq_rows_avx512", "tq_avx512.cpp.o")):
+            self.assertIsNone(G.judge(name + "(int)", obj, "", False, False, True))
+            self.assertIsNotNone(G.judge(name + "(int)", obj, "", False, True, True))
+        self.assertIsNotNone(G.judge("tq_isa_ok(int)", "tq_avx512.cpp.o", "", False, False, True))
+        self.assertIsNotNone(G.judge("iq512x_supported(int)", "iq_avx512.cpp.o", "", False, False, True))
+
     def test_the_probe_must_not_be_wide(self):
         self.assertIsNotNone(G.judge("?cpu_features@cpu@kernels@strata@@YA?AUCpuFeatures@123@XZ",
                                      "strata_kernels_cpu:expert.cpp.obj", "", False, False, False))
