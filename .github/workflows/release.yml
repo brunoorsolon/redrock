@@ -1,17 +1,17 @@
 name: release
 
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Candidate version, X.Y.Z (build artifacts only; no tag or release is created)'
+      tag:
+        description: 'Existing published release to build or repair, e.g. v1.1.0'
         required: true
         type: string
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 permissions:
@@ -22,30 +22,37 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Require a version and, for publication, an annotated tag on main
+      - name: Resolve the published release, accepting lightweight and annotated tags
         id: version
         env:
-          REQUESTED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           set -euo pipefail
-          version="$REQUESTED_VERSION"
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            version="${GITHUB_REF_NAME#v}"
-            test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
-            git merge-base --is-ancestor HEAD origin/main
-          fi
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+          jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false' "$RUNNER_TEMP/release.json"
+          commit=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          printf 'tag=%s\nversion=%s\ncommit=%s\n' "$TAG" "${TAG#v}" "$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ steps.version.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the pinned release commit to belong to main
+        run: git merge-base --is-ancestor HEAD origin/main
 
   validate:
     needs: identity
     uses: ./.github/workflows/validate.yml
+    with:
+      source-ref: ${{ needs.identity.outputs.commit }}
     permissions:
       contents: read
 
@@ -71,6 +78,7 @@ jobs:
           elfutils-libelf-devel libcurl-devel openssl-devel libzstd-devel
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ needs.identity.outputs.commit }}
           submodules: recursive
           persist-credentials: false
       - name: Reconstruct the pinned ROCr repair and exercise its policy regression
@@ -87,33 +95,27 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  draft:
-    if: github.event_name == 'push'
+  upload:
     needs: [identity, hip-bundle]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      # This job never checks out or executes candidate code with a write token.
+      # Use the workflow's reviewed uploader, not executable code from the release artifacts.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: pipeline
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-bundles
           path: assets
-      - name: Verify and stage an immutable draft; never overwrite an existing release
+      - name: Upload only missing assets to the existing release and verify their digests
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          cd assets
-          sha256sum --check SHA256SUMS
-          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
-          CI-built HIP/gfx1201 candidates: strata, strata-ik2, the matching headless adapter and repaired ROCr, plus complete pinned sources, build/runtime manifests and SHA256SUMS.
-
-          UNQUALIFIED BUILD: CPU/protocol checks and compilation do not establish hardware/model acceptance. Historical qualification does not apply automatically to these new payloads. Before publishing this draft, record affected qualification and human acceptance of these exact asset digests. Do not rebuild or replace assets after qualification.
-
-          Runtime prerequisites are inventoried, not bundled system libraries. No installation, activation or model download is performed. The generated redrock-build-candidate/1 manifest is build provenance, not the qualified v1.0.0 manifest contract expected by current Kopernik.
-          EOF
-          gh release create "$TAG" ./* --verify-tag --draft --title "Redrock $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          TAG: ${{ needs.identity.outputs.tag }}
+          SOURCE_COMMIT: ${{ needs.identity.outputs.commit }}
+        run: python3 pipeline/ci/publish_release.py --repo "$GH_REPO" --tag "$TAG" --commit "$SOURCE_COMMIT" --directory assets
