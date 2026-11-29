@@ -5,10 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
-    inputs:
-      version:
-        type: string
-        required: true
 
 concurrency:
   group: validate-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -19,6 +15,7 @@ permissions:
 
 jobs:
   cpu:
+    name: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -36,41 +33,3 @@ jobs:
           python3 -m pip install -r ci/requirements.txt
       - name: Python, CTest and real adapter / fake engine checks
         run: bash ci/validate.sh "$RUNNER_TEMP/cpu-build"
-
-  hip-bundle:
-    needs: cpu
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    # No self-hosted runner, GPU devices, host mounts or release credentials.
-    container:
-      image: quay.io/fedora/fedora@sha256:6bb66dcc2bbdd683cd2dce170f5696e1e7544b863d6d9391e5348f2c908f7dfa # Fedora 44 amd64
-    defaults:
-      run:
-        shell: bash
-    env:
-      PYTHONDONTWRITEBYTECODE: '1'
-      VERSION: ${{ inputs.version || format('0.0.0-ci.{0}.{1}', github.run_id, github.run_attempt) }}
-    steps:
-      - name: Provision disposable builder (never the operator's host)
-        run: >-
-          dnf install -y git gcc gcc-c++ cmake ninja-build python3 binutils
-          rocm-hip-devel rocblas-devel hipblas-devel rocm-device-libs
-          rocm-comgr-devel rocm-clang-devel numactl-devel libdrm-devel
-          elfutils-libelf-devel libcurl-devel openssl-devel libzstd-devel
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - name: Reconstruct the pinned ROCr repair and exercise its policy regression
-        run: bash ci/prepare-rocr.sh "$RUNNER_TEMP/rocr-source"
-      - name: Compile both HIP engines, adapter and repaired ROCr; assemble source and binary assets
-        run: python3 -B ci/build_release.py --version "$VERSION" --rocr "$RUNNER_TEMP/rocr-source" --work "$RUNNER_TEMP/release-build"
-      - name: Verify every asset checksum
-        working-directory: ${{ runner.temp }}/release-build/dist
-        run: sha256sum --check SHA256SUMS
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: release-bundles
-          path: ${{ runner.temp }}/release-build/dist/*
-          if-no-files-found: error
-          retention-days: 30

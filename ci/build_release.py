@@ -35,8 +35,8 @@ def write_json(path, value):
 
 
 def version(value):
-    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-ci\.[0-9]+\.[0-9]+)?', value):
-        raise ValueError('Expected X.Y.Z or X.Y.Z-ci.RUN.ATTEMPT')
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', value):
+        raise ValueError('Expected X.Y.Z')
     return value
 
 
