@@ -72,7 +72,7 @@ jobs:
     steps:
       - name: Provision disposable builder (never the operator's host)
         run: >-
-          dnf install -y git gcc gcc-c++ cmake ninja-build python3 binutils
+          dnf install -y git gcc gcc-c++ cmake ninja-build python3 binutils xxd
           rocm-hip-devel rocblas-devel hipblas-devel rocm-device-libs
           rocm-comgr-devel rocm-clang-devel numactl-devel libdrm-devel
           elfutils-libelf-devel libcurl-devel openssl-devel libzstd-devel
