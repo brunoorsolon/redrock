@@ -81,6 +81,10 @@ jobs:
           ref: ${{ needs.identity.outputs.commit }}
           submodules: recursive
           persist-credentials: false
+      - name: Trust only the runner-owned checkout paths inside this disposable container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE/third_party/llama.cpp"
       - name: Reconstruct the pinned ROCr repair and exercise its policy regression
         run: bash ci/prepare-rocr.sh "$RUNNER_TEMP/rocr-source"
       - name: Compile both HIP engines, adapter and repaired ROCr; assemble source and binary assets
