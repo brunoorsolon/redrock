@@ -259,6 +259,36 @@ int main(int argc, char** argv) {
               "an inconsistent ssm.inner_size is refused");
     }
     {
+        Dims no_mtp = kTiny36;
+        no_mtp.block_count = 4;
+        no_mtp.nextn = 0;
+        auto kv = metadata("qwen35moe", no_mtp, 16);
+        const fs::path model = d.path / "q36-no-mtp.gguf";
+        strata::core::ModelGeometry g;
+        int64_t k = 0;
+        std::string err;
+        fixture::write(model, kv, {});
+        check(geometry_of(model, g, k, err) && g.n_layers == 4 && g.n_mtp_layers == 0,
+              "an explicit zero MTP count keeps all trunk layers");
+        for (auto it = kv.begin(); it != kv.end(); ++it)
+            if (it->key == "qwen35moe.nextn_predict_layers") { kv.erase(it); break; }
+        fixture::write(model, kv, {});
+        const bool ok = geometry_of(model, g, k, err);
+        check(ok && g.n_layers == 4 && g.n_mtp_layers == 0, "an absent MTP count means no MTP layers");
+        if (ok) {
+            fixture::write(model, kv, tensors_of(g));
+            check(strata::core::check_gguf_layout(strata::GgufModel({model.string()}), g, err),
+                  "a complete no-MTP file passes layout without draft tensors");
+        }
+        for (const Kv invalid : {fixture::str("qwen35moe.nextn_predict_layers", "zero"),
+                                 fixture::u32("qwen35moe.nextn_predict_layers", no_mtp.block_count)}) {
+            auto bad = kv;
+            bad.push_back(invalid);
+            fixture::write(model, bad, {});
+            check(!geometry_of(model, g, k, err), "an invalid explicit MTP count remains refused");
+        }
+    }
+    {
         // the layout tables
         check(layout_error(d.path, "qwen35moe", kTiny36, 16, nullptr).empty(),
               "a complete qwen35moe file passes its layout (incl. the nextn MTP block)");
