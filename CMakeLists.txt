@@ -311,6 +311,11 @@ if(STRATA_BUILD_TESTS)
   add_executable(gguf_geometry_test tests/core/gguf_geometry_test.cpp)
   target_link_libraries(gguf_geometry_test PRIVATE strata_artifact)
   add_test(NAME gguf_geometry_test COMMAND gguf_geometry_test)
+  # Select Qwen4 only in the host contract test; no engine or package uses this define yet.
+  add_executable(qwen4_geometry_test tests/core/gguf_geometry_test.cpp)
+  target_link_libraries(qwen4_geometry_test PRIVATE strata_artifact)
+  target_compile_definitions(qwen4_geometry_test PRIVATE STRATA_GEOMETRY_QWEN4)
+  add_test(NAME qwen4_geometry_test COMMAND qwen4_geometry_test)
 
   # the hipBLASLt tuning header's architecture gate: RDNA4 siblings share solution IDs, RDNA3 siblings share
   # theirs, cross-family pairs and version mismatches stay rejected (synthetic tables: no model, no GPU)
