@@ -171,17 +171,28 @@ else:
         self.args.engine = "fixture-engine"
         outside = self.base / "outside-source"
         outside.mkdir()
-        recipe = redrock.Recipe(source=outside, targets=("fixture-engine",), outputs=("fixture-engine",))
-        with patch.dict(redrock.RECIPES, {"fixture-engine": lambda args: recipe}):
-            with self.assertRaisesRegex(RuntimeError, "inside the Redrock checkout"):
-                redrock.build_candidate(self.args)
-        self.assertFalse(self.args.candidate.exists())
+        link = self.root / "linked-source"
+        link.symlink_to(outside, target_is_directory=True)
+        for source in (outside, link):
+            recipe = redrock.Recipe(source=source, targets=("fixture-engine",), outputs=("fixture-engine",))
+            with patch.dict(redrock.RECIPES, {"fixture-engine": lambda args: recipe}):
+                with self.assertRaisesRegex(RuntimeError, "inside the Redrock checkout"):
+                    redrock.build_candidate(self.args)
+            self.assertFalse(self.args.candidate.exists())
+        link.unlink()
         recipe = redrock.Recipe(source=self.root, targets=("fixture-engine",), outputs=("fixture-engine",),
                                 defines=(("STRATA_FRONTEND", "ON"),))
         with patch.dict(redrock.RECIPES, {"fixture-engine": lambda args: recipe}):
             with self.assertRaisesRegex(RuntimeError, "shared build flag"):
                 redrock.build_candidate(self.args)
         self.assertFalse(self.args.candidate.exists())
+
+    def test_missing_inkling_documents_retain_incomplete_candidate(self):
+        self.args.engine = "strata-ik2"
+        with self.assertRaises(FileNotFoundError), contextlib.redirect_stderr(io.StringIO()):
+            redrock.build_candidate(self.args)
+        self.assertTrue((self.args.candidate / "INCOMPLETE").exists())
+        self.assertFalse((self.args.candidate / "runtime/share/redrock/build.json").exists())
 
     def test_inkling_rejects_other_backend_or_architecture_before_creating_candidate(self):
         self.args.engine = "strata-ik2"

@@ -23,6 +23,7 @@ class Recipe:
     outputs: tuple
     defines: tuple = ()
     documents: tuple = ()
+    document_dirs: tuple = ()
 
 
 def run(args, cwd=ROOT, env=None):
@@ -87,7 +88,7 @@ def build_environment():
         "PATH", "HOME", "TMPDIR", "LD_LIBRARY_PATH", "CUDA_PATH", "ROCM_PATH", "HIP_PATH"}} | {"LC_ALL": "C"}
 
 
-def _engine_recipe(args, defines, documents=()):
+def _engine_recipe(args, defines, documents=(), document_dirs=()):
     sidecar = (("strata_kq", "libstrata_kq.so"),) if args.backend == "cuda" else ()
     return Recipe(
         source=ROOT,
@@ -95,6 +96,7 @@ def _engine_recipe(args, defines, documents=()):
         outputs=(args.engine,) + tuple(output for _, output in sidecar),
         defines=defines,
         documents=documents,
+        document_dirs=document_dirs,
     )
 
 
@@ -113,8 +115,9 @@ def strata_ik2_recipe(args):
         "docs/INKLING_MINI_HIP.md", "docs/KERNEL_POLICY.md",
         "docs/qualification/inkling-mini-hip-inputs.json",
         "docs/qualification/inkling-mini-hip-qualification.json",
-    ) + tuple(str(path.relative_to(ROOT)) for path in sorted((ROOT / "docs/qualification/inkling-mini-hip").iterdir()))
-    return _engine_recipe(args, (("STRATA_BUILD_IK2", "ON"),), documents)
+    )
+    return _engine_recipe(args, (("STRATA_BUILD_IK2", "ON"),), documents,
+                          document_dirs=("docs/qualification/inkling-mini-hip",))
 
 
 RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe}
@@ -170,7 +173,8 @@ def build_candidate(args):
     require(args.arch in TARGETS[args.backend],
             f"Architecture {args.arch!r} is not a Redrock {args.backend} target; choose {TARGETS[args.backend]}.")
     recipe = RECIPES[args.engine](args)
-    require(recipe.source.is_relative_to(ROOT),
+    source = recipe.source.resolve()
+    require(source.is_relative_to(ROOT.resolve()),
             "Engine recipe source must stay inside the Redrock checkout for shared provenance checks.")
     require(args.jobs > 0, "--jobs must be positive.")
     candidate = args.candidate.expanduser().resolve()
@@ -189,7 +193,7 @@ def build_candidate(args):
     incomplete = candidate / "INCOMPLETE"
     incomplete.write_text("Not an installation: configure/build/package must complete successfully.\n")
     try:
-        subprocess.run([cmake, "-S", str(recipe.source), "-B", str(build), *flags], env=environment, check=True)
+        subprocess.run([cmake, "-S", str(source), "-B", str(build), *flags], env=environment, check=True)
         require(identity() == provenance, "Source identity changed during configuration.")
         subprocess.run([cmake, "--build", str(build), "--parallel", str(args.jobs), "--target", *recipe.targets],
                        env=environment, check=True)
@@ -203,6 +207,8 @@ def build_candidate(args):
         metadata.mkdir(parents=True)
         licenses(metadata / "licenses")
         documents = ["README.md", "UPSTREAM.md", *recipe.documents]
+        for directory in recipe.document_dirs:
+            documents.extend(str(path.relative_to(ROOT)) for path in sorted((ROOT / directory).iterdir()))
         for name in documents:
             target = metadata / name
             target.parent.mkdir(parents=True, exist_ok=True)
