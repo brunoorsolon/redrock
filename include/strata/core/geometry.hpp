@@ -64,7 +64,9 @@ struct ModelGeometry {
     int64_t ple_conv = 0;          ///< ple.conv_kernel
     int64_t ple_ngram = 0;         ///< ple.ngram_size (2 through this order)
     int64_t ple_heads = 0;         ///< ple.heads_per_ngram
-    constexpr int64_t ple_row_width() const { return ple_layer < 0 ? 0 : n_embd / ((ple_ngram - 1) * ple_heads); }
+    constexpr int64_t ple_row_width() const {
+        return ple_layer < 0 || ple_ngram < 2 || ple_heads < 1 ? 0 : n_embd / (ple_ngram - 1) / ple_heads;
+    }
 
     constexpr bool has_indexer() const { return idx_q_heads > 0; }              ///< false: dense attention only
     constexpr bool has_hyper_connections() const { return hc > 0; }             ///< false: plain pre-norm residual
@@ -78,7 +80,7 @@ struct ModelGeometry {
 /// No packaged engine selects this yet. Existing kernel static_asserts still guard their own fixed shapes.
 #if defined(STRATA_GEOMETRY_QWEN4)
 inline constexpr bool kQwen4Trunk = true;
-// Dimensions checked against Qwen's pinned config and Strata's q4_lite.hpp (see the T2 assessment).
+// Sources and immutable revisions: docs/qualification/qwen4-r9700-assessment.md (T2).
 // Unlike the published model, this target expects the prepared trunk without blk.40.
 inline constexpr ModelGeometry kCompiledGeometry = [] {
     ModelGeometry g;

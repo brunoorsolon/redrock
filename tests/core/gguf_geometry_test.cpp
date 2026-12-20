@@ -172,47 +172,43 @@ void qwen4_trunk(const fs::path& dir) {
     for (const Kv& v : {bools(p + "attention.recurrent_layers", std::vector<uint64_t>(40, 1)),
                         u32s(p + "attention.compress_ratios", std::vector<uint64_t>(40, 0)),
                         u32s(p + "attention.compress_ratios", ratios(41, 4, 4)),
+                        bools(p + "attention.compress_ratios", ratios(40, 4, 1)),
                         u32s(p + "rope.dimension_sections", {10, 11, 11, 0}), u32(p + "expert_count", 384),
+                        f32(p + "ssm.inner_size", 4096.0f),
                         u32(p + "embedding_length_per_layer_input", 160), u32(p + "nextn_predict_layers", 1),
                         u16("split.count", 2)})
         check(has(run(dir, with(keys, v.key, &v)).guard, v.key.c_str()), "refuses incompatible " + v.key);
 
-    // Exercise the same tensor-directory guard on small payloads, with independent checks of real dimensions.
-    const auto layer = layer_tensors(kCompiledGeometry, 1);
-    for (const auto* name : {"attn_qkv.weight", "ple_key.weight"}) {
-        const auto it = std::find_if(layer.begin(), layer.end(), [&](const TensorWant& w) { return w.name == name; });
-        check(it != layer.end() && it->shape == std::vector<int64_t>{2048, 8192}, std::string(name) + " shape");
-    }
-    ModelGeometry tiny = r.g;
-    tiny.n_layers = 4;
-    tiny.n_embd = 8;
-    tiny.n_vocab = 16;
-    tiny.n_head = 2;
-    tiny.n_head_kv = 1;
-    tiny.head_dim = 4;
-    tiny.n_expert = 4;
-    tiny.n_ff = tiny.n_ff_shexp = 8;
-    tiny.ssm_state_size = tiny.idx_key_dim = 4;
-    tiny.ssm_value_dim = 8;
-    tiny.ssm_conv_channels = 16;
-    tiny.ssm_k_heads = 1;
-    tiny.ssm_v_heads = 2;
-    tiny.hc_lr = 4;
+    if (!r.guard.empty()) return;
+    // Sparse payloads let the directory exercise full dimensions without allocating model weights.
     std::vector<Tensor> tensors;
     auto add = [&](const std::string& name, const TensorWant& w) {
-        const auto& shape = w.reshaped.empty() ? w.shape : w.reshaped;
-        tensors.push_back({name, {shape.begin(), shape.end()}});
+        tensors.push_back({name, {w.shape.begin(), w.shape.end()}});
     };
-    for (const auto& w : global_tensors(tiny)) add(w.name, w);
-    for (int l = 0; l < tiny.n_layers; ++l)
-        for (const auto& w : layer_tensors(tiny, l)) add("blk." + std::to_string(l) + "." + w.name, w);
-    auto layout = [&](const std::vector<Tensor>& ts) {
-        write(model, keys, ts);
+    for (const auto& w : global_tensors(r.g)) add(w.name, w);
+    for (int l = 0; l < r.g.n_layers; ++l)
+        for (const auto& w : layer_tensors(r.g, l)) add("blk." + std::to_string(l) + "." + w.name, w);
+    auto layout = [&](const std::vector<Tensor>& ts, uint64_t cut = 0) {
+        write(model, keys, ts, cut, true);
         std::string err;
-        check_gguf_layout(strata::GgufModel({model.string()}), tiny, err);
+        check_gguf_layout(strata::GgufModel({model.string()}), r.g, err);
         return err;
     };
-    check(layout(tensors).empty(), "a complete split-projection trunk directory accepts reshape-equivalent norms and PLE conv");
+    check(layout(tensors).empty(), "a complete selected-shape split-projection trunk directory passes");
+    // Independent shapes from the T2 contract and the pinned model loader, in GGUF order.
+    for (const Tensor& want : std::vector<Tensor>{
+             {"blk.0.attn_qkv.weight", {2048, 8192}}, {"blk.0.attn_gate.weight", {2048, 4096}},
+             {"blk.3.attn_q.weight", {2048, 8192}}, {"blk.39.attn_v.weight", {2048, 512}},
+             {"blk.39.indexer.q_proj.weight", {2048, 512}}, {"blk.39.ffn_down_exps.weight", {512, 2048, 256}},
+             {"blk.1.ple_key.weight", {2048, 8192}}, {"blk.1.ple_value.weight", {2048, 2048}},
+             {"blk.1.ple_conv1d.weight", {4, 1, 8192}}, {"blk.1.ple_norm_conv.weight", {2048, 4}},
+             {"blk.1.hc_ffn_norm.weight", {2048, 4}}, {"output_hc_norm.weight", {2048, 4}}}) {
+        const auto it = std::find_if(tensors.begin(), tensors.end(), [&](const Tensor& t) { return t.name == want.name; });
+        check(it != tensors.end(), "selected directory requires " + want.name);
+        if (it != tensors.end()) *it = want;
+    }
+    check(layout(tensors).empty(), "the pinned Qwen4 tensor dimensions and reshape-equivalent encodings pass");
+    check(has(layout(tensors, 1), tensors.back().name.c_str()), "refuses a truncated tensor payload");
     for (const auto* name : {"blk.0.attn_qkv.weight", "blk.1.ple_value.weight", "blk.3.indexer.k_proj.weight"}) {
         auto bad = tensors;
         auto it = std::find_if(bad.begin(), bad.end(), [&](const Tensor& t) { return t.name == name; });
