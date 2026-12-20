@@ -1,0 +1,28 @@
+Qwen4 pre-tokenizer: Qwen3.5 splitting with whole-piece vocabulary hits
+
+Backport of the src/llama-vocab.cpp hunk of ggml-org/llama.cpp PR #33626
+("model: qwen4", Xuan-Son Nguyen), merged as
+74e7f44650e264c311e777cd894e24f9847dc050 (MIT, Copyright (c) 2023-2026 The
+ggml authors). Only this vocabulary hunk is taken; the PR's converter,
+model-graph, chat-parser and server changes are not part of this patch.
+
+Applies to robertkarl/llama.cpp db1f382bb25f9cc481893105dbead09c86a52f01
+through `python3 tools/redrock.py qwen4-source`, which applies it to a
+separate exported copy, never to the submodule. Redrock issue #29.
+
+diff --git a/src/llama-vocab.cpp b/src/llama-vocab.cpp
+index e038637..18457bf 100644
+--- a/src/llama-vocab.cpp
++++ b/src/llama-vocab.cpp
+@@ -2266,6 +2266,11 @@ void llama_vocab::impl::load(llama_model_loader & ml, const LLM_KV & kv) {
+                     tokenizer_pre == "qwen35") {
+                 pre_type = LLAMA_VOCAB_PRE_TYPE_QWEN35;
+                 clean_spaces = false;
++            } else if (
++                    tokenizer_pre == "qwen4") {
++                pre_type = LLAMA_VOCAB_PRE_TYPE_QWEN35;
++                ignore_merges = true;
++                clean_spaces = false;
+             } else if (
+                 tokenizer_pre == "stablelm2") {
+                 pre_type = LLAMA_VOCAB_PRE_TYPE_STABLELM2;
