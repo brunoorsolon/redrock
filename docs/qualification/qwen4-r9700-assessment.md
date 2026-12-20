@@ -57,6 +57,25 @@ Prefer the first shard's embedded tokenizer/template (bound by the shard SHA), c
 
 The llama.cpp reference template at the assessed merge has SHA-256 `50383841da44f207c2963a785171af043576cd160e905140878537cf72dd4e78`; it is not identical to Qwen compat and neither hash describes the uninspected GGUF metadata. At authorized intake, validate full input hashes, inspect both GGUF headers and record the embedded template/vocab identities. Freeze deterministic trunk GGUF, native expert/projection pack and, only if needed, an explicit vocab/template derivative. Each output gets a byte size, SHA-256, source tensor/metadata mapping, tool/dependency versions and effective arguments. Record the BF16 sidecar unchanged, all dropped or widened tensors and any ordering-only uniform profile; no derived hashes or sizes exist yet. Keep preparation an explicit offline step; neither build nor serving downloads or prepares model inputs.
 
+## T9: Offline preparation
+
+Use this only after separately authorized intake of the exact two local GGUFs above. Keep them immutable during preparation. Use CPython 3.11 with the offline wheels in [`tools/requirements.txt`](../../tools/requirements.txt) (PyYAML is imported by the pinned `gguf-py`; retain its MIT notice). The tool uses the clean `third_party/llama.cpp/gguf-py` checkout at the gitlink above, or an explicit `STRATA_GGUF_PY` pointing to that same revision in a separate checkout. It never fetches files.
+
+```sh
+python3 tools/prepare_qwen4.py \
+  --gguf /models/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
+  --ple-gguf /models/ngram/Qwen4-35B-A3B-ngram-BF16.gguf \
+  --out /candidate-work/qwen4-prepared
+```
+
+Pass the original BF16 file directly; the sibling shard alias is only for split discovery in consumers that need it. The output parent must exist and the output directory must not. The tool checks both input sizes and full SHA-256 values before writing, verifies the split and fused tensor layout, and budgets the incremental disk use for the trunk and pack on the destination with a 32 GiB free-space reserve. Keep the output outside any active model or installation directory. `preparation.json` is written last; a directory without it is not a completed preparation.
+
+The trunk GGUF preserves the quantized bytes of retained tensors, with fused projections split by contiguous output rows and the in-file MTP block omitted. The pack indexes expert bytes in the trunk rather than duplicating them in `experts.bin`. The manifest records file identities, input-to-trunk tensor dimensions and source row ranges, metadata edits, and the unchanged BF16 table (`[128, 160003584]` in GGUF dimension order, 256 bytes/row, trunk layer 1). In the pack, `conversions.json` names the tensors whose encoding changed, including quantized hyper-connection projections widened to BF16 and the PLE convolution narrowed to F16. These conversions do not make the pack byte-identical to the source GGUF.
+
+For the future Qwen4 runtime candidate, use `trunk.gguf` for both `--native` and `--native-dense-gguf`, `pack/` for `--pack`, and the unchanged source table for `--ple-gguf`. The explicit dense input prevents the table from being appended to the dense source list. Keep MTP omitted. The trunk carries the embedded vocabulary and template; pack extraction is not Qwen4 tokenization or chat-template parity. The current engine's geometry, expert encodings and PLE path still need the adaptation and target evidence identified above. Preparation alone does not establish support or qualification.
+
+The split layout adapts the MIT [Strata splitter at `e654c315`](https://github.com/Niko1221/Strata/blob/e654c31512de7dce66cd767c210ffb28d8e26fb9/terminal/tools/qwen4_split_gguf.py) and follows llama.cpp's [`create_merged` contract](https://github.com/ggml-org/llama.cpp/blob/74e7f44650e264c311e777cd894e24f9847dc050/src/models/qwen4exp.cpp). The repository [LICENSE](../../LICENSE) retains the Strata notice. No upstream dependency pin advances.
+
 ## Drafting-OFF comparison contract
 
 Follow the [frozen comparison protocol](comparison-protocol.md). For Redrock's retained native path, use an admissible verification window (`--spec 2` initially), omit `--mtp` and any other drafter, and explicitly set `--suffix-draft 0 --lookup-chain 0`. `--spec 0` fails native admission, and omitting MTP alone leaves the default suffix lookup active. For the pinned llama.cpp control, disable every speculative mode, including any external or in-file MTP drafter and n-gram lookup, using that build's options. Record effective settings on both arms and require zero draft offers on measured generations (Redrock `DONE` field `drafts_offered`, or equivalent direct engine evidence), including a repeated-context probe that could trigger lookup. Zero accepted drafts alone is insufficient. Report the OFF comparison as unproven if neither a counter nor equivalent direct evidence is available for either engine.
