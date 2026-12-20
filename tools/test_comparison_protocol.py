@@ -51,6 +51,9 @@ class ComparisonProtocolTests(unittest.TestCase):
         self.assertEqual(set(tiers), {"T0", "T1", "T2"})
         self.assertEqual(tiers["T1"]["top2_gap_nats_min"], 0.5)
         self.assertEqual(tiers["T2"]["mean_kl_noise_floor_multiplier_max"], 1.5)
+        self.assertEqual(tiers["T2"]["direction"], "KL(P=reference distribution || Q=candidate distribution)")
+        self.assertIn("top-20 plus rest", tiers["T2"]["reference_noise_floor"])
+        self.assertIn("reporting-only", tiers["T2"]["reporting_only"])
         self.assertIn("CPU backend noise floor", manifest["numerical"]["reference"])
         controls = manifest["controls"]
         for key in ("matched_inputs", "sampling", "drafting", "cache_and_placement",
@@ -83,6 +86,9 @@ class ComparisonProtocolTests(unittest.TestCase):
             self.assertIn(name, task["grader"]["command"])
             self.assertIn("tools/acceptance/judge.sh", task["grader"]["command"])
         self.assertIn("tools/acceptance/judge.sh", manifest["workload"]["runner_files"])
+        environment = manifest["workload"]["grading_environment"]
+        self.assertTrue(environment["require_same_immutable_image_identity_across_arms"])
+        self.assertIn("immutable OCI image digest", environment["image_identity_rule"])
 
     def test_tool_continuation_fixture_is_fixed_and_graded(self):
         fixture = cf.load_tool_fixture()

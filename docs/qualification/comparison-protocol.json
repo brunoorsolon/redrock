@@ -51,7 +51,13 @@
       "T2": {
         "name": "distribution",
         "mean_kl_noise_floor_multiplier_max": 1.5,
-        "rule": "mean KL over the same scored positions is at most the frozen multiplier times the independently measured reference noise floor on those positions"
+        "direction": "KL(P=reference distribution || Q=candidate distribution)",
+        "vocabulary": "same tokenizer vocabulary and token IDs; record US2_VOCAB and tokenizer identity; different vocabulary/tokenization cannot use the T2 gate",
+        "candidate_distribution": "candidate printed top-20 probabilities over the shared vocabulary plus one rest bucket (1 - sum(top-20)); each reference top-20 id missing from candidate top-20 receives (candidate rest mass)/(missing_count + 1) and the remaining mass stays in the rest bucket",
+        "reference_noise_floor": "KL(reference GPU llama.cpp distribution || reference CPU distribution) on the same scored positions using the same top-20 plus rest bucket treatment and the same missing-id spread rule for the CPU printed top-20",
+        "gate_quantity": "mean bucketed KL(P=reference GPU top-20+rest || Q=candidate top-20+rest) across scored positions must be <= 1.5 x mean bucketed KL(P=reference GPU top-20+rest || Q=reference CPU top-20+rest) on the same positions",
+        "reporting_only": "reporting-only figures: full-vocabulary KL ratio against the full-vocabulary floor, full-vocabulary floor mean, top-20 overlap and missing-id count are reported but never decide T2",
+        "rule": "the single frozen T2 gate is the top-20+rest bucketed mean KL ratio described above; full-vocabulary figures are reporting-only"
       }
     },
     "operator_policy": "retain existing independent reference checks and asserted tolerances; predeclare reference, shape/quantization and tolerance before grading any new or changed operator; never widen after results",
@@ -160,11 +166,21 @@
       "tools/acceptance/judge.sh": "a6107d98d7e995c73d69d113ef73b725e030ffb20f19b9d2485741c6c8194e5c",
       "tools/acceptance/run-task.sh": "11c4e3f4b7e15389fad6270d1c940117e58de44cbbefbab3b48f51af3f864dbf",
       "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
+    },
+    "grading_environment": {
+      "image_identity_rule": "select and freeze one immutable OCI image digest or content-addressed image ID built from tools/acceptance/Dockerfile before grading any coding task; verify and record that identical image identity for every arm and judge invocation; the mutable tag us2-acceptance:0.85.1 and recipe file hashes are not sufficient grading image identity",
+      "require_same_immutable_image_identity_across_arms": true,
+      "existing_mutable_tag_in_judge_sh": "us2-acceptance:0.85.1",
+      "recipe_files": {
+        "tools/acceptance/judge.sh": "a6107d98d7e995c73d69d113ef73b725e030ffb20f19b9d2485741c6c8194e5c",
+        "tools/acceptance/run-task.sh": "11c4e3f4b7e15389fad6270d1c940117e58de44cbbefbab3b48f51af3f864dbf",
+        "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
+      }
     }
   },
   "protocol_document": {
     "path": "docs/qualification/comparison-protocol.md",
-    "sha256": "25cdfc4f582022c1170563aa4d848ba7ec9f2a18e310f53b5778347982fa1bdb"
+    "sha256": "6258f01f33fdb457e05e75f0d22cec544d52a4140baf9ed2d2bc2cc45d27fdf2"
   },
   "evidence_required": [
     "candidate_and_adapter_source_commit_build_record_binary_sha256",
@@ -180,6 +196,7 @@
     "numerical_operator_and_teacher_forced_reference_noise_tolerance_and_results",
     "coding_task_grades_tool_continuation_long_context_retrieval_use_and_functional_recovery_results",
     "all_failed_refused_cancelled_repeated_and_restart_attempts_with_reasons_and_logs",
-    "explicit_outcome_qualified_unqualified_refused_failed_deferred_or_unmeasured"
+    "explicit_outcome_qualified_unqualified_refused_failed_deferred_or_unmeasured",
+    "single_frozen_grading_image_digest_or_image_id_and_per_invocation_verification_across_arms"
   ]
 }
