@@ -2,6 +2,8 @@
 
 `unbiased-strata` can launch a native `strata-hy4` child on NVIDIA CUDA or Apple Silicon Metal. Both read the same checkpoint. The child executes the graph and the front end loads the embedded BPE vocabulary, special-token IDs, merges and Jinja template into its vocabulary-only llama.cpp model. This path serves text, including streaming chat and parsed tool calls.
 
+For the separate source-only R9700/HIP adaptation decision and llama.cpp control, see [Hy4 HIP feasibility](HY4_HIP_FEASIBILITY.md). Neither is a supported HIP configuration yet.
+
 ## Build and serve
 
 From the repository root, initialize the pinned llama.cpp submodule. Install libzstd development files (`libzstd-dev` on Debian or `zstd` in Homebrew). Linux also needs the CUDA toolkit and a supported host C++ compiler. The Hy4 kernels target compute capability 7.0 or newer. Set `CUDA_ARCHS` to the card you plan to run on. An RTX 3090, 3090 Ti or A6000 uses 86.
