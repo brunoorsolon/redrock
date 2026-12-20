@@ -1,7 +1,8 @@
 // Hy4-Flash HIP matrix/expert parity on one gfx12 device (issue #30). The reference is independent of the GPU kernels:
 // CPU dequantization of the same S_K wire bytes (strata::quant::sk::dequant_sk_row) with double accumulation.
 //   linear_h:    S2..S6 and S8 at Hy4 shapes and an N tail, every M branch (GEMV, small-tile WMMA, WMMA GEMM) under the
-//                default and speculative GEMV limits and the three gfx12 WMMA modes (FP16, 1-term and 2-term INT8).
+//                default and speculative GEMV limits and the three gfx12 WMMA modes (FP16, 1-term and 2-term INT8), and the
+//                gfx12 prefill route that dequantizes to FP16 once (linear_h_dequant_f16, M >= 256).
 //   moe_experts: mixed (S2,S3) / (S3,S3) / (S4,S4) experts, token counts that select every decode and 16/32/64/128 tile,
 //                the one-token slot_rec, fp32-z and accumulate variants, and host placement: CPU-resident experts are
 //                skipped by the GPU and computed by CpuExperts from a synthetic .strata file, each partial graded alone.
@@ -114,8 +115,8 @@ static std::vector<float> dequant(int fmt, const uint8_t* w, int N, int K) {
 static void dense(hipStream_t st, std::mt19937& rng) {
     const int fmts[] = {FMT_S2, FMT_S3, FMT_S4, FMT_S5, FMT_S6, FMT_S8};
     const int shapes[][2] = {{3072, 1536}, {1536, 3072}, {200, 512}};  // Hy4 projections, and an N tail of every tile width
-    const int Ms[] = {1, 2, 4, 5, 7, 16, 17, 31, 64, 65, 129};
-    const int MMAX = 129;
+    const int Ms[] = {1, 2, 4, 5, 7, 16, 17, 31, 64, 65, 129, 256, 300};
+    const int MMAX = 300;
     std::normal_distribution<float> nd(0.f, 1.f);
     for (auto& sh : shapes) {
         const int N = sh[0], K = sh[1];
@@ -142,12 +143,13 @@ static void dense(hipStream_t st, std::mt19937& rng) {
             CHECK(hipMalloc(&dW, W.size()));
             CHECK(hipMemcpy(dW, W.data(), W.size(), hipMemcpyHostToDevice));
             std::vector<float> Y((size_t)MMAX * N);
+            char what[128];
             for (int gemv : {4, 16}) {
                 skd::lin_gemv_max_m() = gemv;
                 for (int i8 : {0, 1, 2}) {
                     skd::int8_wmma_mode() = i8;
                     for (int M : Ms) {
-                        if (gemv == 16 && M > 16 && i8 == 0) continue;  // identical to the default-limit run
+                        if ((gemv == 16 && M > 16) || (M <= gemv && i8)) continue;  // repeats: the GEMV ignores the WMMA mode
                         CHECK(hipMemsetAsync(dY, 0xff, (size_t)M * N * 4, st));
                         linear_h(st, fmt, dW, N, K, dX, dY, M);
                         CHECK(hipGetLastError());
@@ -155,7 +157,6 @@ static void dense(hipStream_t st, std::mt19937& rng) {
                         CHECK(hipMemcpy(Y.data(), dY, (size_t)M * N * 4, hipMemcpyDeviceToHost));
                         const bool gv = M <= gemv;
                         const char* path = gv ? "gemv" : M <= 16 ? "gemm_s" : "gemm";
-                        char what[128];
                         std::snprintf(what, sizeof what, "linear_h S%d N=%d K=%d M=%d %s%s gemv<=%d", fmt, N, K, M, path,
                                       gv ? "" : i8 == 0 ? " fp16" : i8 == 1 ? " i8" : " i8hi", gemv);
                         grade(what, Y.data(), ref.data(), (size_t)M * N, gv || i8 == 0 ? TOL_F16 : i8 == 1 ? TOL_I8 : TOL_I8_HI);
@@ -164,6 +165,18 @@ static void dense(hipStream_t st, std::mt19937& rng) {
             }
             skd::lin_gemv_max_m() = 4;
             skd::int8_wmma_mode() = 0;
+            __half* w16;
+            CHECK(hipMalloc(&w16, (size_t)N * K * 2));
+            for (int M : {256, 300}) {  // the graph's FP16-weight prefill route on gfx12
+                CHECK(hipMemsetAsync(dY, 0xff, (size_t)M * N * 4, st));
+                linear_h_dequant_f16(st, fmt, dW, N, K, dX, dY, M, w16);
+                CHECK(hipGetLastError());
+                CHECK(hipStreamSynchronize(st));
+                CHECK(hipMemcpy(Y.data(), dY, (size_t)M * N * 4, hipMemcpyDeviceToHost));
+                std::snprintf(what, sizeof what, "linear_h_dequant_f16 S%d N=%d K=%d M=%d", fmt, N, K, M);
+                grade(what, Y.data(), ref.data(), (size_t)M * N, TOL_F16);
+            }
+            CHECK(hipFree(w16));
             CHECK(hipFree(dW));
         }
         CHECK(hipFree(dX));
@@ -190,17 +203,18 @@ static std::string write_strata(const Pool& P, const char* dir) {
     std::memcpy(head.data() + 0x10 + 3 * 64 + 8, &s3_len, 8);
     std::memcpy(head.data() + 0x10 + 4 * 64, &s4_off, 8);
     std::memcpy(head.data() + 0x10 + 4 * 64 + 8, &s4_len, 8);
-    for (int e = 0; e < 512; ++e) {  // rank e holds expert e; experts outside the pool reuse pool 0's (never resident) body
+    for (int r = 0; r < 512; ++r) {  // rank r holds expert (5r + 3) mod 512, so a rank/id mix-up would misplace bodies
+        const int e = (5 * r + 3) % 512;  // experts outside the pool reuse pool 0's (never resident) body
         int p = (int)(std::find(P.id.begin(), P.id.end(), e) - P.id.begin());
         if (p == (int)P.id.size()) p = 0;
-        uint8_t* r = head.data() + 4096 + e * 32;
+        uint8_t* d = head.data() + 4096 + r * 32;
         const uint16_t eid = (uint16_t)e;
-        std::memcpy(r, &eid, 2);
-        r[2] = (uint8_t)P.gu[p];
-        r[3] = (uint8_t)P.dn[p];
-        std::memcpy(r + 8, &P.off[p], 8);
-        std::memcpy(r + 16, &P.bytes[p], 4);
-        std::memcpy(r + 20, &P.dn_off[p], 4);
+        std::memcpy(d, &eid, 2);
+        d[2] = (uint8_t)P.gu[p];
+        d[3] = (uint8_t)P.dn[p];
+        std::memcpy(d + 8, &P.off[p], 8);
+        std::memcpy(d + 16, &P.bytes[p], 4);
+        std::memcpy(d + 20, &P.dn_off[p], 4);
     }
     bool ok = write(fd, head.data(), head.size()) == (ssize_t)head.size();
     for (size_t o = 0; ok && o < P.sec4.size();) {
@@ -344,9 +358,8 @@ static void experts(hipStream_t st, std::mt19937& rng, const char* tmpdir) {
         for (int i8 : {0, 1, 2}) {
             skd::int8_wmma_mode() = i8;
             for (int M : Ms) {
-                if (dec == 16 && M > 16 && i8 == 0) continue;  // identical to the default-limit run
                 const bool dk = M <= dec;
-                if (dk && i8) continue;  // the decode kernels ignore the WMMA mode
+                if ((dec == 16 && M > 16) || (dk && i8)) continue;  // repeats: the decode kernels ignore the WMMA mode
                 run(M, d_ex, d_zh, nullptr, nullptr, nullptr, 0);
                 char what[128];
                 std::snprintf(what, sizeof what, "moe_experts M=%d %s%s dec<=%d", M, dk ? "decode" : "grouped",
@@ -379,7 +392,7 @@ static void experts(hipStream_t st, std::mt19937& rng, const char* tmpdir) {
             grade(rep ? "moe_experts M=1 slot_rec (repeat)" : "moe_experts M=1 slot_rec", out.data(), r.data(), r.size(), TOL_F16);
         }
     }
-    for (int M : {5, 130}) {  // accumulate onto an existing z_out
+    for (int M : {3, 5, 130}) {  // accumulate onto an existing z_out (decode and grouped)
         std::vector<float> base((size_t)M * D);
         for (auto& b : base) b = nd(rng);
         CHECK(hipMemcpy(d_out, base.data(), base.size() * 4, hipMemcpyHostToDevice));
