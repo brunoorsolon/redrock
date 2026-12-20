@@ -146,6 +146,27 @@ else:
         self.assertEqual(set(record["sha256"]), {"strata-ik2"})
         self.assertEqual(record["hardware_qualification"], "unqualified")
 
+    def test_independent_engine_recipe_uses_shared_candidate_orchestration(self):
+        guide = self.root / "docs/FIXTURE.md"
+        guide.parent.mkdir()
+        guide.write_text("Fixture recipe guide\n")
+        self.commit(self.root)
+        recipe = redrock.Recipe(
+            source=self.root, targets=("fixture-engine",), outputs=("fixture-engine",),
+            defines=(("STRATA_BUILD_IK2", "OFF"), ("STRATA_BUILD_FIXTURE", "ON")),
+            documents=("docs/FIXTURE.md",),
+        )
+        self.args.engine = "fixture-engine"
+        with patch.dict(redrock.RECIPES, {"fixture-engine": lambda args: recipe}):
+            redrock.build_candidate(self.args)
+        runtime = self.args.candidate / "runtime"
+        self.assertEqual((runtime / "bin/fixture-engine").read_bytes(), b"fixture payload: fixture-engine")
+        flags = json.loads((self.args.candidate / "build/flags.json").read_text())
+        self.assertIn("-DSTRATA_BUILD_FIXTURE=ON", flags)
+        self.assertIn("-DSTRATA_FRONTEND=OFF", flags)
+        self.assertEqual((runtime / "share/redrock/docs/FIXTURE.md").read_text(), "Fixture recipe guide\n")
+        self.assertFalse((self.args.candidate / "INCOMPLETE").exists())
+
     def test_inkling_rejects_other_backend_or_architecture_before_creating_candidate(self):
         self.args.engine = "strata-ik2"
         for backend, arch in (("cuda", "86"), ("hip", "gfx1101")):
