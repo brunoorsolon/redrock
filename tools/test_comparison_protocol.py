@@ -58,6 +58,7 @@ class ComparisonProtocolTests(unittest.TestCase):
             self.assertIn(key, controls)
         self.assertEqual(controls["sampling"]["coding_baseline"]["seed"], 7)
         self.assertEqual(controls["sampling"]["tool_and_long_context"]["temperature"], 0)
+        self.assertIn("both arms", controls["comparison_rung_policy"])
         self.assertIn("HTTP", controls["timing_boundaries"]["http"])
         self.assertIn("excludes", controls["timing_boundaries"]["engine_only"])
 
@@ -134,12 +135,14 @@ class ComparisonProtocolTests(unittest.TestCase):
         def prompt_tokens(record_count):
             return max(len(prompt) // 4 for prompt in cf.rendered_prompts(fixture, record_count).values())
 
-        count, tokens = cf.fit_record_count(fixture, 98304, prompt_tokens)
-        self.assertGreater(count, builder["min_records"])
-        self.assertLess(count, builder["max_records"])
-        self.assertGreaterEqual(tokens, math.ceil(98304 * builder["occupancy_fraction_min"]))
-        self.assertLessEqual(tokens + builder["output_reserve_tokens"], 98304)
-        self.assertEqual(count, cf.fit_record_count(fixture, 98304, prompt_tokens)[0])
+        for rung in (98304, 262144):
+            with self.subTest(rung=rung):
+                count, tokens = cf.fit_record_count(fixture, rung, prompt_tokens)
+                self.assertGreater(count, builder["min_records"])
+                self.assertLess(count, builder["max_records"])
+                self.assertGreaterEqual(tokens, math.ceil(rung * builder["occupancy_fraction_min"]))
+                self.assertLessEqual(tokens + builder["output_reserve_tokens"], rung)
+                self.assertEqual(count, cf.fit_record_count(fixture, rung, prompt_tokens)[0])
         with self.assertRaisesRegex(ValueError, "occupancy"):
             cf.fit_record_count(fixture, 98304, lambda _: 1000)
 

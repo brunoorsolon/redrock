@@ -92,7 +92,8 @@
     },
     "resources": "use only live human-authorized exact inputs and resource envelope: isolated device, timeout, process-group RAM, whole-device VRAM, host available RAM floor, storage and bounded cleanup; record observed values and enforcement",
     "memory": "peak sampled host process-tree RSS/HWM and whole-device VRAM with sampling interval and limits; sampled peaks are lower bounds where applicable",
-    "retained_failed_attempts": true
+    "retained_failed_attempts": true,
+    "comparison_rung_policy": "Head-to-head matched comparisons use the highest frozen rung eligible for and actually occupied by both arms with the same rendered messages; each arm records its own highest-eligible-first ladder, and non-shared rung differences are declared separately"
   },
   "workload": {
     "coding_tasks": {
@@ -153,7 +154,7 @@
     },
     "long_context": {
       "path": "docs/qualification/comparison-long-context.json",
-      "sha256": "2261bac8a6910b37aaf193ae38f980a2b5d491b45941db3a226946b5fe8faa17"
+      "sha256": "4a930d22250e07b6320c1234aac2336a6631a5060910f2faccee0b00d27f189f"
     },
     "runner_files": {
       "tools/acceptance/judge.sh": "a6107d98d7e995c73d69d113ef73b725e030ffb20f19b9d2485741c6c8194e5c",
@@ -163,7 +164,7 @@
   },
   "protocol_document": {
     "path": "docs/qualification/comparison-protocol.md",
-    "sha256": "d702002d0721da0797acc91df1b7ccfc4e316d3c5fc31d3cb94bf699a0bc7ee6"
+    "sha256": "25cdfc4f582022c1170563aa4d848ba7ec9f2a18e310f53b5778347982fa1bdb"
   },
   "evidence_required": [
     "candidate_and_adapter_source_commit_build_record_binary_sha256",

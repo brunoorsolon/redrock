@@ -86,10 +86,6 @@ def probe_queries(fixture: dict, record_count: int) -> list[dict]:
     return queries
 
 
-def rendered_prompt(fixture: dict, record_count: int, question: str) -> str:
-    return document_text(fixture, record_count) + "\n\n" + question
-
-
 def rendered_prompts(fixture: dict, record_count: int) -> dict[str, str]:
     document = document_text(fixture, record_count)
     return {query["name"]: document + "\n\n" + query["question"]

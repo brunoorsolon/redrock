@@ -29,7 +29,8 @@
     "rules": [
       "Use the longest leading record prefix such that the longest rendered prompt among all four frozen requests (three retrieval probes and the retrieval-use request) plus output_reserve_tokens fits the selected context rung and that longest prompt's actual token count is at least occupancy_fraction_min of the rung.",
       "Record prefix_record_count, rendered message SHA-256 and prompt token-ID SHA-256 before grading; the selected prefix and token IDs are part of the frozen run identity.",
-      "Use the same rendered messages and matched tokenizer/template for the compared arms; disclose any tokenizer/template difference rather than silently comparing different prompt IDs."
+      "Use the same rendered messages and matched tokenizer/template for the compared arms; disclose any tokenizer/template difference rather than silently comparing different prompt IDs.",
+      "Head-to-head arms use the same rendered messages and occupied prompt at the highest frozen rung eligible for and actually occupied by both arms; each arm still records its own highest-eligible-first ladder outcome, and a non-shared rung difference is declared rather than compared as matched."
     ],
     "occupancy_fraction_min": 0.9,
     "output_reserve_tokens": 2048,
@@ -42,7 +43,8 @@
       "retrieval-50": "2131a1e23e",
       "retrieval-90": "934e078c85",
       "retrieval-use": "062a18e5ca-2131a1e23e-934e078c85:1584"
-    }
+    },
+    "output_reserve_reason": "Reserve covers the frozen max_tokens 64 plus chat-template, tokenization, stop-token and engine-reserve slack."
   },
   "probes": [
     {
