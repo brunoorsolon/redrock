@@ -28,6 +28,10 @@ On 2026-11-26, maintained Project Maya `main` resolved to `53885cef8faf0d3b3f7e2
 
 Real-device downstream corrections preserve unit-scale FP8 signed zeros and restrict HIP fused-MoE convolution contraction to statement-local FMA, keeping original exactness assertions intact. The advertised hipBLAS pedantic compute enum returned status 7; Inkling's local shim now uses supported full FP32/default math, independently checked against CPU double sums (not XF32). No shared Qwen HIP shim, dependency pin or host runtime was changed.
 
+### Qwen4 offline preparation (issue #28)
+
+Redrock adapts the fused-row split logic from Niko1221/Strata's MIT [`terminal/tools/qwen4_split_gguf.py` at `e654c31512de7dce66cd767c210ffb28d8e26fb9`](https://github.com/Niko1221/Strata/blob/e654c31512de7dce66cd767c210ffb28d8e26fb9/terminal/tools/qwen4_split_gguf.py) in downstream commit `962be02a2a91f6f7e7eddd1eb4e71873cec84c9a`. The adaptation targets the pinned ISTA-DASLab IQ3_XXS shard and unchanged BF16 PLE sidecar rather than Strata's Unsloth example. It requires the fused QKV/gate and beta/alpha tensors on recurrent layers only, checks input hashes, split metadata, fused shapes and tensor extents before writing, and uses Redrock's retained `iq_pack.py` to record pack conversions. This is offline artifact preparation only; it imports no Strata runtime or drafting code and does not advance dependency pins or feed bookmarks.
+
 ### Review bookmarks
 
 - **UnbiasedStrata:** initial snapshot accepted at `9f75192287c2abf88c77da3b4b6f54ccee01db83` for bootstrap source import, licensing, dependency/build mechanisms and headless-serving interface. This is the initial comparison boundary, not a retrospective kernel audit or an assertion that all inherited engines work. Future bounded updates start here.
