@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Explicit dependency preparation and fresh, engine-only Linux candidates."""
 import argparse
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -13,6 +14,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCY = Path("third_party/llama.cpp")
 TARGETS = {"hip": ("gfx1201", "gfx1101"), "cuda": ("86",)}
+
+
+@dataclass(frozen=True)
+class Recipe:
+    source: Path
+    targets: tuple
+    outputs: tuple
+    defines: tuple = ()
+    documents: tuple = ()
+    document_dirs: tuple = ()
 
 
 def run(args, cwd=ROOT, env=None):
@@ -77,7 +88,43 @@ def build_environment():
         "PATH", "HOME", "TMPDIR", "LD_LIBRARY_PATH", "CUDA_PATH", "ROCM_PATH", "HIP_PATH"}} | {"LC_ALL": "C"}
 
 
+def _engine_recipe(args, defines, documents=(), document_dirs=()):
+    sidecar = (("strata_kq", "libstrata_kq.so"),) if args.backend == "cuda" else ()
+    return Recipe(
+        source=ROOT,
+        targets=(args.engine,) + tuple(target for target, _ in sidecar),
+        outputs=(args.engine,) + tuple(output for _, output in sidecar),
+        defines=defines,
+        documents=documents,
+        document_dirs=document_dirs,
+    )
+
+
+def strata_recipe(args):
+    return _engine_recipe(args, (("STRATA_BUILD_IK2", "OFF"),))
+
+
+def strata_poly_recipe(args):
+    return _engine_recipe(args, (("STRATA_BUILD_IK2", "OFF"),))
+
+
+def strata_ik2_recipe(args):
+    require((args.backend, args.arch) == ("hip", "gfx1201"),
+            "strata-ik2 candidates currently require HIP and gfx1201 (one R9700).")
+    documents = (
+        "docs/INKLING_MINI_HIP.md", "docs/KERNEL_POLICY.md",
+        "docs/qualification/inkling-mini-hip-inputs.json",
+        "docs/qualification/inkling-mini-hip-qualification.json",
+    )
+    return _engine_recipe(args, (("STRATA_BUILD_IK2", "ON"),), documents,
+                          document_dirs=("docs/qualification/inkling-mini-hip",))
+
+
+RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe}
+
+
 def configure_args(args, build, compilers):
+    recipe = RECIPES[args.engine](args)
     flags = {
         "CMAKE_BUILD_TYPE": "Release", "CMAKE_C_COMPILER": compilers["cc"],
         "CMAKE_CXX_COMPILER": compilers["cxx"],
@@ -86,7 +133,9 @@ def configure_args(args, build, compilers):
         "CMAKE_SKIP_RPATH": "ON", "STRATA_GGML_DIR": str(ROOT / DEPENDENCY),
         "STRATA_PORTABLE": "ON", "STRATA_NATIVE_EXPERTS": "ON",
         "STRATA_FRONTEND": "OFF", "STRATA_BUILD_TESTS": "OFF",
-        "STRATA_BUILD_DSV41": "OFF", "STRATA_BUILD_IK2": "ON" if args.engine == "strata-ik2" else "OFF",
+        "STRATA_BUILD_DSV41": "OFF",
+    }
+    rest = {
         "STRATA_ENABLE_CUDA": "ON" if args.backend == "cuda" else "OFF",
         "STRATA_ENABLE_HIP": "ON" if args.backend == "hip" else "OFF",
         "STRATA_PREFILL_MMQ": "ON" if args.backend == "hip" else "OFF",
@@ -96,10 +145,16 @@ def configure_args(args, build, compilers):
         "FETCHCONTENT_UPDATES_DISCONNECTED": "ON",
     }
     if args.backend == "cuda":
-        flags.update(CMAKE_CUDA_ARCHITECTURES=args.arch, CMAKE_CUDA_COMPILER=compilers["gpu"],
-                     CMAKE_CUDA_HOST_COMPILER=compilers["cxx"])
+        rest.update(CMAKE_CUDA_ARCHITECTURES=args.arch, CMAKE_CUDA_COMPILER=compilers["gpu"],
+                    CMAKE_CUDA_HOST_COMPILER=compilers["cxx"])
     else:
-        flags.update(CMAKE_HIP_ARCHITECTURES=args.arch, CMAKE_HIP_COMPILER=compilers["gpu"])
+        rest.update(CMAKE_HIP_ARCHITECTURES=args.arch, CMAKE_HIP_COMPILER=compilers["gpu"])
+    defines = dict(recipe.defines)
+    overrides = set(defines) & (set(flags) | set(rest))
+    require(not overrides,
+            f"Engine recipe cannot override shared build flag(s): {', '.join(sorted(overrides))}")
+    flags.update(defines)
+    flags.update(rest)
     return [f"-D{k}={v}" for k, v in flags.items()]
 
 
@@ -117,8 +172,10 @@ def build_candidate(args):
             "This bootstrap supports Linux x86-64 build recipes only.")
     require(args.arch in TARGETS[args.backend],
             f"Architecture {args.arch!r} is not a Redrock {args.backend} target; choose {TARGETS[args.backend]}.")
-    require(args.engine != "strata-ik2" or (args.backend, args.arch) == ("hip", "gfx1201"),
-            "strata-ik2 candidates currently require HIP and gfx1201 (one R9700).")
+    recipe = RECIPES[args.engine](args)
+    source = recipe.source.resolve()
+    require(source.is_relative_to(ROOT.resolve()),
+            "Engine recipe source must stay inside the Redrock checkout for shared provenance checks.")
     require(args.jobs > 0, "--jobs must be positive.")
     candidate = args.candidate.expanduser().resolve()
     require(not candidate.is_relative_to(ROOT) and not ROOT.is_relative_to(candidate),
@@ -129,34 +186,29 @@ def build_candidate(args):
     cmake = executable("cmake")
     compilers = {"cc": executable(args.cc), "cxx": executable(args.cxx),
                  "gpu": executable(args.gpu_compiler or ("nvcc" if args.backend == "cuda" else "clang++"))}
+    build = candidate / "build"
+    flags = configure_args(args, build, compilers)
     # A fresh directory prevents inherited CMake caches from enabling acquisition or another backend.
     candidate.mkdir()
     incomplete = candidate / "INCOMPLETE"
     incomplete.write_text("Not an installation: configure/build/package must complete successfully.\n")
-    build = candidate / "build"
-    flags = configure_args(args, build, compilers)
-    targets = [args.engine] + (["strata_kq"] if args.backend == "cuda" else [])
     try:
-        subprocess.run([cmake, "-S", str(ROOT), "-B", str(build), *flags], env=environment, check=True)
+        subprocess.run([cmake, "-S", str(source), "-B", str(build), *flags], env=environment, check=True)
         require(identity() == provenance, "Source identity changed during configuration.")
-        subprocess.run([cmake, "--build", str(build), "--parallel", str(args.jobs), "--target", *targets],
+        subprocess.run([cmake, "--build", str(build), "--parallel", str(args.jobs), "--target", *recipe.targets],
                        env=environment, check=True)
         require(identity() == provenance, "Source identity changed during compilation.")
         package = candidate / "runtime"
         binary = package / "bin"
         binary.mkdir(parents=True)
-        outputs = [args.engine] + (["libstrata_kq.so"] if args.backend == "cuda" else [])
-        for name in outputs:
+        for name in recipe.outputs:
             shutil.copy2(build / "bin" / name, binary / name)
         metadata = package / "share" / "redrock"
         metadata.mkdir(parents=True)
         licenses(metadata / "licenses")
-        documents = ["README.md", "UPSTREAM.md"]
-        if args.engine == "strata-ik2":
-            documents += ["docs/INKLING_MINI_HIP.md", "docs/KERNEL_POLICY.md",
-                          "docs/qualification/inkling-mini-hip-inputs.json",
-                          "docs/qualification/inkling-mini-hip-qualification.json"]
-            documents += [str(path.relative_to(ROOT)) for path in sorted((ROOT / "docs/qualification/inkling-mini-hip").iterdir())]
+        documents = ["README.md", "UPSTREAM.md", *recipe.documents]
+        for directory in recipe.document_dirs:
+            documents.extend(str(path.relative_to(ROOT)) for path in sorted((ROOT / directory).iterdir()))
         for name in documents:
             target = metadata / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -167,7 +219,7 @@ def build_candidate(args):
                           compiler_versions={k: run([v, "--version"], env=environment) for k, v in compilers.items()},
                           cmake_flags=flags, build_environment=environment, hardware_qualification="unqualified",
                           runtime_prerequisites="Linux/glibc, libstdc++, and the matching CUDA or ROCm toolkit and driver; see README.md")
-        record["sha256"] = {name: hashlib.sha256((binary / name).read_bytes()).hexdigest() for name in outputs}
+        record["sha256"] = {name: hashlib.sha256((binary / name).read_bytes()).hexdigest() for name in recipe.outputs}
         (metadata / "build.json").write_text(json.dumps(record, indent=2) + "\n")
         require(identity() == provenance, "Source identity changed before candidate completion.")
         incomplete.unlink()
@@ -185,7 +237,7 @@ def main():
     build = commands.add_parser("build", help="configure, compile and package an engine in a new candidate directory")
     build.add_argument("--backend", choices=TARGETS, required=True)
     build.add_argument("--arch", required=True)
-    build.add_argument("--engine", choices=("strata", "strata-poly", "strata-ik2"), required=True)
+    build.add_argument("--engine", choices=RECIPES, required=True)
     build.add_argument("--candidate", type=Path, required=True)
     build.add_argument("--jobs", type=int, default=4)
     build.add_argument("--cc", default="cc")

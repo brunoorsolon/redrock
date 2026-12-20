@@ -1,0 +1,62 @@
+{
+  "id": "tool-result-continuation-v1",
+  "scope": "single-request text-only HTTP chat completions; reused from the scenario in tools/qualify_inkling.py",
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Call lookup with key redrock-check. Do not invent its result."
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "lookup",
+          "description": "Look up the given key",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key"
+            ]
+          }
+        }
+      }
+    ],
+    "reasoning_effort": "none",
+    "temperature": 0,
+    "max_tokens": 256,
+    "cache_prompt": false,
+    "stream": true
+  },
+  "expected_tool_call": {
+    "name": "lookup",
+    "arguments": {
+      "key": "redrock-check"
+    }
+  },
+  "tool_result_content": "verification code: 739281",
+  "followup": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the verification code from the tool result."
+      }
+    ],
+    "reasoning_effort": "none",
+    "temperature": 0,
+    "max_tokens": 64,
+    "cache_prompt": false,
+    "stream": false,
+    "expected_content_substring": "739281"
+  },
+  "grading": {
+    "rule": "The first streamed response has exactly one tool call named lookup whose JSON arguments parse to exactly {\"key\": \"redrock-check\"}. Append that assistant message and a tool message with its call id and tool_result_content; the follow-up response content contains 739281. Failures retain the response text and attempt record.",
+    "identity": "Runtime model alias may be supplied by the caller; all other request fields, tool schema, tool result and assertions are frozen as written."
+  }
+}
