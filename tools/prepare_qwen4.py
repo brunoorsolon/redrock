@@ -72,11 +72,13 @@ def read_shard(gguf, path):
     for t in sorted(reader.tensors, key=lambda t: t.data_offset):
         block, size = iq_pack.G.BLOCK_GEOMETRY[t.tensor_type.name]
         shape = [int(d) for d in t.shape]
+        extent = t.data_offset + t.n_bytes
         if (not shape or min(shape) < 1 or shape[0] % block
                 or t.n_bytes != prod(shape) // block * size
-                or t.data_offset < end or t.data_offset % reader.alignment):
+                or not end <= t.data_offset <= extent <= reader.data.nbytes
+                or t.data_offset % reader.alignment):
             raise ValueError(f"{path}: invalid shape or data extent for {t.name}")
-        end = t.data_offset + t.n_bytes
+        end = extent
     return reader
 
 
@@ -225,7 +227,9 @@ def prepare(source, table, out):
             "ple": {"layer": 1, "tensor": describe(ple.tensors[0]), "input": 1, "copied": False},
             "pack_conversions": "pack/conversions.json",
         }
-        (out / "preparation.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        pending = out / "preparation.json.tmp"
+        pending.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        pending.replace(out / "preparation.json")
     except (Exception, KeyboardInterrupt):
         shutil.rmtree(out)
         raise

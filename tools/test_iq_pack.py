@@ -153,9 +153,21 @@ class Qwen4PreparationTests(unittest.TestCase):
             self.assertEqual((pack / "tokenizer/chat_template.jinja").read_text(), template)
             manifest = json.loads((out / "preparation.json").read_text())
             self.assertEqual(manifest["runtime_inputs"]["--ple-gguf"], str(table))
-            self.assertEqual(manifest["inputs"][1]["sha256"], before[1][2])
+            self.assertEqual(manifest["ple"]["tensor"],
+                             {"name": "per_layer_token_embd.weight", "type": "BF16", "shape": [8, 3]})
+            for info, (name, size, digest) in zip(manifest["inputs"], before, strict=True):
+                self.assertEqual((info["publisher_path"], info["bytes"], info["sha256"]), (name, size, digest))
+            fused = next(row for row in manifest["source_to_trunk"] if row["input"]["name"] == "blk.0.attn_qkv_gate.weight")
+            self.assertEqual(fused["input"], {"name": "blk.0.attn_qkv_gate.weight", "type": "Q8_0", "shape": [32, 16]})
+            self.assertEqual(fused["trunk"], [
+                {"name": "blk.0.attn_qkv.weight", "type": "Q8_0", "shape": [32, 12], "source_rows": [0, 12]},
+                {"name": "blk.0.attn_gate.weight", "type": "Q8_0", "shape": [32, 4], "source_rows": [12, 16]},
+            ])
+            files = {str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()} - {"preparation.json"}
+            self.assertEqual(set(manifest["outputs"]), files)
             for name, info in manifest["outputs"].items():
-                self.assertEqual(info["sha256"], hashlib.sha256((out / name).read_bytes()).hexdigest())
+                data = (out / name).read_bytes()
+                self.assertEqual((info["bytes"], info["sha256"]), (len(data), hashlib.sha256(data).hexdigest()))
             conv = {r["name"]: r for r in json.loads((out / manifest["pack_conversions"]).read_text())["tensors"]}
             self.assertEqual((conv["blk.0.hc_attn_down.weight"]["src_type"], conv["blk.0.hc_attn_down.weight"]["dst_type"]),
                              ("Q8_0", "BF16"))
@@ -168,6 +180,20 @@ class Qwen4PreparationTests(unittest.TestCase):
                     run(root / "bad-shape")
                 self.assertIn("expected fused shape", stderr.getvalue())
                 self.assertFalse((root / "bad-shape").exists())
+
+            for name, shard_no, truncate in (("bad-split", 0, False), ("truncated", 1, True)):
+                total = len(GGUFReader(source).tensors) + 1
+                write_gguf(table, [("per_layer_token_embd.weight", np.ones((3, 8), dtype=np.float32), Q.BF16)],
+                           split=(shard_no, 2, total), arch=False)
+                if truncate:
+                    tensor = GGUFReader(table).tensors[0]
+                    with table.open("r+b") as f:
+                        f.truncate(tensor.data_offset + tensor.n_bytes - 2)
+                with patch.object(prepare_qwen4, "INPUTS", pins()), patch.object(prepare_qwen4, "TABLE_SHAPE", (8, 3)):
+                    with self.assertRaises(SystemExit) as refused, contextlib.redirect_stderr(io.StringIO()):
+                        run(root / name)
+                    self.assertEqual(refused.exception.code, 1)
+                    self.assertFalse((root / name).exists())
 
 
 class CompatibilityTests(unittest.TestCase):
