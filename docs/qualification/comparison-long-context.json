@@ -1,0 +1,81 @@
+{
+  "id": "long-context-retrieval-use-v1",
+  "scope": "deterministic long-document retrieval and use at an occupied context rung; rendered messages are equivalent across arms while exact token IDs are recorded per tokenizer",
+  "document": {
+    "generator": "ledger-v1",
+    "record_template": "Ledger entry {index:05d}: shipment received at depot {depot:02d}, quantity {crates:03d} crates, manifest seal {seal}, clerk note checked against warehouse receipt and archived after audit.",
+    "fields": {
+      "depot": {
+        "kind": "linear_mod",
+        "multiplier": 17,
+        "offset": 5,
+        "modulus": 53
+      },
+      "crates": {
+        "kind": "linear_mod",
+        "multiplier": 37,
+        "offset": 11,
+        "modulus": 997
+      },
+      "seal": {
+        "kind": "sha256_prefix",
+        "prefix": "redrock-ledger-v1:",
+        "length": 10
+      }
+    },
+    "separator": "\n"
+  },
+  "input_builder": {
+    "rules": [
+      "Use the longest leading record prefix of the deterministic document whose rendered prompt plus output_reserve_tokens fits the selected context rung and whose actual prompt token count is at least occupancy_fraction_min of the rung.",
+      "Record prefix_record_count, rendered message SHA-256 and prompt token-ID SHA-256 before grading; the selected prefix and token IDs are part of the frozen run identity.",
+      "Use the same rendered messages and matched tokenizer/template for the compared arms; disclose any tokenizer/template difference rather than silently comparing different prompt IDs."
+    ],
+    "occupancy_fraction_min": 0.9,
+    "output_reserve_tokens": 2048,
+    "min_records": 1,
+    "max_records": 100000,
+    "example_count": 1000,
+    "example_document_sha256": "e9abb809c7b5652e549b2209ff986270860c53860bee45b40f36e3d89025e9d0",
+    "example_expected_answers": {
+      "retrieval-10": "062a18e5ca",
+      "retrieval-50": "2131a1e23e",
+      "retrieval-90": "934e078c85",
+      "retrieval-use": "062a18e5ca-2131a1e23e-934e078c85:1584"
+    }
+  },
+  "probes": [
+    {
+      "name": "retrieval-10",
+      "depth_percent": 10,
+      "question_template": "From the ledger entries above, what is the manifest seal of ledger entry {index}? Reply with the seal only.",
+      "answer_template": "{seal}"
+    },
+    {
+      "name": "retrieval-50",
+      "depth_percent": 50,
+      "question_template": "From the ledger entries above, what is the manifest seal of ledger entry {index}? Reply with the seal only.",
+      "answer_template": "{seal}"
+    },
+    {
+      "name": "retrieval-90",
+      "depth_percent": 90,
+      "question_template": "From the ledger entries above, what is the manifest seal of ledger entry {index}? Reply with the seal only.",
+      "answer_template": "{seal}"
+    }
+  ],
+  "use": {
+    "name": "retrieval-use",
+    "depth_percents": [
+      10,
+      50,
+      90
+    ],
+    "question_template": "Using the ledger entries above, concatenate in order the seals of ledger entries {index_10}, {index_50} and {index_90} with hyphens, then a colon, then the sum of their crate quantities. Reply with exactly that string and nothing else.",
+    "answer_template": "{seal_10}-{seal_50}-{seal_90}:{crates_sum}"
+  },
+  "grading": {
+    "rule": "For each probe and the use request, the assistant content stripped of surrounding whitespace equals the expected answer computed from the selected prefix. All probes at depths 10, 50 and 90 must be inside the selected prefix. Use reasoning effort none and greedy temperature 0 with the fixed deterministic message; record actual prompt tokens, rung occupancy, timings, cache reuse and every failed or repeated attempt.",
+    "message_rule": "Each request is a user message containing the selected document prefix, a blank line, then the rendered question; use the exact model chat template and tool-free single-request API."
+  }
+}

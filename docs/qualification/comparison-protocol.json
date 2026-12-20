@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "id": "redrock-comparison-protocol-v1",
+  "issue": 22,
+  "spec": 21,
+  "status": "frozen",
+  "context": {
+    "coding_qualification_floor_tokens": 98304,
+    "standard_rungs_descending": [
+      262144,
+      196608,
+      131072,
+      98304
+    ],
+    "order": "highest-eligible-first",
+    "eligibility": "highest context supported by model, engine/artifact, tokenizer/template and adapter that safely fits the authorized R9700 envelope with output reserve; if none >= floor then unqualified",
+    "occupancy_fraction_min": 0.9,
+    "output_reserve_tokens": 2048,
+    "unqualified_without_passing_rung_at_or_above_floor": true,
+    "sub_floor_diagnostics_require_explicit_human_authorization": true
+  },
+  "exclusions": {
+    "pure_strata_execution": "excluded from every arm, numerical oracle, reference, timing baseline and dependency",
+    "strata_source_docs_measurements": "research inputs only; never executed or depended on",
+    "out_of_scope": [
+      "acquisition",
+      "installation",
+      "activation",
+      "host_kernel_or_runtime_change",
+      "concurrent_requests",
+      "multi_gpu",
+      "vision"
+    ]
+  },
+  "numerical": {
+    "reference": "independent CPU/double/scalar operator references; pinned llama.cpp/HIP full-model control with its CPU backend noise floor where feasible inside the authorized envelope",
+    "prompt_evidence": {
+      "path": "bench/profile_corpus.json",
+      "sha256": "c3dca65a767ec77d8774405206d4aaf5ae151581c25e6f17abbffc10bf4bd407"
+    },
+    "tiers": {
+      "T0": {
+        "name": "bitwise",
+        "rule": "claimed deterministic same-engine equivalences match bit for bit"
+      },
+      "T1": {
+        "name": "argmax at margin",
+        "top2_gap_nats_min": 0.5,
+        "rule": "candidate argmax equals reference argmax at every scored position whose reference top-2 gap is at least the frozen margin"
+      },
+      "T2": {
+        "name": "distribution",
+        "mean_kl_noise_floor_multiplier_max": 1.5,
+        "rule": "mean KL over the same scored positions is at most the frozen multiplier times the independently measured reference noise floor on those positions"
+      }
+    },
+    "operator_policy": "retain existing independent reference checks and asserted tolerances; predeclare reference, shape/quantization and tolerance before grading any new or changed operator; never widen after results",
+    "noise_floor_fallback": "if no independent reference noise floor or reference sequence fits the authorized envelope, record the unproven numerical category and get a human decision on a predeclared tolerance before grading; pure Strata is never a substitute",
+    "grading_document": {
+      "path": "docs/CORRECTNESS-PLAN.md",
+      "sha256": "08fc08e914a59295532e2a83e647174f70453f9307f15a051506f18235fa3981"
+    },
+    "scorer": {
+      "path": "bench/correctness/score.py",
+      "sha256": "f268f3c727b4603a71821bff68f56ddaecd5d526f0692d392b60a53c19a62bc0"
+    },
+    "separate_from_coding_accuracy": true
+  },
+  "controls": {
+    "matched_inputs": "same immutable artifact bytes and quantization where both engines can load them; otherwise record both identities and the format/conversion difference, never attribute its effect solely to the engine",
+    "sampling": {
+      "coding_baseline": {
+        "temperature": 0.6,
+        "top_k": 20,
+        "top_p": 0.95,
+        "seed": 7,
+        "reasoning_effort": "medium"
+      },
+      "tool_and_long_context": {
+        "temperature": 0,
+        "reasoning_effort": "none"
+      },
+      "rule": "freeze and match per arm before grading; coding baseline reuses existing acceptance defaults unless a human-approved model-specific production sampling is recorded and matched before grading"
+    },
+    "drafting": "separate OFF/ON declared arms; selected drafting must show target-distribution/greedy correctness and actual draft use; no assumed speedup or losslessness",
+    "cache_and_placement": "record and match context, chunk/prefill, KV format, expert placement/offload/cache/residency, prompt/conversation cache and reuse where supported; disclose unmatched settings",
+    "timing_boundaries": {
+      "engine_only": "native engine DONE prompt/decode timings or direct protocol timestamps; excludes tokenizer/template, HTTP/server and client overhead; record actual generated/decoded token counts",
+      "http": "HTTP client-observed time to first streamed token, prompt processing, sustained decode after first token, follow-up cache reuse, actual token counts and end-to-end task completion",
+      "startup": "reported separately with warm OS page cache versus cold-disk/storage condition and method",
+      "storage": "record storage device/reads and label warm versus cold; never present warm-cache startup as cold storage"
+    },
+    "resources": "use only live human-authorized exact inputs and resource envelope: isolated device, timeout, process-group RAM, whole-device VRAM, host available RAM floor, storage and bounded cleanup; record observed values and enforcement",
+    "memory": "peak sampled host process-tree RSS/HWM and whole-device VRAM with sampling interval and limits; sampled peaks are lower bounds where applicable",
+    "retained_failed_attempts": true
+  },
+  "workload": {
+    "coding_tasks": {
+      "bugfix": {
+        "purpose": "actual file change with passing task tests while task tests remain unchanged",
+        "files": {
+          "tools/acceptance/tasks/bugfix/prompt.md": "9288e77493c528f5cfb1478cca9dce20b9a2ab1fbc8c1e7518fe8cbcf1177515",
+          "tools/acceptance/tasks/bugfix/hidden/test_hidden.py": "1696bb9bf09949d6f8de90359827b9a8c1b39a81b72fc136a7a99ecbf7b5be8f",
+          "tools/acceptance/tasks/bugfix/seed/pkg/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "tools/acceptance/tasks/bugfix/seed/pkg/duration.py": "5ad72ddcd214b34ac57f91048861f6083789f1782e0658dfcebb9dd7bd70e66d",
+          "tools/acceptance/tasks/bugfix/seed/pkg/intervals.py": "b2ae981e41d588a74caad97c00444fcfa14cbe27db13a7c77d3e1592347d0e95",
+          "tools/acceptance/tasks/bugfix/seed/pkg/slug.py": "3ea3a2df02f5391360ff13f9b9ffaff35e9d3e0d57203d820507f322615dd9c0",
+          "tools/acceptance/tasks/bugfix/seed/tests/test_pkg.py": "946d4c0261b55e75bcd7b34818dc38666e254ea8dea8f78059f28b52f5a73ed8"
+        },
+        "grader": {
+          "task": "bugfix",
+          "command": "tools/acceptance/judge.sh bugfix <work-dir>",
+          "pass_condition": "judge exit 0 and JSON pass=true; hidden and seed tests pass and tests/test_pkg.py sha256 remains the frozen seed hash"
+        }
+      },
+      "md-toc": {
+        "purpose": "implementation coding task with hidden task tests and requested own tests",
+        "files": {
+          "tools/acceptance/tasks/md-toc/prompt.md": "0aa73bcf92d9180a38b3fd67940b15e687bac0088e9a5353dc08f6d13a10891e",
+          "tools/acceptance/tasks/md-toc/hidden/test_hidden.py": "3d4afe610b0e2094db58996fcc651307c803a1bdef22ad486914f41b0e1acc4e"
+        },
+        "grader": {
+          "task": "md-toc",
+          "command": "tools/acceptance/judge.sh md-toc <work-dir>",
+          "pass_condition": "judge exit 0 and JSON pass=true; hidden pytest cases and task-requested own tests pass"
+        }
+      },
+      "kvstore": {
+        "purpose": "implementation coding task graded by black-box route, persistence and restart checks",
+        "files": {
+          "tools/acceptance/tasks/kvstore/prompt.md": "031ac131d1a55637cc53e22971597ab660a058caff350a22cbf18e19baec2b07",
+          "tools/acceptance/tasks/kvstore/blackbox.py": "6f24422b7451e6790b8d8386c817afeb668c3b79221daccdda28b76d9d07d0f6"
+        },
+        "grader": {
+          "task": "kvstore",
+          "command": "tools/acceptance/judge.sh kvstore <work-dir>",
+          "pass_condition": "judge exit 0 and JSON pass=true; black-box route, limit, persistence and restart checks pass"
+        }
+      }
+    },
+    "excluded_existing_task": {
+      "minesweeper": {
+        "prompt": {
+          "path": "tools/acceptance/tasks/minesweeper/prompt.md",
+          "sha256": "a401e5db4b741e9a653f296b18f9661bed53338d8fad1e12d0d9ae0fccfde4ca"
+        },
+        "reason": "judge requires lookingglass/browser tooling outside the pinned headless request path; retained but not selected for headless R9700 qualification"
+      }
+    },
+    "tool_continuation": {
+      "path": "docs/qualification/comparison-tool-continuation.json",
+      "sha256": "fd058b594082fd6b8bfd319bfea7eb588908b473cff8903eb9320defb8e2684b"
+    },
+    "long_context": {
+      "path": "docs/qualification/comparison-long-context.json",
+      "sha256": "6c2a0337d2cc0fdf18f9fe1369a68be9850398016fb6a9ab6b49f2d2f40fa07c"
+    },
+    "runner_files": {
+      "tools/acceptance/judge.sh": "a6107d98d7e995c73d69d113ef73b725e030ffb20f19b9d2485741c6c8194e5c",
+      "tools/acceptance/run-task.sh": "11c4e3f4b7e15389fad6270d1c940117e58de44cbbefbab3b48f51af3f864dbf",
+      "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
+    }
+  },
+  "protocol_document": {
+    "path": "docs/qualification/comparison-protocol.md",
+    "sha256": "6e0ecc277401e193f8b33e8bf07cb152392e2116e8aa287f7cc25eb8aab93290"
+  },
+  "evidence_required": [
+    "candidate_and_adapter_source_commit_build_record_binary_sha256",
+    "reference_source_commit_build_record_binary_sha256",
+    "exact_model_artifact_size_sha256_tokenizer_template_ple_engram_drafter_and_derived_pack_identities",
+    "platform_running_kernel_driver_rocr_rocm_toolkit_gpu_arch_pci_uuid_isolation",
+    "authorized_inputs_and_resource_limits_and_observed_resource_envelope",
+    "context_rung_prompt_tokens_occupancy_fraction_output_reserve_and_cache_placement_settings",
+    "matched_input_quantization_sampling_drafting_cache_and_placement_or_declared_difference",
+    "engine_only_and_http_timings_prompt_decode_followup_cache_reuse_actual_token_counts",
+    "cold_or_warm_storage_method_and_storage_read_evidence",
+    "peak_sampled_host_rss_hwm_and_device_vram_with_interval_and_limits",
+    "numerical_operator_and_teacher_forced_reference_noise_tolerance_and_results",
+    "coding_task_grades_tool_continuation_long_context_retrieval_use_and_functional_recovery_results",
+    "all_failed_refused_cancelled_repeated_and_restart_attempts_with_reasons_and_logs",
+    "explicit_outcome_qualified_unqualified_refused_failed_deferred_or_unmeasured"
+  ]
+}
