@@ -15,8 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # runnable from the r
 
 from _paths import add_gguf_py
 add_gguf_py()
-from gguf import GGUFWriter, GGMLQuantizationType as Q, quants
+from gguf import GGUFReader, GGUFWriter, GGMLQuantizationType as Q, quants
 import iq_pack
+import prepare_qwen4
 
 
 def write_gguf(path, tensors, split=None, arch=True):
@@ -34,6 +35,165 @@ def write_gguf(path, tensors, split=None, arch=True):
     writer.write_kv_data_to_file()
     writer.write_tensors_to_file()
     writer.close()
+
+
+class Qwen4PreparationTests(unittest.TestCase):
+    @patch.object(prepare_qwen4, "DISK_RESERVE", 0)
+    def test_prepare_trunk_pack_and_refuse_incompatible_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, table, out = (root / n for n in ("original.gguf", "table.gguf", "derived"))
+            ratios = [0, 0, 0, 4] * 10 + [4]
+            template = "{{ messages[0].content }}"
+            rng = np.random.default_rng(42)
+
+            def fixture(bad=False):
+                w = GGUFWriter(source, "qwen4exp")
+                for name, value in {
+                    "block_count": 41, "nextn_predict_layers": 1, "embedding_length": 32,
+                    "ssm.state_size": 2, "ssm.group_count": 2, "ssm.inner_size": 4,
+                    "hyper_connection.count": 2, "hyper_connection.low_rank": 3,
+                }.items():
+                    w.add_uint32("qwen4exp." + name, value)
+                w.add_array("qwen4exp.attention.compress_ratios", ratios)
+                w.add_array("qwen4exp.attention.recurrent_layers", [r == 0 for r in ratios])
+                w.add_array("qwen4exp.ple.layers", [1])
+                w.add_array("tokenizer.ggml.merges", ["a b"])
+                w.add_array("tokenizer.ggml.tokens", ["a", "b", "ab"])
+                w.add_string("tokenizer.ggml.model", "gpt2")
+                w.add_string("tokenizer.ggml.pre", "qwen4")
+                w.add_string("tokenizer.chat_template", template)
+
+                def add(name, shape, kind):
+                    w.add_tensor(name, quants.quantize(rng.normal(size=shape).astype(np.float32), kind), raw_dtype=kind)
+
+                for i, ratio in enumerate(ratios[:-1]):
+                    b = f"blk.{i}."
+                    add(b + "hc_attn_down_inject.weight", (5 if not bad or i else 4, 64), Q.Q8_0)
+                    add(b + "hc_ffn_down_inject.weight", (5, 64), Q.Q8_0)
+                    if ratio == 0:
+                        add(b + "attn_qkv_gate.weight", (16, 32), Q.Q8_0)
+                        add(b + "ssm_beta_alpha.weight", (4, 32), Q.BF16)
+                    add(b + "ffn_gate_inp.weight", (2, 32), Q.F32)
+                    for role in iq_pack.ROLES:
+                        add(b + f"ffn_{role}_exps.weight", (2, 32, 32), Q.Q8_0)
+                add("blk.1.ple_conv1d.weight", (64, 4), Q.BF16)
+                add("blk.40.nextn.eh_proj.weight", (32, 64), Q.Q8_0)
+                total = len(w.tensors[0]) + 1
+                w.add_uint16("split.no", 0)
+                w.add_uint16("split.count", 2)
+                w.add_int32("split.tensors.count", total)
+                w.write_header_to_file()
+                w.write_kv_data_to_file()
+                w.write_tensors_to_file()
+                w.close()
+                write_gguf(table, [("per_layer_token_embd.weight", np.ones((3, 8), dtype=np.float32), Q.BF16)],
+                           split=(1, 2, total), arch=False)
+
+            def run(dest):
+                argv = ["prepare_qwen4.py", "--gguf", str(source), "--ple-gguf", str(table), "--out", str(dest)]
+                with patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(prepare_qwen4.main(), 0)
+
+            def pins():
+                return [(p.name, p.stat().st_size, hashlib.sha256(p.read_bytes()).hexdigest()) for p in (source, table)]
+
+            fixture()
+            before = pins()
+            with patch.object(prepare_qwen4, "INPUTS", before), patch.object(prepare_qwen4, "TABLE_SHAPE", (8, 3)):
+                run(out)
+                prior = (out / "preparation.json").read_bytes()
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                    run(out)
+                self.assertEqual((out / "preparation.json").read_bytes(), prior)
+                original = table.read_bytes()
+                table.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                    run(root / "rejected")
+                self.assertFalse((root / "rejected").exists())
+                table.write_bytes(original)
+                with patch.object(prepare_qwen4, "TABLE_SHAPE", (3, 8)):
+                    with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                        run(root / "wrong-table")
+                self.assertFalse((root / "wrong-table").exists())
+            self.assertEqual(pins(), before)
+
+            g, trunk = [GGUFReader(p) for p in (source, out / "trunk.gguf")]
+            self.assertEqual(trunk.fields["qwen4exp.block_count"].contents(), 40)
+            self.assertEqual(trunk.fields["qwen4exp.attention.compress_ratios"].contents(), ratios[:-1])
+            self.assertEqual(trunk.fields["qwen4exp.attention.recurrent_layers"].contents(), [r == 0 for r in ratios[:-1]])
+            self.assertEqual(trunk.fields["tokenizer.chat_template"].contents(), template)
+            self.assertEqual(trunk.fields["tokenizer.ggml.tokens"].contents(), ["a", "b", "ab"])
+            self.assertNotIn("qwen4exp.nextn_predict_layers", trunk.fields)
+            self.assertFalse(any(k.startswith("split.") for k in trunk.fields))
+            orig, result = ({t.name: t for t in reader.tensors} for reader in (g, trunk))
+            self.assertFalse(any(n.startswith("blk.40.") or n == "per_layer_token_embd.weight" for n in result))
+            for i, ratio in enumerate(ratios[:-1]):
+                pairs = [("hc_attn_down_inject", "hc_attn_down", "hc_attn_inject", 3, 2),
+                         ("hc_ffn_down_inject", "hc_ffn_down", "hc_ffn_inject", 3, 2)]
+                if ratio == 0:
+                    pairs += [("attn_qkv_gate", "attn_qkv", "attn_gate", 12, 4),
+                              ("ssm_beta_alpha", "ssm_beta", "ssm_alpha", 2, 2)]
+                for fused, a, b, na, nb in pairs:
+                    old = orig[f"blk.{i}.{fused}.weight"]
+                    self.assertNotIn(old.name, result)
+                    left, right = (result[f"blk.{i}.{part}.weight"] for part in (a, b))
+                    self.assertEqual(list(left.shape), [old.shape[0], na])
+                    self.assertEqual(list(right.shape), [old.shape[0], nb])
+                    self.assertEqual((left.tensor_type, right.tensor_type), (old.tensor_type,) * 2)
+                    self.assertEqual(left.data.tobytes() + right.data.tobytes(), old.data.tobytes())
+
+            pack = out / "pack"
+            expert_offsets = (pack / "native_experts.txt").read_text().splitlines()[1].split()[-3:]
+            with (out / "trunk.gguf").open("rb") as f:
+                for role, offset in zip(iq_pack.ROLES, expert_offsets):
+                    tensor = orig[f"blk.0.ffn_{role}_exps.weight"]
+                    f.seek(int(offset))
+                    self.assertEqual(f.read(tensor.n_bytes), tensor.data.tobytes())
+            self.assertEqual((pack / "tokenizer/chat_template.jinja").read_text(), template)
+            manifest = json.loads((out / "preparation.json").read_text())
+            self.assertEqual(manifest["runtime_inputs"]["--ple-gguf"], str(table))
+            self.assertEqual(manifest["ple"]["tensor"],
+                             {"name": "per_layer_token_embd.weight", "type": "BF16", "shape": [8, 3]})
+            for info, (name, size, digest) in zip(manifest["inputs"], before, strict=True):
+                self.assertEqual((info["publisher_path"], info["bytes"], info["sha256"]), (name, size, digest))
+            fused = next(row for row in manifest["source_to_trunk"] if row["input"]["name"] == "blk.0.attn_qkv_gate.weight")
+            self.assertEqual(fused["input"], {"name": "blk.0.attn_qkv_gate.weight", "type": "Q8_0", "shape": [32, 16]})
+            self.assertEqual(fused["trunk"], [
+                {"name": "blk.0.attn_qkv.weight", "type": "Q8_0", "shape": [32, 12], "source_rows": [0, 12]},
+                {"name": "blk.0.attn_gate.weight", "type": "Q8_0", "shape": [32, 4], "source_rows": [12, 16]},
+            ])
+            files = {str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()} - {"preparation.json"}
+            self.assertEqual(set(manifest["outputs"]), files)
+            for name, info in manifest["outputs"].items():
+                data = (out / name).read_bytes()
+                self.assertEqual((info["bytes"], info["sha256"]), (len(data), hashlib.sha256(data).hexdigest()))
+            conv = {r["name"]: r for r in json.loads((out / manifest["pack_conversions"]).read_text())["tensors"]}
+            self.assertEqual((conv["blk.0.hc_attn_down.weight"]["src_type"], conv["blk.0.hc_attn_down.weight"]["dst_type"]),
+                             ("Q8_0", "BF16"))
+            self.assertEqual(conv["blk.1.ple_conv1d.weight"]["dst_type"], "F16")
+
+            fixture(bad=True)
+            with patch.object(prepare_qwen4, "INPUTS", pins()), patch.object(prepare_qwen4, "TABLE_SHAPE", (8, 3)):
+                stderr = io.StringIO()
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(stderr):
+                    run(root / "bad-shape")
+                self.assertIn("expected fused shape", stderr.getvalue())
+                self.assertFalse((root / "bad-shape").exists())
+
+            for name, shard_no, truncate in (("bad-split", 0, False), ("truncated", 1, True)):
+                total = len(GGUFReader(source).tensors) + 1
+                write_gguf(table, [("per_layer_token_embd.weight", np.ones((3, 8), dtype=np.float32), Q.BF16)],
+                           split=(shard_no, 2, total), arch=False)
+                if truncate:
+                    tensor = GGUFReader(table).tensors[0]
+                    with table.open("r+b") as f:
+                        f.truncate(tensor.data_offset + tensor.n_bytes - 2)
+                with patch.object(prepare_qwen4, "INPUTS", pins()), patch.object(prepare_qwen4, "TABLE_SHAPE", (8, 3)):
+                    with self.assertRaises(SystemExit) as refused, contextlib.redirect_stderr(io.StringIO()):
+                        run(root / name)
+                    self.assertEqual(refused.exception.code, 1)
+                    self.assertFalse((root / name).exists())
 
 
 class CompatibilityTests(unittest.TestCase):
