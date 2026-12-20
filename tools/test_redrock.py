@@ -271,6 +271,56 @@ else:
         self.assertTrue((self.args.candidate / "INCOMPLETE").exists())
         self.assertFalse((self.args.candidate / "runtime").exists())
 
+    def lock_patch(self, patch_text, digest=None, base=None):
+        patch_file = self.root / "patches/llama.cpp/fixture.patch"
+        patch_file.parent.mkdir(parents=True, exist_ok=True)
+        patch_file.write_text(patch_text)
+        entry = {"base": base or self.pin, "patches": [{
+            "path": "patches/llama.cpp/fixture.patch", "source": "fixture",
+            "sha256": digest or redrock.hashlib.sha256(patch_text.encode()).hexdigest()}]}
+        (self.root / "redrock.lock.json").write_text(json.dumps({"llama_cpp": {"commit": self.pin, "url": "fixture"},
+                                                                 redrock.PATCHED_SOURCE: entry}))
+        self.commit(self.root)
+
+    PATCH = ("Fixture backport\n\ndiff --git a/LICENSE b/LICENSE\n--- a/LICENSE\n+++ b/LICENSE\n"
+             "@@ -1 +1,2 @@\n Dependency license\n+Backported line\n")
+
+    def test_qwen4_source_patches_a_reproducible_copy_and_leaves_the_dependency(self):
+        self.lock_patch(self.PATCH)
+        records = []
+        for name in ("first", "second"):
+            out = self.base / name
+            redrock.prepare_qwen4_source(out)
+            self.assertEqual((out / "llama.cpp/LICENSE").read_text(), "Dependency license\nBackported line\n")
+            records.append(json.loads((out / "source.json").read_text()))
+        self.assertEqual(records[0], records[1])
+        self.assertEqual(records[0]["base"]["commit"], self.pin)
+        self.assertEqual(records[0]["patches"][0]["sha256"], redrock.hashlib.sha256(self.PATCH.encode()).hexdigest())
+        self.assertEqual((self.root / redrock.DEPENDENCY / "LICENSE").read_text(), "Dependency license\n")
+        redrock.identity()
+
+    def test_qwen4_source_refuses_mismatched_inputs_before_writing(self):
+        out = self.base / "prepared"
+        cases = {
+            "digest": dict(digest="0" * 64),
+            "base": dict(base="1" * 40),
+        }
+        for name, change in cases.items():
+            with self.subTest(name):
+                self.lock_patch(self.PATCH, **change)
+                with self.assertRaises(RuntimeError):
+                    redrock.prepare_qwen4_source(out)
+                self.assertFalse(out.exists())
+        self.lock_patch(self.PATCH.replace(" Dependency license", " Other license"))
+        with self.assertRaises(subprocess.CalledProcessError), contextlib.redirect_stderr(io.StringIO()):
+            redrock.prepare_qwen4_source(out)
+        self.assertFalse((out / "source.json").exists())
+        self.lock_patch(self.PATCH)
+        for target in (self.root / "inside", out):
+            with self.assertRaises(RuntimeError):
+                redrock.prepare_qwen4_source(target)
+        self.assertEqual((self.root / redrock.DEPENDENCY / "LICENSE").read_text(), "Dependency license\n")
+
     def test_prepare_of_ready_source_is_offline_and_does_not_move_dependency(self):
         with patch.object(redrock.subprocess, "run", wraps=subprocess.run) as calls:
             redrock.prepare()

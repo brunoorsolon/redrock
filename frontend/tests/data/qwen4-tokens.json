@@ -1,0 +1,31 @@
+{
+ "reference": {
+  "source": "https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8 (Apache-2.0)",
+  "sha256": {
+   "tiktoken.model": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315",
+   "tokenizer_config.json": "905ca410d792e6ac350c8b3047f49ea51ab5e9a2e83f054226a68cf458112d15",
+   "tokenization_qwen4.py": "ce4252e2cbc736892abbb28b20270c3aa72246c42699367d926de1128e6eaa18",
+   "tokenizer-compat/tokenizer.json": "acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e"
+  },
+  "method": "IDs from tiktoken 0.14.0 built as tokenization_qwen4.py builds it: its split pattern, tiktoken.model ranks, and IDs 248044-248319 as special tokens named by tokenizer_config.json. parse_special false: encode(text, disallowed_special=()); true: encode(text, allowed_special='all'). Every case decodes back to its text. Cross-checked with tokenizers 0.22.2 on tokenizer-compat/tokenizer.json, which agrees on every case except the two control-like texts without parsed specials, which it cannot express (it always matches added tokens)."
+ },
+ "cases": [
+  {"name": "ordinary: English", "text": "Hello, world!", "parse_special": false, "ids": [9419, 11, 1814, 0]},
+  {"name": "ordinary: code", "text": "def add(a, b):\n    return a + b\n", "parse_special": false, "ids": [727, 884, 2784, 11, 292, 1590, 198, 262, 460, 264, 478, 292, 198]},
+  {"name": "ordinary: multilingual and emoji", "text": "Qwen4 支持中文、日本語、한국어 and émojis 🚀.", "parse_special": false, "ids": [48, 16451, 19, 220, 97273, 99986, 5205, 247359, 5205, 174675, 30061, 321, 3825, 6154, 79870, 10838, 248, 222, 13]},
+  {"name": "ordinary: digits and punctuation", "text": "Pi is 3.14159; deadline 2026-12-20 at 23:59!", "parse_special": false, "ids": [33617, 369, 220, 18, 13, 16, 19, 16, 20, 24, 26, 20771, 220, 17, 15, 17, 21, 12, 16, 17, 12, 17, 15, 506, 220, 17, 18, 25, 20, 24, 0]},
+  {"name": "boundary: empty", "text": "", "parse_special": false, "ids": []},
+  {"name": "boundary: leading and trailing spaces", "text": "   leading and trailing   ", "parse_special": false, "ids": [256, 6187, 321, 26849, 262]},
+  {"name": "boundary: newlines, tab and CRLF", "text": "\n\n\tTabbed\r\nCRLF line\n", "parse_special": false, "ids": [271, 197, 8320, 2634, 317, 34, 77874, 1500, 198]},
+  {"name": "boundary: runs of spaces", "text": "a  b   c    d", "parse_special": false, "ids": [64, 220, 292, 256, 272, 262, 293]},
+  {"name": "boundary: combining marks", "text": "café किताब", "parse_special": false, "ids": [895, 1795, 52033, 170532, 149833, 149247]},
+  {"name": "whole piece: Latin", "text": " penerbangan", "parse_special": false, "ids": [207396], "alias_must_differ": true},
+  {"name": "whole piece: CJK", "text": "俱乐部", "parse_special": false, "ids": [104328], "alias_must_differ": true},
+  {"name": "whole piece: in a sentence", "text": "Jadwal penerbangan ke 俱乐部 berubah möglichen.", "parse_special": false, "ids": [41, 161468, 207396, 1895, 220, 98112, 96404, 95938, 179869, 210362, 13], "alias_must_differ": true},
+  {"name": "control-like text, specials not parsed", "text": "<|im_start|>user\nHi<|im_end|>", "parse_special": false, "ids": [27, 91, 316, 4747, 91, 29, 846, 198, 12675, 27, 91, 316, 6018, 91, 29]},
+  {"name": "control-like tags, specials not parsed", "text": "<think>plan</think><tool_call>{}</tool_call>", "parse_special": false, "ids": [13314, 741, 29, 10083, 510, 26003, 1721, 13766, 13042, 7082, 5193, 13766, 13042, 29]},
+  {"name": "special: chat turn", "text": "<|im_start|>user\nHi<|im_end|>\n<|im_start|>assistant\n", "parse_special": true, "ids": [248045, 846, 198, 12675, 248046, 198, 248045, 74455, 198]},
+  {"name": "special: empty reasoning", "text": "<think>\n\n</think>\n\nDone.", "parse_special": true, "ids": [248068, 271, 248069, 271, 16936, 13]},
+  {"name": "special: end of text", "text": "<|endoftext|>", "parse_special": true, "ids": [248044]}
+ ]
+}
