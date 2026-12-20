@@ -3,9 +3,8 @@
 //
 // Header-only and GPU-free: the engine, the tools and the unit tests (tests/core/model_family_test.cpp) share it.
 //
-//   * geometry_from_gguf: fills core::ModelGeometry from "<arch>.*" keys.  For qwen4exp the keys a file does not
-//     carry keep Flash-Next's values (the struct defaults, which every published qwen4exp file matches); for
-//     qwen35moe trunk keys are required; an absent MTP count defaults to zero (check_architecture_qwen35moe).
+//   * geometry_from_gguf: fills core::ModelGeometry from "<arch>.*" keys. qwen4exp uses the selected geometry
+//     guard; qwen35moe trunk keys are required and an absent MTP count defaults to zero.
 //   * compiled_geometry_mismatch: the first field where a geometry differs from the shapes this engine's kernels
 //     are built for (the expert count and top-k are run-time values and are not compared).
 //   * layer_tensors / global_tensors: the layout tables.  Names are GGUF names (blk.N.<suffix>), shapes are in
@@ -29,9 +28,16 @@ namespace strata::core {
 /// Fills `g` (and `top_k`, the experts per token) from the metadata shard `meta`.  False with `err` when the
 /// architecture guard refuses the file or a key has an impossible value.
 inline bool geometry_from_gguf(const strata::GgufFile& meta, ModelGeometry& g, int64_t& top_k, std::string& err) {
-    err = strata::check_architecture(meta);
-    if (!err.empty()) return false;
     const strata::ModelFamily family = strata::model_family(meta);
+    if (family != strata::ModelFamily::Qwen35Moe) {
+        err = strata::read_geometry(meta, g);
+        if (err.empty()) err = strata::geometry_unsupported(g);
+        if (!err.empty()) return false;
+        top_k = g.n_expert_used;
+        return true;
+    }
+    err = strata::check_architecture_qwen35moe(meta);
+    if (!err.empty()) return false;
     const std::string p = std::string(strata::model_family_arch(family)) + ".";
     g = ModelGeometry{};
     g.family = family;
@@ -60,16 +66,9 @@ inline bool geometry_from_gguf(const strata::GgufFile& meta, ModelGeometry& g, i
     num("ssm.inner_size", g.ssm_value_dim);
     num("full_attention_interval", g.qsa_interval);
     g.head_dim = key_length;
-    if (family == strata::ModelFamily::Qwen35Moe) {
-        num("nextn_predict_layers", g.n_mtp_layers);
-        g.hc = g.hc_lr = 0;                 // a plain pre-norm residual
-        g.idx_q_heads = g.idx_key_dim = 0;  // dense attention, no sparse indexer
-    } else {
-        num("hyper_connection.count", g.hc);
-        num("hyper_connection.low_rank", g.hc_lr);
-        num("attention.indexer.head_count", g.idx_q_heads);
-        num("attention.indexer.key_length", g.idx_key_dim);
-    }
+    num("nextn_predict_layers", g.n_mtp_layers);
+    g.hc = g.hc_lr = 0;                 // a plain pre-norm residual
+    g.idx_q_heads = g.idx_key_dim = 0;  // dense attention, no sparse indexer
     g.n_layers = block_count - g.n_mtp_layers;
     g.ssm_conv_channels = 2 * g.ssm_state_size * g.ssm_k_heads + g.ssm_value_dim;
     if (const strata::MetaValue* v = meta.get("tokenizer.ggml.tokens"))
@@ -93,47 +92,13 @@ inline bool geometry_from_gguf(const strata::GgufFile& meta, ModelGeometry& g, i
     return true;
 }
 
-/// The first geometry field that differs from the shapes this engine's kernels are built for (ModelGeometry's
-/// defaults, Flash-Next's), as "<what> is <got>, this engine's kernels are built for <want>"; empty when none.
-/// n_expert and top-k are run-time sizes (the Coder ships 256 experts) and n_vocab is the embedding's business.
+/// The first difference from the selected compiled shape; empty when none.
 inline std::string compiled_geometry_mismatch(const ModelGeometry& g) {
-    const ModelGeometry c;
+    const ModelGeometry& c = kCompiledGeometry;
     if (g.family != c.family)
         return std::string("the model is ") + strata::model_family_title(g.family) + ", this engine's kernels are built "
                "for " + strata::model_family_title(c.family);
-    struct F {
-        const char* what;
-        int64_t got, want;
-    };
-    const F fields[] = {
-        {"embedding_length", g.n_embd, c.n_embd},
-        {"the layer count", g.n_layers, c.n_layers},
-        {"full_attention_interval", g.qsa_interval, c.qsa_interval},
-        {"ssm.state_size", g.ssm_state_size, c.ssm_state_size},
-        {"ssm.group_count", g.ssm_k_heads, c.ssm_k_heads},
-        {"ssm.time_step_rank", g.ssm_v_heads, c.ssm_v_heads},
-        {"ssm.conv_kernel", g.ssm_d_conv, c.ssm_d_conv},
-        {"the GDN conv channels", g.ssm_conv_channels, c.ssm_conv_channels},
-        {"ssm.inner_size", g.ssm_value_dim, c.ssm_value_dim},
-        {"attention.head_count", g.n_head, c.n_head},
-        {"attention.head_count_kv", g.n_head_kv, c.n_head_kv},
-        {"attention.key_length", g.head_dim, c.head_dim},
-        {"attention.indexer.head_count", g.idx_q_heads, c.idx_q_heads},
-        {"attention.indexer.key_length", g.idx_key_dim, c.idx_key_dim},
-        {"hyper_connection.count", g.hc, c.hc},
-        {"hyper_connection.low_rank", g.hc_lr, c.hc_lr},
-        {"expert_feed_forward_length", g.n_ff, c.n_ff},
-        {"expert_shared_feed_forward_length", g.n_ff_shexp, c.n_ff_shexp},
-        {"the in-file MTP layers", g.n_mtp_layers, c.n_mtp_layers},
-    };
-    for (const F& f : fields)
-        if (f.got != f.want) {
-            char buf[256];
-            std::snprintf(buf, sizeof buf, "%s is %lld, this engine's kernels are built for %lld", f.what,
-                          (long long) f.got, (long long) f.want);
-            return buf;
-        }
-    return {};
+    return strata::geometry_unsupported(g);
 }
 
 enum class LayerKind { Gdn, Attention, Mtp };
@@ -148,6 +113,7 @@ inline LayerKind layer_kind(const ModelGeometry& g, int64_t layer) {
 struct TensorWant {
     std::string name;
     std::vector<int64_t> shape;
+    std::vector<int64_t> reshaped;  ///< alternative directory shape with identical element order
 };
 
 /// Every tensor of layer `layer` (kind from `layer_kind`), by family.
@@ -155,7 +121,10 @@ inline std::vector<TensorWant> layer_tensors(const ModelGeometry& g, int64_t lay
     const LayerKind kind = layer_kind(g, layer);
     const int64_t N = g.n_embd, NE = g.n_expert, FF = g.n_ff, FS = g.n_ff_shexp;
     std::vector<TensorWant> t;
-    auto add = [&](const char* s, std::vector<int64_t> shape) { t.push_back({s, std::move(shape)}); };
+    auto add = [&](const char* s, std::vector<int64_t> shape, std::vector<int64_t> reshaped = {}) {
+        t.push_back({s, std::move(shape), std::move(reshaped)});
+    };
+    const std::vector<int64_t> hc_norm = g.ple_layer >= 0 ? std::vector<int64_t>{N, g.hc} : std::vector<int64_t>{};
     // MoE, every layer (the MTP block's too)
     add("ffn_gate_inp.weight", {N, NE});
     add("ffn_gate_inp_shexp.weight", {N});
@@ -171,11 +140,11 @@ inline std::vector<TensorWant> layer_tensors(const ModelGeometry& g, int64_t lay
         add("hc_attn_down.weight", {H, g.hc_lr});
         add("hc_attn_up.weight", {g.hc_lr, H});
         add("hc_attn_inject.weight", {H, g.hc});
-        add("hc_attn_norm.weight", {H});
+        add("hc_attn_norm.weight", {H}, hc_norm);
         add("hc_ffn_down.weight", {H, g.hc_lr});
         add("hc_ffn_up.weight", {g.hc_lr, H});
         add("hc_ffn_inject.weight", {H, g.hc});
-        add("hc_ffn_norm.weight", {H});
+        add("hc_ffn_norm.weight", {H}, hc_norm);
     } else {
         // plain pre-norm residual (qwen35moe): x += mixer(rms(x)); x += moe(rms(x))
         add("attn_norm.weight", {N});
@@ -207,6 +176,15 @@ inline std::vector<TensorWant> layer_tensors(const ModelGeometry& g, int64_t lay
             add("indexer.k_norm.weight", {g.idx_key_dim});
         }
     }
+    if (layer == g.ple_layer) {
+        const int64_t H = g.hc_dim();
+        add("ple_key.weight", {N, H});
+        add("ple_value.weight", {N, N});
+        add("ple_norm_key.weight", {H}, hc_norm);
+        add("ple_norm_query.weight", {H}, hc_norm);
+        add("ple_norm_conv.weight", {H}, hc_norm);
+        add("ple_conv1d.weight", {g.ple_conv, H}, {g.ple_conv, 1, H});
+    }
     if (kind == LayerKind::Mtp) {
         // the GGUF-native MTP block: eh_proj over concat(enorm(embedding), hnorm(hidden))
         add("nextn.eh_proj.weight", {2 * N, N});
@@ -221,27 +199,30 @@ inline std::vector<TensorWant> layer_tensors(const ModelGeometry& g, int64_t lay
 /// the published files place them differently, and their loaders check them.)
 inline std::vector<TensorWant> global_tensors(const ModelGeometry& g) {
     std::vector<TensorWant> t;
-    t.push_back({"token_embd.weight", {g.n_embd, g.n_vocab}});
-    t.push_back({"output.weight", {g.n_embd, g.n_vocab}});
+    t.push_back({"token_embd.weight", {g.n_embd, g.n_vocab}, {}});
+    t.push_back({"output.weight", {g.n_embd, g.n_vocab}, {}});
     if (g.has_hyper_connections()) {
-        t.push_back({"output_hc_down.weight", {g.hc_dim(), g.hc_lr}});
-        t.push_back({"output_hc_up.weight", {g.hc_lr, g.hc_dim()}});
-        t.push_back({"output_hc_norm.weight", {g.hc_dim()}});
+        t.push_back({"output_hc_down.weight", {g.hc_dim(), g.hc_lr}, {}});
+        t.push_back({"output_hc_up.weight", {g.hc_lr, g.hc_dim()}, {}});
+        t.push_back({"output_hc_norm.weight", {g.hc_dim()},
+                     g.ple_layer >= 0 ? std::vector<int64_t>{g.n_embd, g.hc} : std::vector<int64_t>{}});
     } else {
-        t.push_back({"output_norm.weight", {g.n_embd}});
+        t.push_back({"output_norm.weight", {g.n_embd}, {}});
     }
     return t;
 }
 
 /// Whether the family's table names every blk.* tensor its files carry (then an unnamed one is an error).
-inline bool layout_table_complete(const ModelGeometry& g) { return g.family == strata::ModelFamily::Qwen35Moe; }
+inline bool layout_table_complete(const ModelGeometry& g) {
+    return g.family == strata::ModelFamily::Qwen35Moe || g.ple_layer >= 0;
+}
 
 /// Checks the model `m` (all shards) against the layout table of `g`.  `checked` counts the tensors found.
 inline bool check_gguf_layout(const strata::GgufModel& m, const ModelGeometry& g, std::string& err,
                               size_t* checked = nullptr) {
     std::set<std::string> named;
     size_t n = 0;
-    auto check = [&](const std::string& name, const std::vector<int64_t>& shape) {
+    auto check = [&](const std::string& name, const TensorWant& w) {
         named.insert(name);
         size_t s = 0;
         const strata::TensorInfo* t = m.find(name, &s);
@@ -249,12 +230,16 @@ inline bool check_gguf_layout(const strata::GgufModel& m, const ModelGeometry& g
             err = "missing " + name;
             return false;
         }
-        bool same = t->shape.size() == shape.size();
-        for (size_t i = 0; same && i < shape.size(); ++i) same = t->shape[i] == (uint64_t) shape[i];
-        if (!same) {
+        auto matches = [&](const std::vector<int64_t>& shape) {
+            if (t->shape.size() != shape.size()) return false;
+            for (size_t i = 0; i < shape.size(); ++i)
+                if (t->shape[i] != (uint64_t) shape[i]) return false;
+            return true;
+        };
+        if (!matches(w.shape) && (w.reshaped.empty() || !matches(w.reshaped))) {
             std::string got, want;
             for (uint64_t d : t->shape) got += (got.empty() ? "" : ", ") + std::to_string(d);
-            for (int64_t d : shape) want += (want.empty() ? "" : ", ") + std::to_string(d);
+            for (int64_t d : w.shape) want += (want.empty() ? "" : ", ") + std::to_string(d);
             err = name + " is [" + got + "], the " + strata::model_family_title(g.family) + " layout wants [" + want + "]";
             return false;
         }
@@ -266,10 +251,10 @@ inline bool check_gguf_layout(const strata::GgufModel& m, const ModelGeometry& g
         return true;
     };
     for (const TensorWant& w : global_tensors(g))
-        if (!check(w.name, w.shape)) return false;
+        if (!check(w.name, w)) return false;
     for (int64_t l = 0; l < g.n_layers + g.n_mtp_layers; ++l)
         for (const TensorWant& w : layer_tensors(g, l))
-            if (!check("blk." + std::to_string(l) + "." + w.name, w.shape)) return false;
+            if (!check("blk." + std::to_string(l) + "." + w.name, w)) return false;
     if (layout_table_complete(g)) {
         for (size_t s = 0; s < m.size(); ++s)
             for (const strata::TensorInfo& t : m.shard(s).tensors())

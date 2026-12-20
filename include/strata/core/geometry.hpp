@@ -59,6 +59,13 @@ struct ModelGeometry {
     ModelFamily family = ModelFamily::Qwen4Exp;
     int64_t n_mtp_layers = 0;       ///< MTP blocks inside the model file, after the trunk (qwen35moe: blk.40)
 
+    // Prepared Qwen4 trunk only; Flash-Next keeps its existing separate PLE loaders.
+    int64_t ple_layer = -1;        ///< zero-based ple.layers entry
+    int64_t ple_conv = 0;          ///< ple.conv_kernel
+    int64_t ple_ngram = 0;         ///< ple.ngram_size (2 through this order)
+    int64_t ple_heads = 0;         ///< ple.heads_per_ngram
+    constexpr int64_t ple_row_width() const { return ple_layer < 0 ? 0 : n_embd / ((ple_ngram - 1) * ple_heads); }
+
     constexpr bool has_indexer() const { return idx_q_heads > 0; }              ///< false: dense attention only
     constexpr bool has_hyper_connections() const { return hc > 0; }             ///< false: plain pre-norm residual
     constexpr int64_t hc_dim() const { return hc * n_embd; }
@@ -67,8 +74,34 @@ struct ModelGeometry {
     constexpr int64_t n_gdn_layers() const { return n_layers - n_qsa_layers(); }
 };
 
-/// The shape the kernels are compiled for.  A kernel that fixes a dimension at compile time asserts it here.
+/// Internal target define: use consistently across the target, never to infer a shape from the GGUF name.
+/// No packaged engine selects this yet. Existing kernel static_asserts still guard their own fixed shapes.
+#if defined(STRATA_GEOMETRY_QWEN4)
+inline constexpr bool kQwen4Trunk = true;
+// Dimensions checked against Qwen's pinned config and Strata's q4_lite.hpp (see the T2 assessment).
+// Unlike the published model, this target expects the prepared trunk without blk.40.
+inline constexpr ModelGeometry kCompiledGeometry = [] {
+    ModelGeometry g;
+    g.n_embd = 2048;
+    g.n_layers = 40;
+    g.n_head = 16;
+    g.ssm_v_heads = 32;
+    g.ssm_value_dim = g.ssm_state_size * g.ssm_v_heads;
+    g.ssm_conv_channels = 2 * g.ssm_state_size * g.ssm_k_heads + g.ssm_value_dim;
+    g.hc_lr = 256;
+    g.n_expert = 256;
+    g.n_expert_used = 8;
+    g.n_ff = g.n_ff_shexp = 512;
+    g.ple_layer = 1;
+    g.ple_conv = 4;
+    g.ple_ngram = 3;
+    g.ple_heads = 8;
+    return g;
+}();
+#else
+inline constexpr bool kQwen4Trunk = false;
 inline constexpr ModelGeometry kCompiledGeometry{};
+#endif
 
 /// True for the full-attention layers.  `docs/semantics.md` gives this twice over - `full_attention_interval
 /// = 4` and an explicit `attention.compress_ratios` array - and `read_geometry` checks that the two agree.
