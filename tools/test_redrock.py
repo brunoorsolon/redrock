@@ -167,6 +167,22 @@ else:
         self.assertEqual((runtime / "share/redrock/docs/FIXTURE.md").read_text(), "Fixture recipe guide\n")
         self.assertFalse((self.args.candidate / "INCOMPLETE").exists())
 
+    def test_recipe_cannot_escape_checkout_or_override_shared_flags(self):
+        self.args.engine = "fixture-engine"
+        outside = self.base / "outside-source"
+        outside.mkdir()
+        recipe = redrock.Recipe(source=outside, targets=("fixture-engine",), outputs=("fixture-engine",))
+        with patch.dict(redrock.RECIPES, {"fixture-engine": lambda args: recipe}):
+            with self.assertRaisesRegex(RuntimeError, "inside the Redrock checkout"):
+                redrock.build_candidate(self.args)
+        self.assertFalse(self.args.candidate.exists())
+        recipe = redrock.Recipe(source=self.root, targets=("fixture-engine",), outputs=("fixture-engine",),
+                                defines=(("STRATA_FRONTEND", "ON"),))
+        with patch.dict(redrock.RECIPES, {"fixture-engine": lambda args: recipe}):
+            with self.assertRaisesRegex(RuntimeError, "shared build flag"):
+                redrock.build_candidate(self.args)
+        self.assertFalse(self.args.candidate.exists())
+
     def test_inkling_rejects_other_backend_or_architecture_before_creating_candidate(self):
         self.args.engine = "strata-ik2"
         for backend, arch in (("cuda", "86"), ("hip", "gfx1101")):

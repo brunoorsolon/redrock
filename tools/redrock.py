@@ -130,7 +130,9 @@ def configure_args(args, build, compilers):
         "CMAKE_SKIP_RPATH": "ON", "STRATA_GGML_DIR": str(ROOT / DEPENDENCY),
         "STRATA_PORTABLE": "ON", "STRATA_NATIVE_EXPERTS": "ON",
         "STRATA_FRONTEND": "OFF", "STRATA_BUILD_TESTS": "OFF",
-        "STRATA_BUILD_DSV41": "OFF", **dict(recipe.defines),
+        "STRATA_BUILD_DSV41": "OFF",
+    }
+    rest = {
         "STRATA_ENABLE_CUDA": "ON" if args.backend == "cuda" else "OFF",
         "STRATA_ENABLE_HIP": "ON" if args.backend == "hip" else "OFF",
         "STRATA_PREFILL_MMQ": "ON" if args.backend == "hip" else "OFF",
@@ -140,10 +142,16 @@ def configure_args(args, build, compilers):
         "FETCHCONTENT_UPDATES_DISCONNECTED": "ON",
     }
     if args.backend == "cuda":
-        flags.update(CMAKE_CUDA_ARCHITECTURES=args.arch, CMAKE_CUDA_COMPILER=compilers["gpu"],
-                     CMAKE_CUDA_HOST_COMPILER=compilers["cxx"])
+        rest.update(CMAKE_CUDA_ARCHITECTURES=args.arch, CMAKE_CUDA_COMPILER=compilers["gpu"],
+                    CMAKE_CUDA_HOST_COMPILER=compilers["cxx"])
     else:
-        flags.update(CMAKE_HIP_ARCHITECTURES=args.arch, CMAKE_HIP_COMPILER=compilers["gpu"])
+        rest.update(CMAKE_HIP_ARCHITECTURES=args.arch, CMAKE_HIP_COMPILER=compilers["gpu"])
+    defines = dict(recipe.defines)
+    overrides = set(defines) & (set(flags) | set(rest))
+    require(not overrides,
+            f"Engine recipe cannot override shared build flag(s): {', '.join(sorted(overrides))}")
+    flags.update(defines)
+    flags.update(rest)
     return [f"-D{k}={v}" for k, v in flags.items()]
 
 
@@ -162,6 +170,8 @@ def build_candidate(args):
     require(args.arch in TARGETS[args.backend],
             f"Architecture {args.arch!r} is not a Redrock {args.backend} target; choose {TARGETS[args.backend]}.")
     recipe = RECIPES[args.engine](args)
+    require(recipe.source.is_relative_to(ROOT),
+            "Engine recipe source must stay inside the Redrock checkout for shared provenance checks.")
     require(args.jobs > 0, "--jobs must be positive.")
     candidate = args.candidate.expanduser().resolve()
     require(not candidate.is_relative_to(ROOT) and not ROOT.is_relative_to(candidate),
@@ -172,12 +182,12 @@ def build_candidate(args):
     cmake = executable("cmake")
     compilers = {"cc": executable(args.cc), "cxx": executable(args.cxx),
                  "gpu": executable(args.gpu_compiler or ("nvcc" if args.backend == "cuda" else "clang++"))}
+    build = candidate / "build"
+    flags = configure_args(args, build, compilers)
     # A fresh directory prevents inherited CMake caches from enabling acquisition or another backend.
     candidate.mkdir()
     incomplete = candidate / "INCOMPLETE"
     incomplete.write_text("Not an installation: configure/build/package must complete successfully.\n")
-    build = candidate / "build"
-    flags = configure_args(args, build, compilers)
     try:
         subprocess.run([cmake, "-S", str(recipe.source), "-B", str(build), *flags], env=environment, check=True)
         require(identity() == provenance, "Source identity changed during configuration.")
