@@ -8,6 +8,7 @@
 //
 // `gguf_geometry_test --real SHARD1`: the geometry a real model's metadata shard declares, and the verdict.
 #include "gguf_fixture.hpp"
+#include "strata/core/family_layout.hpp"
 
 #include <chrono>
 #include <cstdio>
@@ -124,6 +125,107 @@ bool same_shape(const ModelGeometry& a, const ModelGeometry& b) {
            a.n_expert_used == b.n_expert_used && a.n_ff == b.n_ff;
 }
 
+std::vector<fixture::Kv> qwen4_keys() {
+    using namespace fixture;
+    const std::string p = "qwen4exp.";
+    auto keys = full_keys();
+    for (const Kv& v : {u32(p + "block_count", 40), u32(p + "embedding_length", 2048),
+                        u32(p + "attention.head_count", 16), u32(p + "ssm.time_step_rank", 32),
+                        u32(p + "ssm.inner_size", 4096), u32(p + "hyper_connection.low_rank", 256),
+                        u32(p + "expert_count", 256), u32(p + "expert_used_count", 8),
+                        u32(p + "expert_feed_forward_length", 512), u32(p + "expert_shared_feed_forward_length", 512),
+                        u32s(p + "attention.compress_ratios", ratios(40, 4, 4)),
+                        u32s(p + "rope.dimension_sections", {11, 11, 10, 0}), u32s(p + "ple.layers", {1}),
+                        u32(p + "ple.conv_kernel", 4), u32(p + "ple.ngram_size", 3), u32(p + "ple.heads_per_ngram", 8),
+                        u32(p + "embedding_length_per_layer_input", 128)})
+        keys = with(std::move(keys), v.key, &v);
+    std::vector<uint64_t> recurrent(40, 1);
+    for (size_t i = 3; i < recurrent.size(); i += 4) recurrent[i] = 0;
+    keys.push_back(bools(p + "attention.recurrent_layers", std::move(recurrent)));
+    return keys;
+}
+
+void qwen4_trunk(const fs::path& dir) {
+    using namespace fixture;
+    using namespace strata::core;
+    const std::string p = "qwen4exp.";
+    const auto keys = qwen4_keys();
+    const Result r = run(dir, keys);
+    check(r.guard.empty() && r.g.n_qsa_layers() == 10 && r.g.n_gdn_layers() == 30 && r.g.ssm_conv_channels == 8192 &&
+              r.g.ple_row_width() == 128 && r.g.n_ff_shexp == 512 && r.g.n_mtp_layers == 0,
+          "the prepared 40-layer trunk matches the selected geometry: " + r.guard);
+    const auto model = dir / "qwen4-trunk.gguf";
+    write(model, keys, {});
+    {
+        const strata::GgufFile f(model.string());
+        ModelGeometry g;
+        int64_t k = 0;
+        std::string err;
+        check(geometry_from_gguf(f, g, k, err) && same_shape(g, r.g) && k == 8 && compiled_geometry_mismatch(g).empty(),
+              "the family reader preserves the validated geometry");
+        check(!strata::check_engine_architecture(f).empty(), "geometry selection does not enable Qwen4 execution");
+    }
+    check(!run(dir, full_keys()).guard.empty(), "same-architecture Flash-Next is refused by the Qwen4 selection");
+    for (const auto* key : {"ssm.inner_size", "attention.compress_ratios", "attention.recurrent_layers",
+                           "rope.dimension_count", "ple.layers"})
+        check(has(run(dir, with(keys, p + key, nullptr)).guard, key), std::string("missing required ") + key);
+    for (const Kv& v : {bools(p + "attention.recurrent_layers", std::vector<uint64_t>(40, 1)),
+                        u32s(p + "attention.compress_ratios", std::vector<uint64_t>(40, 0)),
+                        u32s(p + "attention.compress_ratios", ratios(41, 4, 4)),
+                        bools(p + "attention.compress_ratios", ratios(40, 4, 1)),
+                        u32s(p + "rope.dimension_sections", {10, 11, 11, 0}), u32(p + "expert_count", 384),
+                        f32(p + "ssm.inner_size", 4096.0f),
+                        u32(p + "embedding_length_per_layer_input", 160), u32(p + "nextn_predict_layers", 1),
+                        u16("split.count", 2)})
+        check(has(run(dir, with(keys, v.key, &v)).guard, v.key.c_str()), "refuses incompatible " + v.key);
+
+    if (!r.guard.empty()) return;
+    // Sparse payloads let the directory exercise full dimensions without allocating model weights.
+    std::vector<Tensor> tensors;
+    auto add = [&](const std::string& name, const TensorWant& w) {
+        tensors.push_back({name, {w.shape.begin(), w.shape.end()}});
+    };
+    for (const auto& w : global_tensors(r.g)) add(w.name, w);
+    for (int l = 0; l < r.g.n_layers; ++l)
+        for (const auto& w : layer_tensors(r.g, l)) add("blk." + std::to_string(l) + "." + w.name, w);
+    auto layout = [&](const std::vector<Tensor>& ts, uint64_t cut = 0) {
+        write(model, keys, ts, cut, true);
+        std::string err;
+        check_gguf_layout(strata::GgufModel({model.string()}), r.g, err);
+        return err;
+    };
+    check(layout(tensors).empty(), "a complete selected-shape split-projection trunk directory passes");
+    // Independent shapes from the T2 contract and the pinned model loader, in GGUF order.
+    for (const Tensor& want : std::vector<Tensor>{
+             {"blk.0.attn_qkv.weight", {2048, 8192}}, {"blk.0.attn_gate.weight", {2048, 4096}},
+             {"blk.3.attn_q.weight", {2048, 8192}}, {"blk.39.attn_v.weight", {2048, 512}},
+             {"blk.39.indexer.q_proj.weight", {2048, 512}}, {"blk.39.ffn_down_exps.weight", {512, 2048, 256}},
+             {"blk.1.ple_key.weight", {2048, 8192}}, {"blk.1.ple_value.weight", {2048, 2048}},
+             {"blk.1.ple_conv1d.weight", {4, 1, 8192}}, {"blk.1.ple_norm_conv.weight", {2048, 4}},
+             {"blk.1.hc_ffn_norm.weight", {2048, 4}}, {"output_hc_norm.weight", {2048, 4}}}) {
+        const auto it = std::find_if(tensors.begin(), tensors.end(), [&](const Tensor& t) { return t.name == want.name; });
+        check(it != tensors.end(), "selected directory requires " + want.name);
+        if (it != tensors.end()) *it = want;
+    }
+    check(layout(tensors).empty(), "the pinned Qwen4 tensor dimensions and reshape-equivalent encodings pass");
+    check(has(layout(tensors, 1), tensors.back().name.c_str()), "refuses a truncated tensor payload");
+    for (const auto* name : {"blk.0.attn_qkv.weight", "blk.1.ple_value.weight", "blk.3.indexer.k_proj.weight"}) {
+        auto bad = tensors;
+        auto it = std::find_if(bad.begin(), bad.end(), [&](const Tensor& t) { return t.name == name; });
+        if (it != bad.end()) bad.erase(it);
+        check(has(layout(bad), name), std::string("refuses a missing ") + name);
+    }
+    auto wrong = tensors;
+    for (auto& t : wrong)
+        if (t.name == "blk.1.ple_key.weight") std::swap(t.shape[0], t.shape[1]);
+    check(has(layout(wrong), "blk.1.ple_key.weight"), "refuses the transposed PLE key");
+    for (const auto* name : {"blk.40.nextn.eh_proj.weight", "blk.0.attn_qkv_gate.weight", "per_layer_token_embd.weight"}) {
+        tensors.push_back({name, {8}});
+        check(has(layout(tensors), name), std::string("refuses unexpected ") + name);
+        tensors.pop_back();
+    }
+}
+
 int real_model(const std::string& shard) {
     try {
         const strata::GgufFile f(shard);
@@ -145,7 +247,7 @@ int real_model(const std::string& shard) {
         std::printf("  HC %lld (rank %lld); MoE %lld experts, %lld per token, ff %lld\n", (long long) g.hc,
                     (long long) g.hc_lr, (long long) g.n_expert, (long long) g.n_expert_used, (long long) g.n_ff);
         const std::string why = strata::geometry_unsupported(g);
-        std::printf("  the compiled kernels: %s\n", why.empty() ? "can run it" : why.c_str());
+        std::printf("  compiled shape: %s\n", why.empty() ? "metadata matches" : why.c_str());
         return why.empty() ? 0 : 1;
     } catch (const std::exception& e) {
         std::printf("  refused: %s\n", e.what());
@@ -158,7 +260,12 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--real") return real_model(argv[2]);
     std::printf("gguf_geometry_test\n");
     TempDir d;
+    if (strata::core::kQwen4Trunk) {
+        qwen4_trunk(d.path);
+        return g_fail ? 1 : 0;
+    }
     const std::string p = "qwen4exp.";
+    check(has(run(d.path, qwen4_keys()).guard, "block_count"), "same-architecture Qwen4 is refused by the Flash-Next selection");
     {
         const Result r = run(d.path, full_keys());
         ModelGeometry want = strata::core::kCompiledGeometry;

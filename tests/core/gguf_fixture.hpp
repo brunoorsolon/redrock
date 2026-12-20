@@ -39,6 +39,11 @@ inline Kv i32(const std::string& k, uint64_t v) { Kv r = make_kv(k, 5); r.u = v;
 inline Kv u32(const std::string& k, uint64_t v) { Kv r = make_kv(k, 4); r.u = v; return r; }
 inline Kv f32(const std::string& k, float v) { Kv r = make_kv(k, 6); r.f = v; return r; }
 inline Kv u32s(const std::string& k, std::vector<uint64_t> v) { Kv r = make_kv(k, 9); r.arr = std::move(v); return r; }
+inline Kv bools(const std::string& k, std::vector<uint64_t> v) {
+    Kv r = u32s(k, std::move(v));
+    r.elem = 7;
+    return r;
+}
 inline Kv strs(const std::string& k, std::vector<std::string> v) {
     Kv r = make_kv(k, 9);
     r.elem = 8;
@@ -68,8 +73,9 @@ struct Written {
 };
 
 /// Writes `path`; `cut` bytes are dropped from the end (a truncated download).
+/// `sparse` leaves zero-filled holes instead of allocating real-shape payloads for directory-only tests.
 inline Written write(const std::filesystem::path& path, const std::vector<Kv>& kv, const std::vector<Tensor>& ts,
-                     uint64_t cut = 0) {
+                     uint64_t cut = 0, bool sparse = false) {
     std::vector<uint8_t> b;
     auto put = [&](const void* p, size_t n) { b.insert(b.end(), (const uint8_t*) p, (const uint8_t*) p + n); };
     auto put32 = [&](uint32_t v) { put(&v, 4); };
@@ -90,6 +96,10 @@ inline Written write(const std::filesystem::path& path, const std::vector<Kv>& k
             put32(4);
             put64(k.arr.size());
             for (uint64_t x : k.arr) put32((uint32_t) x);
+        } else if (k.type == 9 && k.elem == 7) {
+            put32(7);
+            put64(k.arr.size());
+            for (uint64_t x : k.arr) { const uint8_t v = (uint8_t) x; put(&v, 1); }
         } else if (k.type == 9 && k.elem == 8) {
             put32(8);
             put64(k.sarr.size());
@@ -116,6 +126,17 @@ inline Written write(const std::filesystem::path& path, const std::vector<Kv>& k
     }
     w.data_start = (b.size() + 31) / 32 * 32;
     b.resize((size_t) w.data_start, 0);
+    if (sparse && !ts.empty()) {
+        const uint64_t payload = w.offsets.back() + bytes.back();
+        if (cut >= payload) throw std::runtime_error("fixture: sparse cut leaves no payload");
+        w.size = w.data_start + payload - cut;
+        std::ofstream f(path, std::ios::binary | std::ios::trunc);
+        f.write((const char*) b.data(), (std::streamsize) b.size());
+        f.seekp((std::streamoff) (w.size - 1));
+        f.put('\0');
+        if (!f) throw std::runtime_error("fixture: cannot write " + path.string());
+        return w;
+    }
     for (size_t i = 0; i < ts.size(); ++i) {
         b.resize((size_t) (w.data_start + w.offsets[i]), 0);
         for (uint64_t j = 0; j < bytes[i]; ++j) b.push_back(pattern(ts[i].seed, j));
