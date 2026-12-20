@@ -27,7 +27,7 @@
   },
   "input_builder": {
     "rules": [
-      "Use the longest leading record prefix of the deterministic document whose rendered prompt plus output_reserve_tokens fits the selected context rung and whose actual prompt token count is at least occupancy_fraction_min of the rung.",
+      "Use the longest leading record prefix such that the longest rendered prompt among all four frozen requests (three retrieval probes and the retrieval-use request) plus output_reserve_tokens fits the selected context rung and that longest prompt's actual token count is at least occupancy_fraction_min of the rung.",
       "Record prefix_record_count, rendered message SHA-256 and prompt token-ID SHA-256 before grading; the selected prefix and token IDs are part of the frozen run identity.",
       "Use the same rendered messages and matched tokenizer/template for the compared arms; disclose any tokenizer/template difference rather than silently comparing different prompt IDs."
     ],
@@ -75,7 +75,20 @@
     "answer_template": "{seal_10}-{seal_50}-{seal_90}:{crates_sum}"
   },
   "grading": {
-    "rule": "For each probe and the use request, the assistant content stripped of surrounding whitespace equals the expected answer computed from the selected prefix. All probes at depths 10, 50 and 90 must be inside the selected prefix. Use reasoning effort none and greedy temperature 0 with the fixed deterministic message; record actual prompt tokens, rung occupancy, timings, cache reuse and every failed or repeated attempt.",
+    "rule": "For each probe and the use request, assemble streamed assistant content and require the whitespace-stripped content to equal the expected answer computed from the selected prefix. All probes at depths 10, 50 and 90 must lie inside the selected prefix. Use the frozen request defaults; record actual prompt tokens, rung occupancy, engine-only and HTTP timings, cache-reuse arm results and every failed or repeated attempt.",
     "message_rule": "Each request is a user message containing the selected document prefix, a blank line, then the rendered question; use the exact model chat template and tool-free single-request API."
+  },
+  "request": {
+    "method": "POST /v1/chat/completions",
+    "stream": true,
+    "temperature": 0,
+    "reasoning_effort": "none",
+    "max_tokens": 64,
+    "cache_prompt": false
+  },
+  "cache_reuse_arm": {
+    "enabled": true,
+    "cache_prompt": true,
+    "rule": "Replay the same ordered frozen requests against one engine process with cache_prompt true after the first request; keep message content equal, record the flag, actual reused/prompt token counts and follow-up timings separately from the cache_prompt false grading arm."
   }
 }

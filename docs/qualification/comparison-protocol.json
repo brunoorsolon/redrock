@@ -122,7 +122,7 @@
         "grader": {
           "task": "md-toc",
           "command": "tools/acceptance/judge.sh md-toc <work-dir>",
-          "pass_condition": "judge exit 0 and JSON pass=true; hidden pytest cases and task-requested own tests pass"
+          "pass_condition": "judge exit 0 and JSON pass=true covers the hidden pytest cases only; passing the frozen md-toc task additionally requires the recorded own_tests summary to show the task-requested own tests passed without failures"
         }
       },
       "kvstore": {
@@ -153,7 +153,7 @@
     },
     "long_context": {
       "path": "docs/qualification/comparison-long-context.json",
-      "sha256": "6c2a0337d2cc0fdf18f9fe1369a68be9850398016fb6a9ab6b49f2d2f40fa07c"
+      "sha256": "2261bac8a6910b37aaf193ae38f980a2b5d491b45941db3a226946b5fe8faa17"
     },
     "runner_files": {
       "tools/acceptance/judge.sh": "a6107d98d7e995c73d69d113ef73b725e030ffb20f19b9d2485741c6c8194e5c",
@@ -163,7 +163,7 @@
   },
   "protocol_document": {
     "path": "docs/qualification/comparison-protocol.md",
-    "sha256": "6e0ecc277401e193f8b33e8bf07cb152392e2116e8aa287f7cc25eb8aab93290"
+    "sha256": "d702002d0721da0797acc91df1b7ccfc4e316d3c5fc31d3cb94bf699a0bc7ee6"
   },
   "evidence_required": [
     "candidate_and_adapter_source_commit_build_record_binary_sha256",
@@ -173,7 +173,7 @@
     "authorized_inputs_and_resource_limits_and_observed_resource_envelope",
     "context_rung_prompt_tokens_occupancy_fraction_output_reserve_and_cache_placement_settings",
     "matched_input_quantization_sampling_drafting_cache_and_placement_or_declared_difference",
-    "engine_only_and_http_timings_prompt_decode_followup_cache_reuse_actual_token_counts",
+    "engine_only_and_http_timings_prompt_decode_followup_cache_reuse_or_recorded_disabled_actual_token_counts",
     "cold_or_warm_storage_method_and_storage_read_evidence",
     "peak_sampled_host_rss_hwm_and_device_vram_with_interval_and_limits",
     "numerical_operator_and_teacher_forced_reference_noise_tolerance_and_results",

@@ -90,10 +90,17 @@ def rendered_prompt(fixture: dict, record_count: int, question: str) -> str:
     return document_text(fixture, record_count) + "\n\n" + question
 
 
+def rendered_prompts(fixture: dict, record_count: int) -> dict[str, str]:
+    document = document_text(fixture, record_count)
+    return {query["name"]: document + "\n\n" + query["question"]
+            for query in probe_queries(fixture, record_count)}
+
+
 def fit_record_count(fixture: dict, rung_tokens: int, prompt_tokens) -> tuple[int, int]:
     """Choose the longest leading record prefix that fits the rung and meets minimum occupancy.
 
-    prompt_tokens(record_count) returns the actual tokenized rendered-prompt length for that prefix.
+    prompt_tokens(record_count) returns the maximum actual tokenized rendered-prompt length
+    across all frozen requests for that prefix.
     """
     builder = fixture["input_builder"]
     reserve = builder["output_reserve_tokens"]

@@ -101,6 +101,8 @@ class ComparisonProtocolTests(unittest.TestCase):
         self.assertEqual(fixture["followup"]["expected_content_substring"], code)
         self.assertFalse(fixture["followup"]["stream"])
         self.assertEqual(fixture["followup"]["temperature"], 0)
+        self.assertFalse(request["cache_prompt"])
+        self.assertFalse(fixture["followup"]["cache_prompt"])
 
     def test_long_context_document_probes_and_use_are_deterministic(self):
         fixture = cf.load_long_context_fixture()
@@ -121,14 +123,16 @@ class ComparisonProtocolTests(unittest.TestCase):
         self.assertEqual(queries[3]["answer"], expected_use)
         self.assertIn("ledger entries above", queries[3]["question"])
         self.assertIn("99, 499 and 899", queries[3]["question"])
+        self.assertTrue(fixture["request"]["stream"])
+        self.assertFalse(fixture["request"]["cache_prompt"])
+        self.assertTrue(fixture["cache_reuse_arm"]["cache_prompt"])
 
     def test_prefix_selection_fits_rung_and_meets_occupancy(self):
         fixture = cf.load_long_context_fixture()
         builder = fixture["input_builder"]
 
         def prompt_tokens(record_count):
-            question = cf.probe_queries(fixture, record_count)[0]["question"]
-            return len(cf.rendered_prompt(fixture, record_count, question)) // 4
+            return max(len(prompt) // 4 for prompt in cf.rendered_prompts(fixture, record_count).values())
 
         count, tokens = cf.fit_record_count(fixture, 98304, prompt_tokens)
         self.assertGreater(count, builder["min_records"])
