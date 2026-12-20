@@ -32,6 +32,7 @@ GGUF_PY = ROOT / "third_party/llama.cpp/gguf-py"   # the patch leaves gguf-py id
 def vocab_gguf(tokenizer_json, pre, path):
     if str(GGUF_PY) not in sys.path:
         sys.path.insert(0, str(GGUF_PY))
+    sys.dont_write_bytecode = True   # bytecode caches would leave the dependency unclean for tools/redrock.py
     import gguf
     t = json.loads(tokenizer_json)
     model = t["model"]
