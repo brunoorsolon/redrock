@@ -117,6 +117,18 @@ CUDA 12.4 with GCC 13 built the runner for `sm_75`, `sm_86` and `sm_89`. On an R
 
 The M3 Ultra passed the upstream attention and routing test and all 24 matrix checks on eight real SQ-64 trunk tensors. `make test` passed the existing adapter, literal handling, picture cache and HTTP regression tests. A controlled Hy4 tool-call reply also produced separate reasoning and a parsed OpenAI function call with the expected argument.
 
+### R9700/HIP matrix and expert check
+
+The retained HIP kernels for dense S-quant matrices and routed experts build for `gfx1201` with ROCm Clang, without source changes. The HIP runner itself is not assembled yet, so `HY4_HIP_MATRIX_CHECK=ON` builds only a parity check instead of `strata-hy4`:
+
+```sh
+cmake -S src/hy4flash -B /path/outside/checkout -DHY4_HIP_MATRIX_CHECK=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build /path/outside/checkout
+ROCR_VISIBLE_DEVICES=<R9700 UUID from rocminfo> HIP_VISIBLE_DEVICES=0 /path/outside/checkout/hy4-hip-matrix-check
+```
+
+The check uses synthetic weights and needs no model file. It refuses to run unless exactly one gfx12 device is visible. It compares `linear_h` and `moe_experts` with CPU dequantization of the same bytes. `linear_h` covers S2–S6 and S8 at 3072×1536, 1536×3072 and a 200-row tail, with M from 1 to 129. That spans the GEMV, small-tile and full WMMA paths, under the default and speculative GEMV limits and FP16, 1-term and 2-term INT8 WMMA. `moe_experts` covers mixed (S2,S3), (S3,S3) and (S4,S4) experts, decode and every grouped tile, the one-token, FP32-input and accumulate variants, and host placement. Host-resident experts are skipped on the device and computed by `CpuExperts` from a synthetic `.strata` file. The relative-L2 limits are set by activation precision before grading: 2e-3 for FP16 and 2-term paths and 3e-2 for 1-term INT8 or Q8 activations.
+
 ## Regina CUDA runs
 
 The Qwen3.8-Flash-Next GSQ-RCO IQ3_XXS comparison used the same front end and the branch’s QFN engine on an RTX 4090, with a 131,072-token context, Q4 KV and MTP. Two 5,573-token inventory requests ran at 956 and 1,013 prompt tokens/s and 50.9 and 55.1 generated tokens/s. Both answers included the requested inventory count and over 1,100 visible answer tokens. A tool-call round trip returned the expected lookup result. The four Regina pilot tasks all earned full credit. The first two scored BBW tasks earned 3/3 and 6/6 on file-ring and file-ring-traverse.
