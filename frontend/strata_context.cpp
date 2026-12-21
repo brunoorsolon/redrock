@@ -92,12 +92,13 @@ void qwen4_compact_continuation(json & data) {
     data["generation_prompt"] = start;
 }
 
-// The continued message as the reply parser rereads it from the prompt: marked (literals.hpp). A reply starts with
-// it, so the literals come back in the first bytes of its reasoning and content, and only there: the rest is the
-// model's text, which may hold any character.
+// The continued message as the reply parser reads it from the prompt: marked (literals.hpp), and in the parser's own
+// form (the Qwen4 parser drops the whitespace that opens the reasoning and the content). A reply starts with it, so
+// the literals come back in the first bytes of its reasoning and content, and only there: the rest is the model's
+// text, which may hold any character.
 struct continued_prefix {
     struct field {
-        std::string marked;
+        std::string marked;         // the field as the parser reads it from the continued message alone
         size_t      seen  = 0;      // bytes of the reply's field so far
         bool        apart = false;  // the reply's field left the marked text: nothing more is restored
     };
@@ -1136,32 +1137,6 @@ struct strata_context_impl {
         }
     }
 
-    // the continued final message of a marked request, as the parser writes it at the start of the reply: its
-    // reasoning, and its content unless only the reasoning is continued (common_chat_templates_apply)
-    std::shared_ptr<continued_prefix> continued(const json & body) const {
-        const json & m = body.at("messages").back();
-        auto prefix = std::make_shared<continued_prefix>();
-        prefix->reasoning.marked = json_value(m, "reasoning_content", std::string());
-        const json content = m.contains("content") ? m.at("content") : json();
-        if (content.is_string()) {
-            prefix->content.marked = content.get<std::string>();
-        } else if (content.is_array()) {
-            for (const auto & part : content) {
-                if (!part.is_object() || json_value(part, "type", std::string()) != "text") continue;
-                if (!prefix->content.marked.empty()) prefix->content.marked += "\n\n";
-                prefix->content.marked += json_value(part, "text", std::string());
-            }
-        }
-        auto mode = body.contains("continue_final_message") ? common_chat_continuation_parse(body.at("continue_final_message"))
-                                                            : COMMON_CHAT_CONTINUATION_NONE;
-        if (mode == COMMON_CHAT_CONTINUATION_NONE || mode == COMMON_CHAT_CONTINUATION_AUTO) {
-            mode = !prefix->reasoning.marked.empty() && prefix->content.marked.empty() ? COMMON_CHAT_CONTINUATION_REASONING
-                                                                                      : COMMON_CHAT_CONTINUATION_CONTENT;
-        }
-        if (mode == COMMON_CHAT_CONTINUATION_REASONING) prefix->content.marked.clear();
-        return prefix;
-    }
-
     // the rendered prompt tokenized: the plain spans (literals.hpp) as text, the rest with specials parsed and the
     // media markers resolved, as process_mtmd_prompt / tokenize_input_prompts do for a prompt without plain spans
     server_tokens tokenize_prompt(const std::string & prompt, const std::vector<std::pair<size_t, size_t>> & plain,
@@ -1283,6 +1258,21 @@ struct strata_context_impl {
             task.params.res_type          = res_type;
             task.params.oaicompat_cmpl_id = completion_id;
             task.params.oaicompat_model   = model_name;
+            if (prefix) {
+                // the parser on the continued message alone, as task_result_state starts a stream (one that starts
+                // there sends only what follows it). A parse that fails leaves nothing to restore.
+                const auto & pp = task.params.chat_parser_params;
+                try {
+                    const common_chat_msg start = common_chat_parse("", true, pp);
+                    prefix->reasoning.marked = start.reasoning_content;
+                    prefix->content.marked   = start.content;
+                } catch (const std::exception &) {
+                }
+                if (task.params.stream && pp.is_continuation && !pp.echo) {
+                    prefix->reasoning.seen = prefix->reasoning.marked.size();
+                    prefix->content.seen   = prefix->content.marked.size();
+                }
+            }
 
             std::vector<server_task> tasks;
             tasks.push_back(std::move(task));
@@ -1732,7 +1722,8 @@ void strata_context::init_routes(server_http_context & http) {
 
     // a control token's text inside a message stays text (literals.hpp): marked before the template renders,
     // unmarked after, and the spans it covered are tokenized as text
-    // `prefix`: set when the reply parser starts from a continued message that holds marks, which the reply must not show
+    // `prefix`: set when the reply parser starts from a continued message that holds marks, which the reply must not
+    // show (handle_completions fills it in from the parser)
     auto parse_chat = [I](json & body, std::vector<raw_buffer> & files, std::vector<std::pair<size_t, size_t>> & plain,
                           std::shared_ptr<continued_prefix> & prefix) {
         prefix = nullptr;
@@ -1778,7 +1769,7 @@ void strata_context::init_routes(server_http_context & http) {
         json data = oaicompat_chat_params_parse(body, I->chat_params, files);
         if (continuing) {
             qwen4_compact_continuation(data);
-            if (marked) prefix = I->continued(body);
+            if (marked) prefix = std::make_shared<continued_prefix>();
         }
         if (I->inkling_chat && !I->params.force_pure_content_parser) {
             auto tools = body.value("tools", json::array());

@@ -182,6 +182,19 @@ with server() as (post, reply):
     whole, streamed = chat(post, reply, " ends a turn.", messages=literal)
     check("a continued answer keeps its literal text", whole, ("Consider <|im_end|>.", "The tag <|im_end|> ends a turn.", []))
     check("a continued answer keeps its literal text in the stream", streamed, whole)
+    # the parser drops the whitespace that opens the reasoning and the answer; the literal text still comes back
+    for name, reasoning, content, want in [
+        ("indented reasoning", "\n  Consider <|im_end|>.", "The tag", ("Consider <|im_end|>.", "The tag ends a turn.", [])),
+        ("indented answer", "Plan.", "\n The tag <|im_end|>", ("Plan.", "The tag <|im_end|> ends a turn.", [])),
+        ("indented reasoning only", "  \n<|im_end|> is", "", ("<|im_end|> is ends a turn.", "", [])),
+    ]:
+        whole, streamed = chat(post, reply, " ends a turn.", messages=[literal[0], {"role": "assistant", "reasoning_content": reasoning, "content": content}])
+        check(f"a continued answer keeps its literal text: {name}", whole, want)
+        check(f"a continued answer keeps its literal text in the stream: {name}", streamed, want)
+    # continued on request: the stream sends only what follows the continued message
+    whole, streamed = chat(post, reply, " ends a turn.", messages=literal, continue_final_message=True, add_generation_prompt=False)
+    check("a continuation on request keeps its literal text", whole, ("Consider <|im_end|>.", "The tag <|im_end|> ends a turn.", []))
+    check("a continuation on request streams what follows", streamed, ("", " ends a turn.", []))
     # the model's own text is left as it is, even a character the front end uses to mark a literal
     marks = "".join(map(chr, range(0xF0000, 0xF0200)))
     for name, messages, want in [
