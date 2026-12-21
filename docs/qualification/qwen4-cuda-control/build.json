@@ -1,0 +1,153 @@
+{
+  "source": {
+    "url": "https://github.com/ggml-org/llama.cpp",
+    "tag": "b13520",
+    "commit": "37ef73b56d010c3ea5de411e6bd9b02542ca9cb9",
+    "tree": "672cae779ff37e06d999bb2799e8964da8c4e165"
+  },
+  "architecture": "cuda sm_86 (86-real; no PTX)",
+  "command": "env -i HOME=\"$HOME\" PATH=/usr/bin:/bin LC_ALL=C GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.abbrev GIT_CONFIG_VALUE_0=9 unshare -rn sh docs/qualification/qwen4-cuda-control/build.sh <dir holding source/>",
+  "network": "none: the build ran in a namespace without network access",
+  "directory": "~/.local/share/redrock/llama-reference-cuda",
+  "tool_versions": {
+    "gcc": "gcc (GCC) 16.2.1 20260810",
+    "nvcc": [
+      "Cuda compilation tools, release 13.5, V13.5.37",
+      "Build cuda_13.5.r13.5/compiler.39125733_0"
+    ],
+    "cmake": "cmake version 4.5.1",
+    "ninja": "1.13.2"
+  },
+  "build_packages": [
+    "gcc 16.2.1+r23+gd564253eb6c8-1",
+    "cuda 13.5.0-1",
+    "cmake 4.5.1-1",
+    "ninja 1.13.2-3",
+    "binutils 2.47-4",
+    "glibc 2.44+r78+gfcfb867c58ab-1"
+  ],
+  "sha256": {
+    "libggml-base.so": "-> libggml-base.so.1",
+    "libggml-base.so.1": "-> libggml-base.so.1.3.0",
+    "libggml-base.so.1.3.0": "83f653ef3f42fa9fcaaf1f03070b2706589442ea4c6aa3f928427a7e6f87a68d",
+    "libggml-cpu.so": "-> libggml-cpu.so.1",
+    "libggml-cpu.so.1": "-> libggml-cpu.so.1.3.0",
+    "libggml-cpu.so.1.3.0": "e040639c5dc3603ed98f4b369779ac5d6f7d0f29c16496d2f1a0b50923d76f20",
+    "libggml-cuda.so": "-> libggml-cuda.so.1",
+    "libggml-cuda.so.1": "-> libggml-cuda.so.1.3.0",
+    "libggml-cuda.so.1.3.0": "8288e70b706cd4ada94efd8ec23ef2808b95c3fafbb2b2e58dc0d3918bed213a",
+    "libggml.so": "-> libggml.so.1",
+    "libggml.so.1": "-> libggml.so.1.3.0",
+    "libggml.so.1.3.0": "8125118083a7ae9541913cdb480af47e19fdc9a4e08d29cedaaf00d64f91b704",
+    "libllama-bench-impl.so": "cda07d704d4178040e2fdaf6954abcdfe87843d1849dc5644cc3397dc4480384",
+    "libllama-common.so": "-> libllama-common.so.1",
+    "libllama-common.so.1": "-> libllama-common.so.1.2.0",
+    "libllama-common.so.1.2.0": "a006c2e67970f4ebf3f23c1d94e973d33cfd0ecd6b0fa9befe177c769afb360a",
+    "libllama-perplexity-impl.so": "de371dc0d76dd8904520cc91dd003c811532d4af93f25d068157eaaa818faf51",
+    "libllama-server-impl.so": "27571225c795fb47a4a92820a84b5810822a43cd3d86382a4159a216c49713b6",
+    "libllama.so": "-> libllama.so.1",
+    "libllama.so.1": "-> libllama.so.1.2.0",
+    "libllama.so.1.2.0": "97c18fcbdd1c82c8d0f1e246b72b37c1c55bad28f996793aedb3fbdd1c3f8fda",
+    "libmtmd.so": "-> libmtmd.so.1",
+    "libmtmd.so.1": "-> libmtmd.so.1.2.0",
+    "libmtmd.so.1.2.0": "96d7cd096daf2025719bad7db4913be23b925108bd541c4314a5b426e0bdc3bc",
+    "llama-bench": "a5db1dde123a7fd5157b562364b141dce26dd4c81f40418ee815583dc968f2f6",
+    "llama-perplexity": "699b02aee0ac7cb3b133c49ae4ef842f57dd71cc9f1deb98293507c23da91f35",
+    "llama-server": "fea1cbccc91a9c972983ff4cebf612ef998e7e818ae9d68aad5e69fdaa1f2e0f",
+    "llama-tokenize": "c28e490358d22e5a40d758d65afab1e3a2acb05fa88efd6a3c0a7394e7477d59"
+  },
+  "logits_helper": {
+    "source": "tools/qwen35/q36_llama_dump.cpp",
+    "source_sha256": "ba3ba23db870a68047c5f53a4a1cad86189933a8291945d98a778467c34a2dc1",
+    "sha256": "699b146e961ae2f2e4cf9a87e97047ba0410b20f8bc550e510d10303f59858eb",
+    "note": "Redrock helper linked to the unmodified libllama above; not part of the reference"
+  },
+  "host_libraries": {
+    "ld-linux-x86-64.so.2": {
+      "path": "/usr/lib/ld-linux-x86-64.so.2",
+      "sha256": "0460a979877b7d7c1524d800b38205b70a7b27b294f933f05cbc92a77890b3ff",
+      "package": "glibc 2.44+r78+gfcfb867c58ab-1"
+    },
+    "libcublas.so.13": {
+      "path": "/opt/cuda/targets/x86_64-linux/lib/libcublas.so.13.10.0.20",
+      "sha256": "b43f57b2185afdc10537b8422177edc7c1436f98cced0d2dc216b5acf9eeb00c",
+      "package": "cuda 13.5.0-1"
+    },
+    "libcublasLt.so.13": {
+      "path": "/opt/cuda/targets/x86_64-linux/lib/libcublasLt.so.13.10.0.20",
+      "sha256": "34e7a85fe998f33cff4e66968eb32b86ae973e10a66fc62e9ddb58d37763a1ff",
+      "package": "cuda 13.5.0-1"
+    },
+    "libcudart.so.13": {
+      "path": "/opt/cuda/targets/x86_64-linux/lib/libcudart.so.13.5.37",
+      "sha256": "be114eaabb3f3251cf30b6e334be5e8c3cf1b12c0a11c17295a810dd83cc141a",
+      "package": "cuda 13.5.0-1"
+    },
+    "libc.so.6": {
+      "path": "/usr/lib/libc.so.6",
+      "sha256": "5884f2c5fdfcfca450fe536c1fba8c36d89d84fb0f851522078343b402bbccd9",
+      "package": "glibc 2.44+r78+gfcfb867c58ab-1"
+    },
+    "libcuda.so.1": {
+      "path": "/usr/lib/libcuda.so.620.85.02",
+      "sha256": "c53c4a75bb119ff8c32098992d3bdbabec1e53ce9caed5c9d6e78a71840ab392",
+      "package": "nvidia-utils 620.85.02-2"
+    },
+    "libdl.so.2": {
+      "path": "/usr/lib/libdl.so.2",
+      "sha256": "0db210326a6e4dc324a4f0ab408c04d79911d939db992fbed926157fb7ade3f2",
+      "package": "glibc 2.44+r78+gfcfb867c58ab-1"
+    },
+    "libgcc_s.so.1": {
+      "path": "/usr/lib/libgcc_s.so.1",
+      "sha256": "e618cb9c90c2eb3a1dad1cfea5b6c1eebcf2e799ad805976f4ae47bdd61c716a",
+      "package": "libgcc 16.2.1+r23+gd564253eb6c8-1"
+    },
+    "libgomp.so.1": {
+      "path": "/usr/lib/libgomp.so.1.0.0",
+      "sha256": "d6c6309ee83dbe9b50bf38342489799a4822ee22451677730ff5542aa74bdefc",
+      "package": "libgomp 16.2.1+r23+gd564253eb6c8-1"
+    },
+    "libm.so.6": {
+      "path": "/usr/lib/libm.so.6",
+      "sha256": "05ce19136f2bbf9c588abc4a747d09c3adb9a5a1216de344f2609cca50f262e8",
+      "package": "glibc 2.44+r78+gfcfb867c58ab-1"
+    },
+    "libnvidia-gpucomp.so.620.85.02": {
+      "path": "/usr/lib/libnvidia-gpucomp.so.620.85.02",
+      "sha256": "ab2c29a8afa98d583822147bcf1d03bda9b27e6a336f5d47902a7b27caa6efdf",
+      "package": "nvidia-utils 620.85.02-2"
+    },
+    "libnvidia-ml.so.1": {
+      "path": "/usr/lib/libnvidia-ml.so.620.85.02",
+      "sha256": "9338cf6d392c5c51e94e0fcccbeb2d61914029867c46b24347311a48093faf98",
+      "package": "nvidia-utils 620.85.02-2"
+    },
+    "libnvidia-nvvm70.so.4": {
+      "path": "/usr/lib/libnvidia-nvvm70.so.4",
+      "sha256": "64e62bd2f763c575418bb7d660e8715c57d49ef66640a2385896324238896acd",
+      "package": "nvidia-utils 620.85.02-2"
+    },
+    "libnvidia-ptxjitcompiler.so.1": {
+      "path": "/usr/lib/libnvidia-ptxjitcompiler.so.620.85.02",
+      "sha256": "65512b8666a5732be0ae94debf54d57265b3ee0977ad45123895731de1b33bd9",
+      "package": "nvidia-utils 620.85.02-2"
+    },
+    "libpthread.so.0": {
+      "path": "/usr/lib/libpthread.so.0",
+      "sha256": "839b91403f89fa4c6888d50deb2b59cd0612f8cfe3d57dd9d6314832b4cb31ab",
+      "package": "glibc 2.44+r78+gfcfb867c58ab-1"
+    },
+    "librt.so.1": {
+      "path": "/usr/lib/librt.so.1",
+      "sha256": "658abcf378cbba8fc4241816ee8c79a58c84083bbc19933a99f0e97ccf65e862",
+      "package": "glibc 2.44+r78+gfcfb867c58ab-1"
+    },
+    "libstdc++.so.6": {
+      "path": "/usr/lib/libstdc++.so.6.0.36",
+      "sha256": "f5fc7380f2ae46fa4053a64be04e7b98109f1066a4bbfff3c37042488aa0be0e",
+      "package": "libstdc++ 16.2.1+r23+gd564253eb6c8-1"
+    }
+  },
+  "source_clean_after_build": true
+}
