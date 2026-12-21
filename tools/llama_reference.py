@@ -39,7 +39,7 @@ def flags(lock, compilers):
         # Explicit CPU features instead of GGML_NATIVE: the recipe must not depend on the build machine.
         "GGML_NATIVE": "OFF", "GGML_AVX_VNNI": "ON", "GGML_AVX512": "ON", "GGML_AVX512_VBMI": "ON",
         "GGML_AVX512_VNNI": "ON", "GGML_AVX512_BF16": "ON",
-        # Every acquisition route stays closed, and without OpenSSL the tools cannot fetch models over HTTPS.
+        # The build acquires nothing. The tools still speak plain HTTP, so runs must also pass --offline.
         "FETCHCONTENT_FULLY_DISCONNECTED": "ON", "GGML_OPENMP_FETCH": "OFF", "LLAMA_LLGUIDANCE": "OFF",
         "LLAMA_BUILD_UI": "OFF", "LLAMA_USE_PREBUILT_UI": "OFF", "LLAMA_CONNECT": "OFF", "LLAMA_OPENSSL": "OFF",
         "GGML_CCACHE": "OFF", "LLAMA_BUILD_TESTS": "OFF", "LLAMA_BUILD_EXAMPLES": "OFF", "LLAMA_BUILD_APP": "OFF",
@@ -49,17 +49,21 @@ def flags(lock, compilers):
     return [f"-D{name}={value}" for name, value in values.items()]
 
 
+def recipe(lock, source, out, jobs, tools):
+    return [[tools["cmake"], "-G", "Ninja", "-S", source, "-B", f"{out}/build", *flags(lock, tools)],
+            [tools["cmake"], "--build", f"{out}/build", "--parallel", str(jobs), "--target", *TARGETS]]
+
+
 def digests(binary):
-    return {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in sorted(binary.iterdir()) if path.is_file() and not path.is_symlink()}
+    """File digests and link targets: the loader finds the libraries through their links."""
+    return {path.name: f"-> {path.readlink()}" if path.is_symlink() else hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sorted(binary.iterdir()) if path.is_symlink() or path.is_file()}
 
 
 def packages(paths, environment):
     """RPM packages owning the paths; rpm names an unowned path instead, which belongs in the record too."""
-    rpm = shutil.which("rpm")
-    if not rpm:
-        return None
-    return sorted(set(subprocess.run([rpm, "-qf", *paths], env=environment, text=True, stdout=subprocess.PIPE).stdout.splitlines()))
+    owners = subprocess.run([executable("rpm"), "-qf", *paths], env=environment, text=True, stdout=subprocess.PIPE).stdout
+    return sorted(set(owners.splitlines()))
 
 
 def build_packages(source, out, tools, environment):
@@ -75,18 +79,26 @@ def build_packages(source, out, tools, environment):
 
 def host_libraries(binary, environment):
     """Host libraries the loader resolves; the build's own libraries must all come from the build."""
-    built, host = {path.name for path in binary.iterdir()}, {}
-    for name in digests(binary):
+    built, found = {path.name for path in binary.iterdir()}, []
+    for name in sorted(built):
+        if (binary / name).is_symlink():
+            continue
         for line in run(["ldd", binary / name], env=environment).splitlines():
             require("not found" not in line, f"{name}: unresolved library: {line.strip()}")
-            match = re.match(r"\s*(\S+) => (/\S+)", line)
-            if match and match[1] in built:
-                require(Path(match[2]).resolve().parent == binary, f"{name}: {match[1]} resolves outside the build: {match[2]}")
-            elif match:
-                host[match[1]] = str(Path(match[2]).resolve())
-    # HIP opens its code-object library at run time, so ldd does not list it.
-    host["libamd_comgr.so.3"] = str((Path(host["libamdhip64.so.7"]).parent / "libamd_comgr.so.3").resolve())
-    return {name: {"path": path, "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest(),
+            found += re.findall(r"^\s*(\S+) => (/\S+)", line)
+    # HIP opens its code-object library by name once it sees a GPU. ldd cannot show which file that is; the loader can.
+    trace = subprocess.run([binary / "llama-server", "--list-devices"], env=environment | {"LD_DEBUG": "libs"}, check=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode(errors="replace")
+    found += [(Path(path).name, path) for path in re.findall(r"calling init: (/\S+)", trace)]
+    host = {}
+    for name, path in found:
+        path = Path(path).resolve()
+        if name in built:
+            require(path.parent == binary, f"{name} resolves outside the build: {path}")
+        else:
+            host[name] = path
+    require("libamd_comgr.so.3" in host, "HIP did not load libamd_comgr.so.3; run this where the GPU is visible.")
+    return {name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                    "package": packages([path], environment)}
             for name, path in sorted(host.items())}
 
@@ -116,8 +128,8 @@ def build(args):
              "cmake": executable("cmake"), "ninja": executable("ninja")}
     # ggml embeds `git rev-parse --short`, whose length otherwise depends on how much history was fetched.
     environment |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.abbrev", "GIT_CONFIG_VALUE_0": "9"}
-    commands = [[tools["cmake"], "-G", "Ninja", "-S", str(source), "-B", str(out / "build"), *flags(lock, tools)],
-                [tools["cmake"], "--build", str(out / "build"), "--parallel", str(args.jobs), "--target", *TARGETS]]
+    inputs = {"source": str(source), "out": str(out), "jobs": args.jobs, "tools": tools}
+    commands = recipe(lock, **inputs)
     out.mkdir()
     for command in commands:
         subprocess.run(command, env=environment, check=True)
@@ -125,7 +137,8 @@ def build(args):
     binary = out / "build" / "bin"
     check_contents(binary, lock, environment)
     record = {
-        "source": lock, "architecture": ARCHITECTURE, "commands": commands, "build_environment": environment,
+        "source": lock, "architecture": ARCHITECTURE, "inputs": inputs, "commands": commands,
+        "build_environment": environment,
         "tool_versions": {name: run([tool, "--version"], env=environment).strip() for name, tool in tools.items()},
         "build_packages": build_packages(source, out, tools, environment),
         "sha256": digests(binary), "host_libraries": host_libraries(binary, environment),
@@ -136,23 +149,55 @@ def build(args):
     print(f"Reference build: {binary} (unqualified; nothing activated)")
 
 
+def check_record(name, record, lock):
+    """A record must be enough to repeat the build, not only to recognise its files."""
+    require(record.get("source") == lock, f"{name} and the lock name different sources.")
+    require(record.get("architecture") == ARCHITECTURE and record.get("hardware_qualification") == "unqualified",
+            f"{name} is not an unqualified {ARCHITECTURE} build.")
+    missing = [field for field in ("inputs", "commands", "build_environment", "tool_versions", "build_packages", "sha256",
+                                   "host_libraries") if not record.get(field)]
+    require(not missing, f"{name} lacks {', '.join(missing)}.")
+    try:
+        expected = recipe(lock, **record["inputs"])
+    except (KeyError, TypeError):
+        expected = None
+    require(record["commands"] == expected, f"{name} does not hold this tool's build commands.")
+    versions = record["tool_versions"]
+    require(versions.keys() == record["inputs"]["tools"].keys() and all(versions.values()),
+            f"{name} does not identify every build tool.")
+
+
+def provenance(record):
+    """What produced the files, without the job count and home directory, which do not matter."""
+    return {"inputs": {key: value for key, value in record["inputs"].items() if key != "jobs"},
+            "build_environment": {key: value for key, value in record["build_environment"].items() if key != "HOME"},
+            "tool_versions": record["tool_versions"], "build_packages": record["build_packages"]}
+
+
+def differences(recorded, current):
+    return {name: {"recorded": recorded.get(name), "current": current.get(name)}
+            for name in sorted(current.keys() | recorded.keys()) if current.get(name) != recorded.get(name)}
+
+
 def verify(args):
     lock, environment = pin(), build_environment()
     out = args.out.expanduser().resolve()
     binary = out / "build" / "bin"
     record, committed = json.loads((out / "build.json").read_text()), json.loads(RECORD.read_text())
-    require(record["source"] == committed["source"] == lock, "Build, committed record and lock name different sources.")
+    records = (("its own build.json", record), (RECORD.name, committed))
+    for name, expected in records:
+        check_record(name, expected, lock)
     actual = digests(binary)
-    for name, expected in (("its own build.json", record["sha256"]), (RECORD.name, committed["sha256"])):
-        changed = sorted(file for file in actual.keys() | expected.keys() if actual.get(file) != expected.get(file))
+    for name, expected in records:
+        changed = differences(expected["sha256"], actual)
         require(not changed, f"Files differ from {name}: {', '.join(changed)}")
     check_contents(binary, lock, environment)
-    # The host is maintained, so newer libraries are reported for the run record, not refused.
-    current = host_libraries(binary, environment)
-    recorded = committed["host_libraries"]
-    drift = {name: {"recorded": recorded.get(name), "current": current.get(name)}
-             for name in current.keys() | recorded.keys() if current.get(name) != recorded.get(name)}
-    print(json.dumps({"commit": lock["commit"], "files_verified": len(actual), "host_library_drift": drift}, indent=2))
+    # The host is maintained, so newer tools and libraries are reported for the run record, not refused.
+    print(json.dumps({
+        "commit": lock["commit"], "files_verified": len(actual),
+        "build_differences": differences(provenance(committed), provenance(record)),
+        "host_library_drift": differences(committed["host_libraries"], host_libraries(binary, environment)),
+    }, indent=2))
 
 
 def main():

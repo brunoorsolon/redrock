@@ -51,29 +51,58 @@ class ReferenceTests(unittest.TestCase):
         self.lock["commit"] = "0" * 40
         self.refuse_build("not the locked revision")
 
-    def test_verify_refuses_changed_files_and_reports_host_drift(self):
-        binary = self.base / "out" / "build" / "bin"
+    def verify_fixture(self):
+        out = self.base / "out"
+        binary = out / "build" / "bin"
         binary.mkdir(parents=True)
-        (binary / "llama-server").write_text("built\n")
-        record = {"source": self.lock, "sha256": llama_reference.digests(binary),
-                  "host_libraries": {"libc.so.6": {"sha256": "old"}}}
-        committed = self.base / "committed.json"
-        for path in (self.base / "out" / "build.json", committed):
-            path.write_text(json.dumps(record))
-        self.replace("RECORD", committed)
+        (binary / "libggml-cpu.so.1.0").write_text("built\n")
+        (binary / "libggml-cpu.so.1").symlink_to("libggml-cpu.so.1.0")
+        inputs = {"source": "/s", "out": "/o", "jobs": 1,
+                  "tools": {name: f"/usr/bin/{name}" for name in ("cc", "cxx", "gpu", "cmake", "ninja")}}
+        self.record = {
+            "source": self.lock, "architecture": "gfx1201", "inputs": inputs,
+            "commands": llama_reference.recipe(self.lock, **inputs),
+            "build_environment": {"HOME": "/home/a", "PATH": "/usr/bin"},
+            "tool_versions": dict.fromkeys(inputs["tools"], "1"), "build_packages": ["gcc-1"],
+            "sha256": llama_reference.digests(binary), "host_libraries": {"libc.so.6": {"sha256": "old"}},
+            "hardware_qualification": "unqualified"}
+        self.replace("RECORD", self.base / "committed.json")
         self.replace("check_contents", lambda *args: None)
         self.replace("host_libraries", lambda *args: {"libc.so.6": {"sha256": "new"}})
-        args = argparse.Namespace(out=self.base / "out")
+        return binary
+
+    def verify(self, local={}, committed={}):
+        (self.base / "out" / "build.json").write_text(json.dumps(self.record | local))
+        llama_reference.RECORD.write_text(json.dumps(self.record | committed))
         with contextlib.redirect_stdout(io.StringIO()) as output:
-            llama_reference.verify(args)
-        self.assertEqual(list(json.loads(output.getvalue())["host_library_drift"]), ["libc.so.6"])
+            llama_reference.verify(argparse.Namespace(out=self.base / "out"))
+        return json.loads(output.getvalue())
+
+    def test_verify_refuses_changed_files_and_links(self):
+        binary = self.verify_fixture()
+        self.assertEqual(list(self.verify()["host_library_drift"]), ["libc.so.6"])
         (binary / "libextra.so").write_text("injected\n")
         with self.assertRaisesRegex(RuntimeError, "libextra.so"):
-            llama_reference.verify(args)
+            self.verify()
         (binary / "libextra.so").unlink()
-        committed.write_text(json.dumps(record | {"sha256": {"llama-server": "other"}}))
-        with self.assertRaisesRegex(RuntimeError, "committed.json: llama-server"):
-            llama_reference.verify(args)
+        with self.assertRaisesRegex(RuntimeError, "committed.json: libggml-cpu.so.1.0"):
+            self.verify(committed={"sha256": self.record["sha256"] | {"libggml-cpu.so.1.0": "other"}})
+        # Without its link, the loader would take the library from the host.
+        (binary / "libggml-cpu.so.1").unlink()
+        with self.assertRaisesRegex(RuntimeError, "libggml-cpu.so.1$"):
+            self.verify()
+
+    def test_verify_requires_metadata_that_can_repeat_the_build(self):
+        self.verify_fixture()
+        inputs, versions = self.record["inputs"], self.record["tool_versions"]
+        for field, value in (("architecture", "gfx1101"), ("hardware_qualification", "qualified"), ("commands", []),
+                             ("commands", [["cmake"]]), ("tool_versions", {}), ("tool_versions", versions | {"gpu": ""}),
+                             ("build_packages", None), ("inputs", {}), ("inputs", inputs | {"tools": {}})):
+            for side in ("local", "committed"):
+                with self.subTest(field=field, value=value, side=side), self.assertRaises(RuntimeError):
+                    self.verify(**{side: {field: value}})
+        self.assertEqual(self.verify(local={"build_environment": {"HOME": "/home/b", "PATH": "/usr/bin"}})["build_differences"], {})
+        self.assertEqual(list(self.verify(local={"tool_versions": versions | {"gpu": "2"}})["build_differences"]), ["tool_versions"])
 
 
 if __name__ == "__main__":

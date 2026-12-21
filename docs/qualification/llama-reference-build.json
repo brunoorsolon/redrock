@@ -6,6 +6,18 @@
     "tree": "672cae779ff37e06d999bb2799e8964da8c4e165"
   },
   "architecture": "gfx1201",
+  "inputs": {
+    "source": "/tmp/redrock-llama-reference/source",
+    "out": "/tmp/redrock-llama-reference/reference",
+    "jobs": 14,
+    "tools": {
+      "cc": "/usr/bin/gcc",
+      "cxx": "/usr/bin/g++",
+      "gpu": "/usr/lib64/rocm/llvm/bin/clang-20",
+      "cmake": "/usr/bin/cmake",
+      "ninja": "/usr/bin/ninja"
+    }
+  },
   "commands": [
     [
       "/usr/bin/cmake",
@@ -103,15 +115,29 @@
     "zlib-ng-compat-2.3.3-3.fc44.x86_64"
   ],
   "sha256": {
+    "libggml-base.so": "-> libggml-base.so.1",
+    "libggml-base.so.1": "-> libggml-base.so.1.3.0",
     "libggml-base.so.1.3.0": "ff41ef7e9d50913abf0ad9c9bc6cd5461ea1e0e36b61ed09558719b98a775fa4",
+    "libggml-cpu.so": "-> libggml-cpu.so.1",
+    "libggml-cpu.so.1": "-> libggml-cpu.so.1.3.0",
     "libggml-cpu.so.1.3.0": "9dcfc737044c52cd0ca25cd185b49473fc79d843a47db979b590042ec2d28730",
+    "libggml-hip.so": "-> libggml-hip.so.1",
+    "libggml-hip.so.1": "-> libggml-hip.so.1.3.0",
     "libggml-hip.so.1.3.0": "fb1e30030eae36173190bdc5a337804bf87045522cb9f321c8b8f4198c25dcc7",
+    "libggml.so": "-> libggml.so.1",
+    "libggml.so.1": "-> libggml.so.1.3.0",
     "libggml.so.1.3.0": "a972a3e1a446015b1cb1a201c62cbe2a41c8ef0e7400efc1fd3e7e50ddc5479d",
     "libllama-bench-impl.so": "42a30f037f9dd51ead0536615589060409efe1f2006973c140d5a4ba95e8457f",
+    "libllama-common.so": "-> libllama-common.so.1",
+    "libllama-common.so.1": "-> libllama-common.so.1.2.0",
     "libllama-common.so.1.2.0": "edcb384aa2cb7240ab1e6b81768050b2b0f361e61e9ca4541bc6595a61aeb3f4",
     "libllama-perplexity-impl.so": "65315f0cb0a08c4b490e4bd05d15adf70ef0adb2c37900d0c1571a85763c03e7",
     "libllama-server-impl.so": "e5e7c0ba079a5145e771314fecbfa08c30da6d1e3fd0a8909870938b9190c554",
+    "libllama.so": "-> libllama.so.1",
+    "libllama.so.1": "-> libllama.so.1.2.0",
     "libllama.so.1.2.0": "7b8cfe2159b99ff7712a571102630cf7f5ce8c5ca366831694b20b99a2e39d23",
+    "libmtmd.so": "-> libmtmd.so.1",
+    "libmtmd.so.1": "-> libmtmd.so.1.2.0",
     "libmtmd.so.1.2.0": "e64d809175f7992f644c59d0e914b03dc83a79381922c50168ee186c8ad9eb00",
     "llama-bench": "5a5c576f587cb195def7d1f0384df06345af552b88724ad7fb46c76577ccb06c",
     "llama-perplexity": "9008fa5c93a126dcc99db1e70d442510f463829e03d408e922a911b099d7b0a1",
@@ -119,6 +145,13 @@
     "llama-tokenize": "be527b2ef3f5669cddee0ddc1031ceb4c0c364ff58d517819ca41579f2b2df02"
   },
   "host_libraries": {
+    "ld-linux-x86-64.so.2": {
+      "path": "/usr/lib64/ld-linux-x86-64.so.2",
+      "sha256": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd",
+      "package": [
+        "glibc-2.43-10.fc44.x86_64"
+      ]
+    },
     "libamd_comgr.so.3": {
       "path": "/usr/lib64/libamd_comgr.so.3.0",
       "sha256": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
