@@ -31,23 +31,26 @@ def check(name, got, want):
 
 
 @contextlib.contextmanager
-def server(*options):
-    """A front end with these server options; yields (post, reply), reply(text) setting what the engine answers."""
+def server(*options, template=None):
+    """A front end with these server options; yields (post, reply), reply(text) setting what the engine answers.
+    `template`: a chat template file in place of the one given on the command line."""
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         url = "http://127.0.0.1:%d" % s.getsockname()[1]
         s.close()
         tmp = pathlib.Path(tmp)
         (tmp / "strata-poly-qwen4").symlink_to(HERE / "fake-engine.py")
-        template = ["--chat-template-file", TEMPLATE[0]] if TEMPLATE else []
+        template = ["--chat-template-file", template or TEMPLATE[0]] if template or TEMPLATE else []
         with open(tmp / "log", "w+") as log:
             child = subprocess.Popen(
                 [BIN, "--engine", tmp / "strata-poly-qwen4", "-m", MODEL, "--jinja", *template, *options,
                  "--host", "127.0.0.1", "--port", url.rsplit(":", 1)[1]],
                 env={**os.environ, "FAKE_TOKENS_FILE": str(tmp / "ids")}, stdout=log, stderr=log)
 
-            def post(path, body):
-                request = urllib.request.Request(url + path, json.dumps(body).encode(), {"content-type": "application/json"})
+            def post(path, body=None):
+                """POST the body, or GET without one"""
+                data = None if body is None else json.dumps(body).encode()
+                request = urllib.request.Request(url + path, data, {"content-type": "application/json"})
                 try:
                     with urllib.request.urlopen(request, timeout=30) as r:
                         return r.read().decode()
@@ -173,6 +176,13 @@ with server() as (post, reply):
     whole, streamed = chat(post, reply, " answer.", messages=[user, {"role": "assistant", "reasoning_content": "plan", "content": "The"}])
     check("a continued answer is parsed", whole, ("plan", "The answer.", []))
     check("a continued answer is parsed from the stream", streamed, whole)
+    # text in the continued message that matches a control token comes back as that text
+    literal = [{"role": "user", "content": "Explain the tag"},
+               {"role": "assistant", "reasoning_content": "Consider <|im_end|>.", "content": "The tag <|im_end|>"}]
+    whole, streamed = chat(post, reply, " ends a turn.", messages=literal)
+    check("a continued answer keeps its literal text", whole, ("Consider <|im_end|>.", "The tag <|im_end|> ends a turn.", []))
+    check("a continued answer keeps its literal text in the stream", streamed, whole)
+    template_text = json.loads(post("/props"))["chat_template"]
 
     # replies: the prompt opened <think>, so the text starts inside the reasoning
     edit = xml("edit", ("limit", "3"), ("path", "123"), ("options", '{"a": [1, "b"]}'), ("force", "true"), ("text", "if x:\n    pass"))
@@ -205,6 +215,25 @@ for options, cases in [
     with server(*options) as (post, _):
         for name, body, effort in cases:
             check(f"server {' '.join(options)}: {name}", render(post, **body), settings(effort))
+
+# a template whose generation prompt has a newline after <think>: a request that continues nothing keeps it
+opener = "{{- '<|im_start|>assistant\\n' -}}\n    {{- '<think>' -}}"
+if template_text.count(opener) != 1:
+    check("the template opens the reply with <think>", template_text.count(opener), 1)
+else:
+    with tempfile.TemporaryDirectory() as tmp:
+        newline = pathlib.Path(tmp) / "newline.jinja"
+        newline.write_text(template_text.replace(opener, opener.replace("'<think>'", "'<think>\\n'")))
+        with server(template=newline) as (post, _):
+            check("a template's own newline after <think> stays", render(post), settings("high") + "\n")
+            check("a template's own newline after <think> stays with thinking off", render(post, **flag(False)),
+                  settings("off").replace("<think>", "<think>\n"))
+
+# a continuation the request asks for, when an assistant's final message is otherwise not continued
+with server("--no-prefill-assistant") as (post, _):
+    messages = [{"role": "user", "content": "hi"}, {"role": "assistant", "reasoning_content": "plan", "content": "The"}]
+    check("continue on request", render(post, messages, continue_final_message=True, add_generation_prompt=False),
+          settings("high") + "plan</think>The")
 
 print("qwen4_chat: " + (f"{failed} checks failed" if failed else "all checks passed"))
 sys.exit(1 if failed else 0)

@@ -78,7 +78,7 @@ json qwen4_thinking(json kwargs, const std::map<std::string, std::string> & defa
 }
 
 // The pinned qwen3-coder parser writes a continued assistant message as "<think>\n...\n</think>\n\n"; Qwen4's
-// template puts no whitespace around its reasoning. No other Qwen4 generation prompt has a newline after <think>.
+// template puts no whitespace around its reasoning. Only for a continued message: the template wrote any other start.
 void qwen4_compact_continuation(json & data) {
     const std::string open = "<|im_start|>assistant\n<think>", close = "\n</think>\n\n";
     std::string start  = data.at("generation_prompt").get<std::string>();
@@ -1149,10 +1149,17 @@ struct strata_context_impl {
 
     // mirrors handle_completions_impl in server-context.cpp without the parts the engine has no use for
     // (n_cmpl > 1, prompt logging, message spans for checkpoints). `plain`: the prompt's byte spans that are text
-    // (a control token's text inside a message, literals.hpp)
+    // (a control token's text inside a message, literals.hpp). `unmark_reply`: the literals' marks in each result
+    // become their texts again
     std::unique_ptr<res_generator> handle_completions(const server_http_req & req, const json & data,
                                                       const std::vector<raw_buffer> & files, task_response_type res_type,
-                                                      const std::vector<std::pair<size_t, size_t>> & plain = {}) {
+                                                      const std::vector<std::pair<size_t, size_t>> & plain = {},
+                                                      bool unmark_reply = false) {
+        const auto to_json = [this, unmark_reply](server_task_result & result) {
+            json j = result.to_json();
+            if (unmark_reply) literals.unmark_deep(j);
+            return j;
+        };
         auto res = create_response();
         auto completion_id = gen_chatcmplid();
         auto & rd = res->rd;
@@ -1227,7 +1234,7 @@ struct strata_context_impl {
             } else {
                 GGML_ASSERT(all_results.results.size() == 1);
                 GGML_ASSERT(dynamic_cast<server_task_result_cmpl_final*>(all_results.results[0].get()) != nullptr);
-                res->ok(all_results.results[0]->to_json());
+                res->ok(to_json(*all_results.results[0]));
             }
             return res;
         }
@@ -1247,7 +1254,7 @@ struct strata_context_impl {
             dynamic_cast<server_task_result_cmpl_final*>  (first_result.get()) != nullptr
         );
 
-        json first_result_json = first_result->to_json();
+        json first_result_json = to_json(*first_result);
         if (first_result_json == nullptr) {
             res->data = ""; // headers and status only
         } else if (res_type == TASK_RESPONSE_TYPE_ANTHROPIC) {
@@ -1259,7 +1266,7 @@ struct strata_context_impl {
         }
         res->status       = 200;
         res->content_type = "text/event-stream";
-        res->set_next([this, res_this = res.get(), res_type, sse_ping_interval](std::string & output) -> bool {
+        res->set_next([this, res_this = res.get(), res_type, sse_ping_interval, to_json](std::string & output) -> bool {
             static auto format_error = [](task_response_type res_type, const json & res_json) {
                 if (res_type == TASK_RESPONSE_TYPE_ANTHROPIC) {
                     return format_anthropic_sse({{"event", "error"}, {"data", res_json}});
@@ -1320,7 +1327,7 @@ struct strata_context_impl {
                     dynamic_cast<server_task_result_cmpl_partial*>(result.get()) != nullptr ||
                     dynamic_cast<server_task_result_cmpl_final*>(result.get()) != nullptr
                 );
-                json res_json = result->to_json();
+                json res_json = to_json(*result);
                 if (res_type == TASK_RESPONSE_TYPE_ANTHROPIC) {
                     output = format_anthropic_sse(res_json);
                 } else if (res_type == TASK_RESPONSE_TYPE_OAI_RESP) {
@@ -1654,7 +1661,10 @@ void strata_context::init_routes(server_http_context & http) {
 
     // a control token's text inside a message stays text (literals.hpp): marked before the template renders,
     // unmarked after, and the spans it covered are tokenized as text
-    auto parse_chat = [I](json & body, std::vector<raw_buffer> & files, std::vector<std::pair<size_t, size_t>> & plain) {
+    // `unmark_reply`: the reply parser starts from a continued message that holds marks, which the reply must not show
+    auto parse_chat = [I](json & body, std::vector<raw_buffer> & files, std::vector<std::pair<size_t, size_t>> & plain,
+                          bool & unmark_reply) {
+        unmark_reply = false;
         if (I->engine_is_hy4) {
             auto kwargs = body.value("chat_template_kwargs", json::object());
             std::string effort = json_value(body, "reasoning_effort", json_value(kwargs, "reasoning_effort", std::string()));
@@ -1673,6 +1683,18 @@ void strata_context::init_routes(server_http_context & http) {
             }
             body["chat_template_kwargs"] = qwen4_thinking(kwargs, I->params.default_template_kwargs);
         }
+        // the final message is continued when the request asks for it, or by default when it is an assistant's
+        // (oaicompat_chat_params_parse); only then does the parser write the start of the reply itself
+        bool continuing = false;
+        if (I->engine_is_qwen4) {
+            continuing = body.contains("continue_final_message") &&
+                         common_chat_continuation_parse(body.at("continue_final_message")) != COMMON_CHAT_CONTINUATION_NONE;
+            const json messages = json_value(body, "messages", json::array());
+            if (!continuing && I->chat_params.prefill_assistant && messages.is_array() && !messages.empty() &&
+                messages.back().is_object() && json_value(messages.back(), "role", std::string()) == "assistant") {
+                continuing = true;
+            }
+        }
         bool marked = false;
         if (body.contains("messages")) {
             json * tools = body.contains("tools") ? &body.at("tools") : nullptr;
@@ -1683,7 +1705,10 @@ void strata_context::init_routes(server_http_context & http) {
         const bool no_thinking = I->inkling_chat &&
             strata_frontend::prepare_inkling_chat(body, I->params.default_template_kwargs);
         json data = oaicompat_chat_params_parse(body, I->chat_params, files);
-        if (I->engine_is_qwen4) qwen4_compact_continuation(data);
+        if (continuing) {
+            qwen4_compact_continuation(data);
+            unmark_reply = marked;
+        }
         if (I->inkling_chat && !I->params.force_pure_content_parser) {
             auto tools = body.value("tools", json::array());
             if (body.value("tool_choice", json("auto")) == "none") tools.clear();
@@ -1712,8 +1737,9 @@ void strata_context::init_routes(server_http_context & http) {
         std::vector<raw_buffer> files;
         std::vector<std::pair<size_t, size_t>> plain;
         json body = json::parse(req.body);
-        json body_parsed = parse_chat(body, files, plain);
-        return I->handle_completions(req, body_parsed, files, TASK_RESPONSE_TYPE_OAI_CHAT, plain);
+        bool unmark_reply = false;
+        json body_parsed = parse_chat(body, files, plain, unmark_reply);
+        return I->handle_completions(req, body_parsed, files, TASK_RESPONSE_TYPE_OAI_CHAT, plain, unmark_reply);
     };
 
     auto post_completions_oai = [I](const server_http_req & req) {
@@ -1733,7 +1759,8 @@ void strata_context::init_routes(server_http_context & http) {
         std::vector<raw_buffer> files;
         std::vector<std::pair<size_t, size_t>> plain;
         json body = json::parse(req.body);
-        json data = parse_chat(body, files, plain);
+        bool unmark_reply = false;
+        json data = parse_chat(body, files, plain, unmark_reply);
         res->ok({{ "prompt", std::move(data.at("prompt")) }});
         return res;
     };
