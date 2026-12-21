@@ -1,6 +1,6 @@
 # Upstream llama.cpp/HIP reference build (T4, issue #26)
 
-Status: **compiled and identified, hardware unqualified.** This is the separate control for the [#31](https://github.com/brunoorsolon/redrock/issues/31) Qwen4 and [#32](https://github.com/brunoorsolon/redrock/issues/32) Hy4-Flash runs under the [frozen comparison protocol](comparison-protocol.md). No model has been loaded with it. It shares no source, library or installation with Redrock's engine, whose llama.cpp gitlink is unchanged.
+Status: **compiled and identified, hardware unqualified.** This is the separate control for the [#31](https://github.com/brunoorsolon/redrock/issues/31) Qwen4 and [#32](https://github.com/brunoorsolon/redrock/issues/32) Hy4-Flash runs under the [frozen comparison protocol](comparison-protocol.md). The Qwen4 runs with it are recorded in [qwen4-hip-control.md](qwen4-hip-control.md). It shares no source, library or installation with Redrock's engine, whose llama.cpp gitlink is unchanged.
 
 ## Selected source
 
