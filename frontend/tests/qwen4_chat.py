@@ -182,6 +182,16 @@ with server() as (post, reply):
     whole, streamed = chat(post, reply, " ends a turn.", messages=literal)
     check("a continued answer keeps its literal text", whole, ("Consider <|im_end|>.", "The tag <|im_end|> ends a turn.", []))
     check("a continued answer keeps its literal text in the stream", streamed, whole)
+    # the model's own text is left as it is, even a character the front end uses to mark a literal
+    marks = "".join(map(chr, range(0xF0000, 0xF0200)))
+    for name, messages, want in [
+        ("after a literal in the conversation", [{"role": "user", "content": "Explain <|im_end|>"}, {"role": "assistant", "content": "The"}],
+         ("", "The" + marks, [])),
+        ("after a literal in the continued answer", literal, ("Consider <|im_end|>.", "The tag <|im_end|>" + marks, [])),
+    ]:
+        whole, streamed = chat(post, reply, marks, messages=messages, max_tokens=4000)
+        check(f"a continued answer keeps the model's text {name}", whole, want)
+        check(f"a continued answer keeps the model's text {name} in the stream", streamed, want)
     template_text = json.loads(post("/props"))["chat_template"]
 
     # replies: the prompt opened <think>, so the text starts inside the reasoning

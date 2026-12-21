@@ -92,6 +92,51 @@ void qwen4_compact_continuation(json & data) {
     data["generation_prompt"] = start;
 }
 
+// The continued message as the reply parser rereads it from the prompt: marked (literals.hpp). A reply starts with
+// it, so the literals come back in the first bytes of its reasoning and content, and only there: the rest is the
+// model's text, which may hold any character.
+struct continued_prefix {
+    struct field {
+        std::string marked;
+        size_t      seen  = 0;      // bytes of the reply's field so far
+        bool        apart = false;  // the reply's field left the marked text: nothing more is restored
+    };
+    field reasoning, content;
+
+    // the next piece of a field (all of it, in a whole reply), with the literals back where it repeats the message
+    static std::string restore(const strata_frontend::Literals & literals, field & f, const std::string & piece) {
+        const size_t at = f.seen;
+        f.seen += piece.size();
+        if (f.apart || at >= f.marked.size()) return piece;
+        const size_t n = std::min(piece.size(), f.marked.size() - at);
+        if (f.marked.compare(at, n, piece, 0, n) != 0) {
+            f.apart = true;
+            return piece;
+        }
+        return literals.unmark_raw(piece.substr(0, n)) + piece.substr(n);
+    }
+
+    // a result as JSON: a completion's message, or a stream's chunks and their deltas
+    void restore(const strata_frontend::Literals & literals, json & result) {
+        if (result.is_array()) {
+            for (auto & chunk : result) restore(literals, chunk);
+            return;
+        }
+        if (!result.is_object() || !result.contains("choices") || !result.at("choices").is_array()) return;
+        for (auto & choice : result.at("choices")) {
+            for (const char * key : {"message", "delta"}) {
+                if (!choice.is_object() || !choice.contains(key) || !choice.at(key).is_object()) continue;
+                json & message = choice.at(key);
+                for (auto [name, f] : {std::pair{"reasoning_content", &reasoning}, std::pair{"content", &content}}) {
+                    if (message.contains(name) && message.at(name).is_string()) {
+                        message[name] = restore(literals, *f, message.at(name).get<std::string>());
+                    }
+                }
+            }
+        }
+    }
+};
+
 // how long update_slots() waits for an engine line before returning to the queue (which then sees cancels)
 constexpr int ENGINE_POLL_MS = 20;
 
@@ -1091,6 +1136,32 @@ struct strata_context_impl {
         }
     }
 
+    // the continued final message of a marked request, as the parser writes it at the start of the reply: its
+    // reasoning, and its content unless only the reasoning is continued (common_chat_templates_apply)
+    std::shared_ptr<continued_prefix> continued(const json & body) const {
+        const json & m = body.at("messages").back();
+        auto prefix = std::make_shared<continued_prefix>();
+        prefix->reasoning.marked = json_value(m, "reasoning_content", std::string());
+        const json content = m.contains("content") ? m.at("content") : json();
+        if (content.is_string()) {
+            prefix->content.marked = content.get<std::string>();
+        } else if (content.is_array()) {
+            for (const auto & part : content) {
+                if (!part.is_object() || json_value(part, "type", std::string()) != "text") continue;
+                if (!prefix->content.marked.empty()) prefix->content.marked += "\n\n";
+                prefix->content.marked += json_value(part, "text", std::string());
+            }
+        }
+        auto mode = body.contains("continue_final_message") ? common_chat_continuation_parse(body.at("continue_final_message"))
+                                                            : COMMON_CHAT_CONTINUATION_NONE;
+        if (mode == COMMON_CHAT_CONTINUATION_NONE || mode == COMMON_CHAT_CONTINUATION_AUTO) {
+            mode = !prefix->reasoning.marked.empty() && prefix->content.marked.empty() ? COMMON_CHAT_CONTINUATION_REASONING
+                                                                                      : COMMON_CHAT_CONTINUATION_CONTENT;
+        }
+        if (mode == COMMON_CHAT_CONTINUATION_REASONING) prefix->content.marked.clear();
+        return prefix;
+    }
+
     // the rendered prompt tokenized: the plain spans (literals.hpp) as text, the rest with specials parsed and the
     // media markers resolved, as process_mtmd_prompt / tokenize_input_prompts do for a prompt without plain spans
     server_tokens tokenize_prompt(const std::string & prompt, const std::vector<std::pair<size_t, size_t>> & plain,
@@ -1149,15 +1220,15 @@ struct strata_context_impl {
 
     // mirrors handle_completions_impl in server-context.cpp without the parts the engine has no use for
     // (n_cmpl > 1, prompt logging, message spans for checkpoints). `plain`: the prompt's byte spans that are text
-    // (a control token's text inside a message, literals.hpp). `unmark_reply`: the literals' marks in each result
-    // become their texts again
+    // (a control token's text inside a message, literals.hpp). `prefix`: a continued message the results repeat
+    // marked, which gets its literals back in them
     std::unique_ptr<res_generator> handle_completions(const server_http_req & req, const json & data,
                                                       const std::vector<raw_buffer> & files, task_response_type res_type,
                                                       const std::vector<std::pair<size_t, size_t>> & plain = {},
-                                                      bool unmark_reply = false) {
-        const auto to_json = [this, unmark_reply](server_task_result & result) {
+                                                      std::shared_ptr<continued_prefix> prefix = nullptr) {
+        const auto to_json = [this, prefix](server_task_result & result) {
             json j = result.to_json();
-            if (unmark_reply) literals.unmark_deep(j);
+            if (prefix) prefix->restore(literals, j);
             return j;
         };
         auto res = create_response();
@@ -1661,10 +1732,10 @@ void strata_context::init_routes(server_http_context & http) {
 
     // a control token's text inside a message stays text (literals.hpp): marked before the template renders,
     // unmarked after, and the spans it covered are tokenized as text
-    // `unmark_reply`: the reply parser starts from a continued message that holds marks, which the reply must not show
+    // `prefix`: set when the reply parser starts from a continued message that holds marks, which the reply must not show
     auto parse_chat = [I](json & body, std::vector<raw_buffer> & files, std::vector<std::pair<size_t, size_t>> & plain,
-                          bool & unmark_reply) {
-        unmark_reply = false;
+                          std::shared_ptr<continued_prefix> & prefix) {
+        prefix = nullptr;
         if (I->engine_is_hy4) {
             auto kwargs = body.value("chat_template_kwargs", json::object());
             std::string effort = json_value(body, "reasoning_effort", json_value(kwargs, "reasoning_effort", std::string()));
@@ -1707,7 +1778,7 @@ void strata_context::init_routes(server_http_context & http) {
         json data = oaicompat_chat_params_parse(body, I->chat_params, files);
         if (continuing) {
             qwen4_compact_continuation(data);
-            unmark_reply = marked;
+            if (marked) prefix = I->continued(body);
         }
         if (I->inkling_chat && !I->params.force_pure_content_parser) {
             auto tools = body.value("tools", json::array());
@@ -1737,9 +1808,9 @@ void strata_context::init_routes(server_http_context & http) {
         std::vector<raw_buffer> files;
         std::vector<std::pair<size_t, size_t>> plain;
         json body = json::parse(req.body);
-        bool unmark_reply = false;
-        json body_parsed = parse_chat(body, files, plain, unmark_reply);
-        return I->handle_completions(req, body_parsed, files, TASK_RESPONSE_TYPE_OAI_CHAT, plain, unmark_reply);
+        std::shared_ptr<continued_prefix> prefix;
+        json body_parsed = parse_chat(body, files, plain, prefix);
+        return I->handle_completions(req, body_parsed, files, TASK_RESPONSE_TYPE_OAI_CHAT, plain, prefix);
     };
 
     auto post_completions_oai = [I](const server_http_req & req) {
@@ -1759,8 +1830,8 @@ void strata_context::init_routes(server_http_context & http) {
         std::vector<raw_buffer> files;
         std::vector<std::pair<size_t, size_t>> plain;
         json body = json::parse(req.body);
-        bool unmark_reply = false;
-        json data = parse_chat(body, files, plain, unmark_reply);
+        std::shared_ptr<continued_prefix> prefix;
+        json data = parse_chat(body, files, plain, prefix);
         res->ok({{ "prompt", std::move(data.at("prompt")) }});
         return res;
     };

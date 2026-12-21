@@ -11,7 +11,7 @@
 //   5. an assistant message keeps a leading whole <think>...</think> block, marks the literals inside and after it
 //   6. unmark: adjacent literals merge into one span; a private-use character that is not a mark passes through
 //   7. media parts are left alone (a data URL is not scanned)
-//   8. unmark_deep: every string of a reply gets its literals back; escapes and foreign private-use characters stay
+//   8. unmark_raw: marks written as themselves come back as text; escapes and foreign private-use characters stay
 #include "literals.hpp"
 
 #include <nlohmann/json.hpp>
@@ -197,17 +197,12 @@ int main() {
         CHECK(msgs[0]["content"][1]["text"].get<std::string>().find("<|image_pad|>") == std::string::npos);
     }
 
-    // 8. a reply that the parser built from a marked continued message
+    // 8. unmark_raw: marks back as text; an escaped mark, a foreign private-use character and a cut one stay
     {
         Literals L = qwen();
         const std::string end = L.mark("<|im_end|>"), think = L.mark("</think>");
-        json reply = {{"choices", json::array({{{"delta", {{"reasoning_content", "a" + end + "b"},
-                                                            {"content", think + end + " \\udb80\\udc01 \xF3\xBF\xBF\xBF"}}},
-                                                 {"index", 0}}})}};
-        L.unmark_deep(reply);
-        CHECK(reply["choices"][0]["delta"]["reasoning_content"] == "a<|im_end|>b");
-        CHECK(reply["choices"][0]["delta"]["content"] == "</think><|im_end|> \\udb80\\udc01 \xF3\xBF\xBF\xBF");
-        CHECK(reply["choices"][0]["index"] == 0);
+        CHECK(L.unmark_raw("a" + end + "b" + think) == "a<|im_end|>b</think>");
+        CHECK(L.unmark_raw("\\udb80\\udc01 \xF3\xBF\xBF\xBF \xF3\xB0") == "\\udb80\\udc01 \xF3\xBF\xBF\xBF \xF3\xB0");
     }
 
     if (failures == 0) {

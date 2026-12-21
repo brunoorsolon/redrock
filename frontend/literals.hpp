@@ -185,26 +185,21 @@ struct Literals {
         return true;
     }
 
-    // Every string in `v` with its marks put back as text. For a reply whose parser read a continued message as it
-    // went into the template, marked: only marks written as themselves are read, since no template escaped the reply.
-    template <class J>
-    void unmark_deep(J & v) const {
-        if (v.is_string()) {
-            const std::string s = v.template get<std::string>();
-            if (s.find('\xF3') == std::string::npos) return;
-            std::string out;
-            for (size_t i = 0, k; i < s.size();) {
-                if (raw_mark_at(s, i, k)) {
-                    out += tags[k].first;
-                    i += 4;
-                } else {
-                    out += s[i++];
-                }
+    // `s` with its marks put back as text, for text the parser reread from a marked prompt: only marks written as
+    // themselves are read, since no template escaped it
+    std::string unmark_raw(const std::string & s) const {
+        if (s.find('\xF3') == std::string::npos) return s;
+        std::string out;
+        out.reserve(s.size());
+        for (size_t i = 0, k; i < s.size();) {
+            if (raw_mark_at(s, i, k)) {
+                out += tags[k].first;
+                i += 4;
+            } else {
+                out += s[i++];
             }
-            v = out;
-        } else if (v.is_object() || v.is_array()) {
-            for (auto & x : v) unmark_deep(x);
         }
+        return out;
     }
 
     // Puts the literals back into the rendered prompt. Returns the byte spans [begin, end) of the result that are
