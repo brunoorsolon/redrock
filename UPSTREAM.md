@@ -40,6 +40,10 @@ This change supersedes the fork-commit route that the [#23 assessment](docs/qual
 
 [`frontend/tests/qwen4_tokens.py`](frontend/tests/qwen4_tokens.py) checks that front end's vocabulary-only load against [IDs frozen](frontend/tests/data/qwen4-tokens.json) from Qwen's own tokenizer at `c93e56b88723044caa5fb44d752795e41f7a0cc8`. The cases cover ordinary, boundary, control-like and special text, and whole-piece cases that the same vocabulary labelled `qwen35` gets wrong.
 
+### Upstream llama.cpp/HIP control (issue #26)
+
+The `llama_cpp_reference` lock entry pins unmodified `ggml-org/llama.cpp` at `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9` (`b13520`, MIT) as the comparison control for #31 and #32. It is not a Redrock dependency or a tracked feed: no engine or adapter source comes from it, and the `llama_cpp` gitlink does not advance. [Its record](docs/qualification/llama-reference.md) gives the selection, the build outside the checkout and the verification.
+
 ### Review bookmarks
 
 - **UnbiasedStrata:** initial snapshot accepted at `9f75192287c2abf88c77da3b4b6f54ccee01db83` for bootstrap source import, licensing, dependency/build mechanisms and headless-serving interface. This is the initial comparison boundary, not a retrospective kernel audit or an assertion that all inherited engines work. Future bounded updates start here.

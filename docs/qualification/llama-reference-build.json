@@ -1,0 +1,276 @@
+{
+  "source": {
+    "url": "https://github.com/ggml-org/llama.cpp",
+    "tag": "b13520",
+    "commit": "37ef73b56d010c3ea5de411e6bd9b02542ca9cb9",
+    "tree": "672cae779ff37e06d999bb2799e8964da8c4e165"
+  },
+  "architecture": "gfx1201",
+  "inputs": {
+    "source": "/tmp/redrock-llama-reference/source",
+    "out": "/tmp/redrock-llama-reference/reference",
+    "jobs": 14,
+    "tools": {
+      "cc": "/usr/bin/gcc",
+      "cxx": "/usr/bin/g++",
+      "gpu": "/usr/lib64/rocm/llvm/bin/clang-20",
+      "cmake": "/usr/bin/cmake",
+      "ninja": "/usr/bin/ninja"
+    }
+  },
+  "commands": [
+    [
+      "/usr/bin/cmake",
+      "-G",
+      "Ninja",
+      "-S",
+      "/tmp/redrock-llama-reference/source",
+      "-B",
+      "/tmp/redrock-llama-reference/reference/build",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_C_COMPILER=/usr/bin/gcc",
+      "-DCMAKE_CXX_COMPILER=/usr/bin/g++",
+      "-DCMAKE_HIP_COMPILER=/usr/lib64/rocm/llvm/bin/clang-20",
+      "-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON",
+      "-DCMAKE_INSTALL_RPATH=$ORIGIN",
+      "-DGGML_HIP=ON",
+      "-DGPU_TARGETS=gfx1201",
+      "-DGGML_NATIVE=OFF",
+      "-DGGML_AVX_VNNI=ON",
+      "-DGGML_AVX512=ON",
+      "-DGGML_AVX512_VBMI=ON",
+      "-DGGML_AVX512_VNNI=ON",
+      "-DGGML_AVX512_BF16=ON",
+      "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+      "-DGGML_OPENMP_FETCH=OFF",
+      "-DLLAMA_LLGUIDANCE=OFF",
+      "-DLLAMA_BUILD_UI=OFF",
+      "-DLLAMA_USE_PREBUILT_UI=OFF",
+      "-DLLAMA_CONNECT=OFF",
+      "-DLLAMA_OPENSSL=OFF",
+      "-DGGML_CCACHE=OFF",
+      "-DLLAMA_BUILD_TESTS=OFF",
+      "-DLLAMA_BUILD_EXAMPLES=OFF",
+      "-DLLAMA_BUILD_APP=OFF",
+      "-DLLAMA_BUILD_NUMBER=13520",
+      "-DLLAMA_BUILD_COMMIT=37ef73b56"
+    ],
+    [
+      "/usr/bin/cmake",
+      "--build",
+      "/tmp/redrock-llama-reference/reference/build",
+      "--parallel",
+      "14",
+      "--target",
+      "llama-server",
+      "llama-bench",
+      "llama-perplexity",
+      "llama-tokenize"
+    ]
+  ],
+  "build_environment": {
+    "HOME": "/home/bruno",
+    "PATH": "/usr/bin:/bin",
+    "LC_ALL": "C",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "core.abbrev",
+    "GIT_CONFIG_VALUE_0": "9"
+  },
+  "tool_versions": {
+    "cc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    "cxx": "g++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+    "gpu": "clang version 20.0.0.rocm\nTarget: x86_64-redhat-linux-gnu\nThread model: posix\nInstalledDir: /usr/lib64/rocm/llvm/bin",
+    "cmake": "cmake version 4.3.0\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+    "ninja": "1.13.2"
+  },
+  "build_packages": [
+    "binutils-2.46.1-1.fc44.x86_64",
+    "cmake-4.3.0-1.fc44.x86_64",
+    "elfutils-libelf-0.197-1.fc44.x86_64",
+    "gcc-16.2.1-3.fc44.x86_64",
+    "gcc-c++-16.2.1-3.fc44.x86_64",
+    "glibc-2.43-10.fc44.x86_64",
+    "glibc-devel-2.43-10.fc44.x86_64",
+    "hipblas-7.1.0-6.fc44.x86_64",
+    "hipblas-common-devel-7.1.0-3.fc44.noarch",
+    "hipblas-devel-7.1.0-6.fc44.x86_64",
+    "kernel-headers-7.3.3-200.fc44.x86_64",
+    "libatomic-16.2.1-3.fc44.x86_64",
+    "libdrm-2.4.134-1.fc44.x86_64",
+    "libgcc-16.2.1-3.fc44.x86_64",
+    "libgomp-16.2.1-3.fc44.x86_64",
+    "libstdc++-devel-16.2.1-3.fc44.x86_64",
+    "libzstd-1.6.0-1.fc44.x86_64",
+    "ninja-build-1.13.2-2.fc44.x86_64",
+    "numactl-libs-2.0.19-4.fc44.x86_64",
+    "rocblas-7.1.1-7.fc44.x86_64",
+    "rocm-clang-20-14.rocm7.1.1.fc44.x86_64",
+    "rocm-clang-runtime-devel-20-14.rocm7.1.1.fc44.x86_64",
+    "rocm-device-libs-20-14.rocm7.1.1.fc44.x86_64",
+    "rocm-hip-7.1.1-5.fc44.x86_64",
+    "rocm-hip-devel-7.1.1-5.fc44.x86_64",
+    "rocm-lld-20-14.rocm7.1.1.fc44.x86_64",
+    "rocm-runtime-7.1.1-6.fc44.x86_64",
+    "rocsolver-7.1.1-4.fc44.x86_64",
+    "zlib-ng-compat-2.3.3-3.fc44.x86_64"
+  ],
+  "sha256": {
+    "libggml-base.so": "-> libggml-base.so.1",
+    "libggml-base.so.1": "-> libggml-base.so.1.3.0",
+    "libggml-base.so.1.3.0": "ff41ef7e9d50913abf0ad9c9bc6cd5461ea1e0e36b61ed09558719b98a775fa4",
+    "libggml-cpu.so": "-> libggml-cpu.so.1",
+    "libggml-cpu.so.1": "-> libggml-cpu.so.1.3.0",
+    "libggml-cpu.so.1.3.0": "9dcfc737044c52cd0ca25cd185b49473fc79d843a47db979b590042ec2d28730",
+    "libggml-hip.so": "-> libggml-hip.so.1",
+    "libggml-hip.so.1": "-> libggml-hip.so.1.3.0",
+    "libggml-hip.so.1.3.0": "fb1e30030eae36173190bdc5a337804bf87045522cb9f321c8b8f4198c25dcc7",
+    "libggml.so": "-> libggml.so.1",
+    "libggml.so.1": "-> libggml.so.1.3.0",
+    "libggml.so.1.3.0": "a972a3e1a446015b1cb1a201c62cbe2a41c8ef0e7400efc1fd3e7e50ddc5479d",
+    "libllama-bench-impl.so": "42a30f037f9dd51ead0536615589060409efe1f2006973c140d5a4ba95e8457f",
+    "libllama-common.so": "-> libllama-common.so.1",
+    "libllama-common.so.1": "-> libllama-common.so.1.2.0",
+    "libllama-common.so.1.2.0": "edcb384aa2cb7240ab1e6b81768050b2b0f361e61e9ca4541bc6595a61aeb3f4",
+    "libllama-perplexity-impl.so": "65315f0cb0a08c4b490e4bd05d15adf70ef0adb2c37900d0c1571a85763c03e7",
+    "libllama-server-impl.so": "e5e7c0ba079a5145e771314fecbfa08c30da6d1e3fd0a8909870938b9190c554",
+    "libllama.so": "-> libllama.so.1",
+    "libllama.so.1": "-> libllama.so.1.2.0",
+    "libllama.so.1.2.0": "7b8cfe2159b99ff7712a571102630cf7f5ce8c5ca366831694b20b99a2e39d23",
+    "libmtmd.so": "-> libmtmd.so.1",
+    "libmtmd.so.1": "-> libmtmd.so.1.2.0",
+    "libmtmd.so.1.2.0": "e64d809175f7992f644c59d0e914b03dc83a79381922c50168ee186c8ad9eb00",
+    "llama-bench": "5a5c576f587cb195def7d1f0384df06345af552b88724ad7fb46c76577ccb06c",
+    "llama-perplexity": "9008fa5c93a126dcc99db1e70d442510f463829e03d408e922a911b099d7b0a1",
+    "llama-server": "f4c5e9a67dcd5003a983c555d692fc1289cf4114521734e08abfb23241b19d84",
+    "llama-tokenize": "be527b2ef3f5669cddee0ddc1031ceb4c0c364ff58d517819ca41579f2b2df02"
+  },
+  "host_libraries": {
+    "ld-linux-x86-64.so.2": {
+      "path": "/usr/lib64/ld-linux-x86-64.so.2",
+      "sha256": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd",
+      "package": [
+        "glibc-2.43-10.fc44.x86_64"
+      ]
+    },
+    "libamd_comgr.so.3": {
+      "path": "/usr/lib64/libamd_comgr.so.3.0",
+      "sha256": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
+      "package": [
+        "rocm-comgr-20-14.rocm7.1.1.fc44.x86_64"
+      ]
+    },
+    "libamdhip64.so.7": {
+      "path": "/usr/lib64/libamdhip64.so.7.1.52802",
+      "sha256": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+      "package": [
+        "rocm-hip-7.1.1-5.fc44.x86_64"
+      ]
+    },
+    "libc.so.6": {
+      "path": "/usr/lib64/libc.so.6",
+      "sha256": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+      "package": [
+        "glibc-2.43-10.fc44.x86_64"
+      ]
+    },
+    "libdrm.so.2": {
+      "path": "/usr/lib64/libdrm.so.2.134.0",
+      "sha256": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+      "package": [
+        "libdrm-2.4.134-1.fc44.x86_64"
+      ]
+    },
+    "libdrm_amdgpu.so.1": {
+      "path": "/usr/lib64/libdrm_amdgpu.so.1.134.0",
+      "sha256": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+      "package": [
+        "libdrm-2.4.134-1.fc44.x86_64"
+      ]
+    },
+    "libelf.so.1": {
+      "path": "/usr/lib64/libelf-0.197.so",
+      "sha256": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+      "package": [
+        "elfutils-libelf-0.197-1.fc44.x86_64"
+      ]
+    },
+    "libgcc_s.so.1": {
+      "path": "/usr/lib64/libgcc_s-16-20261029.so.1",
+      "sha256": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+      "package": [
+        "libgcc-16.2.1-3.fc44.x86_64"
+      ]
+    },
+    "libgomp.so.1": {
+      "path": "/usr/lib64/libgomp.so.1.0.0",
+      "sha256": "1e20cd85608bdb5d1662f07988adad28a6473cd70f80de2d2b4dcf82c94eaa74",
+      "package": [
+        "libgomp-16.2.1-3.fc44.x86_64"
+      ]
+    },
+    "libhipblas.so.3": {
+      "path": "/usr/lib64/libhipblas.so.3.1",
+      "sha256": "65c123569bddc6d660646fccd3cfbc7772b2f9bbc3f16421f3f7f05eedc14a0d",
+      "package": [
+        "hipblas-7.1.0-6.fc44.x86_64"
+      ]
+    },
+    "libhsa-runtime64.so.1": {
+      "path": "/usr/lib64/libhsa-runtime64.so.1.18.0",
+      "sha256": "7ad2ba98b5740b4657e5fe6dfb38cf7fe06b2b05e74a705128feb290cccc309b",
+      "package": [
+        "rocm-runtime-7.1.1-6.fc44.x86_64"
+      ]
+    },
+    "libm.so.6": {
+      "path": "/usr/lib64/libm.so.6",
+      "sha256": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+      "package": [
+        "glibc-2.43-10.fc44.x86_64"
+      ]
+    },
+    "libnuma.so.1": {
+      "path": "/usr/lib64/libnuma.so.1.0.0",
+      "sha256": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+      "package": [
+        "numactl-libs-2.0.19-4.fc44.x86_64"
+      ]
+    },
+    "librocblas.so.5": {
+      "path": "/usr/lib64/librocblas.so.5.1",
+      "sha256": "53dead76b22ab36b31ea5206f9ae07f6c226c0098fa0bf08d136d6b8af6c29d1",
+      "package": [
+        "rocblas-7.1.1-7.fc44.x86_64"
+      ]
+    },
+    "librocsolver.so.0": {
+      "path": "/usr/lib64/librocsolver.so.0.7",
+      "sha256": "9d5cd46004fe767edac52b6670f2c0d415cd3adc597424ee2419d540adfc8899",
+      "package": [
+        "rocsolver-7.1.1-4.fc44.x86_64"
+      ]
+    },
+    "libstdc++.so.6": {
+      "path": "/usr/lib64/libstdc++.so.6.0.36",
+      "sha256": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+      "package": [
+        "libstdc++-16.2.1-3.fc44.x86_64"
+      ]
+    },
+    "libz.so.1": {
+      "path": "/usr/lib64/libz.so.1.3.1.zlib-ng",
+      "sha256": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+      "package": [
+        "zlib-ng-compat-2.3.3-3.fc44.x86_64"
+      ]
+    },
+    "libzstd.so.1": {
+      "path": "/usr/lib64/libzstd.so.1.6.0",
+      "sha256": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+      "package": [
+        "libzstd-1.6.0-1.fc44.x86_64"
+      ]
+    }
+  },
+  "hardware_qualification": "unqualified"
+}

@@ -20,6 +20,12 @@
       }
     ]
   },
+  "llama_cpp_reference": {
+    "url": "https://github.com/ggml-org/llama.cpp",
+    "tag": "b13520",
+    "commit": "37ef73b56d010c3ea5de411e6bd9b02542ca9cb9",
+    "tree": "672cae779ff37e06d999bb2799e8964da8c4e165"
+  },
   "rdna4_comparison": {
     "url": "https://github.com/vectorweft/strata-rdna4",
     "ref": "refs/heads/main",
