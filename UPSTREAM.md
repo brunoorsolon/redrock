@@ -40,6 +40,10 @@ This change supersedes the fork-commit route that the [#23 assessment](docs/qual
 
 [`frontend/tests/qwen4_tokens.py`](frontend/tests/qwen4_tokens.py) checks that front end's vocabulary-only load against [IDs frozen](frontend/tests/data/qwen4-tokens.json) from Qwen's own tokenizer at `c93e56b88723044caa5fb44d752795e41f7a0cc8`. The cases cover ordinary, boundary, control-like and special text, and whole-piece cases that the same vocabulary labelled `qwen35` gets wrong.
 
+### Qwen4 adapter startup (issue #60)
+
+`strata_context::start_engine` in `frontend/strata_context.cpp` and the usage text in `frontend/main.cpp` adapt the adapter part of UnbiasedStrata [`c58f9c6674bbf5ea45ef23cde8c7243013b30777`](https://github.com/robertkarl/UnbiasedStrata/commit/c58f9c6674bbf5ea45ef23cde8c7243013b30777): the engine file name `strata-poly-qwen4` selects the Qwen4 startup, which passes the `-m` file as `--model` and refuses an engine option that names another model. Redrock keeps the existing refusal text for `.strata` packs, gives Qwen4 its own, and leaves `.strata` startup unchanged whatever the engine is called. The commit's configure-time tokenizer patch is not taken; the offline #29 backport above replaces it. The dated range review and the lock's import list belong to #66.
+
 ### Upstream llama.cpp/HIP control (issue #26)
 
 The `llama_cpp_reference` lock entry pins unmodified `ggml-org/llama.cpp` at `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9` (`b13520`, MIT) as the comparison control for #31 and #32. It is not a Redrock dependency or a tracked feed: no engine or adapter source comes from it, and the `llama_cpp` gitlink does not advance. [Its record](docs/qualification/llama-reference.md) gives the selection, the build outside the checkout and the verification.

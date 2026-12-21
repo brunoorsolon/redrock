@@ -189,6 +189,37 @@ t=$(curl -s "$URL/tokenize" -H 'content-type: application/json' -d '{"content":"
 d=$(curl -s "$URL/detokenize" -H 'content-type: application/json' -d "{\"tokens\":$t}" | j 'd["content"]')
 check $([ "$d" = "Hello, world!" ] && echo 0 || echo 1) "tokenize/detokenize round trip: $t"
 
+# What each engine is started with, by its file name. strata-poly-qwen4 gets the -m file as its --model, and an engine
+# option that names another model is refused before the engine starts; the others get --serve and their own options.
+START=$(mktemp -d "${TMPDIR:-/tmp}/us2-e2e-start-XXXXXX")
+trap 'kill $PID $SLOW_PID $TPL_PID 2>/dev/null; wait $PID $SLOW_PID $TPL_PID 2>/dev/null; rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG"; rm -rf "$START"' EXIT
+for name in strata strata-poly strata-ik2 strata-poly-qwen4; do ln -s "$HERE/fake-engine.py" "$START/$name"; done
+# engine_args NAME [engine options]: the arguments the engine received, one per line; nothing if it never started
+engine_args() {
+    local name=$1 pid; shift
+    rm -f "$START/args"
+    FAKE_ARGS_FILE="$START/args" "$BIN" --engine "$START/$name" -m "$MODEL" --host 127.0.0.1 --port $((PORT + 3)) -- "$@" > "$START/log" 2>&1 &
+    pid=$!
+    for _ in $(seq 1 100); do
+        if [ -e "$START/args" ] || ! kill -0 $pid 2>/dev/null; then break; fi
+        sleep 0.1
+    done
+    kill $pid 2>/dev/null; wait $pid 2>/dev/null
+    cat "$START/args" 2>/dev/null
+}
+same_args() { [ "$1" = "$(printf '%s\n' "${@:2}")" ]; }   # RECEIVED EXPECTED...
+opts=(--ple-gguf "$START/ple table.gguf" --max-context 4096)
+got=$(engine_args strata-poly-qwen4 "${opts[@]}")
+check $(same_args "$got" --serve --model "$MODEL" "${opts[@]}" && echo 0 || echo 1) "strata-poly-qwen4 gets --model from -m: $(echo $got)"
+got=$(engine_args strata-poly-qwen4 --model "$MODEL" "${opts[@]}")
+check $(same_args "$got" --serve --model "$MODEL" "${opts[@]}" && echo 0 || echo 1) "strata-poly-qwen4 takes a --model that repeats -m once"
+got=$(engine_args strata-poly-qwen4 "${opts[@]}" --model "$START/other.gguf")
+check $([ -z "$got" ] && grep -q "could not start the engine: for strata-poly-qwen4, -m selects the model" "$START/log" && echo 0 || echo 1) "strata-poly-qwen4 refuses another --model before it starts"
+for name in strata strata-poly strata-ik2; do
+    got=$(engine_args $name --model "$START/other.gguf" --max-context 4096)
+    check $(same_args "$got" --serve --model "$START/other.gguf" --max-context 4096 && echo 0 || echo 1) "$name gets --serve and its own options"
+done
+
 # All readers and the engine must be released once on an orderly shutdown.
 curl -s --max-time 15 "$SLOW_URL/completion" -H 'content-type: application/json' \
     -d '{"prompt":"pending","n_predict":4000}' >/dev/null &
@@ -204,7 +235,7 @@ for server_pid in "$PID" "$SLOW_PID" "$TPL_PID"; do
     wait "$server_pid"
     check $? "server $server_pid exits cleanly on SIGTERM"
 done
-trap 'rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG"' EXIT
+trap 'rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG"; rm -rf "$START"' EXIT
 
 if [ $fail = 0 ]; then echo "e2e: all checks passed"; else echo "--- server log"; tail -40 "$LOG"; echo "--- slow server log"; tail -20 "$SLOW_LOG"; echo "--- template server log"; tail -20 "$TPL_LOG"; fi
 exit $fail

@@ -15,6 +15,7 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_DIE_AFTER  if set, exit 3 after emitting this many tokens of the first request
   FAKE_NO_STOP    if set, READY without "stop": STOP is ignored and the request runs to its end
   FAKE_PROMPT_N   if set, lie about the prompt size in DONE (mismatch test)
+  FAKE_ARGS_FILE  if set, write the received arguments there, one per line, before READY
 """
 import os
 import select
@@ -30,6 +31,10 @@ def say(s):
 
 
 env = os.environ.get
+if env("FAKE_ARGS_FILE"):
+    with open(env("FAKE_ARGS_FILE") + ".part", "w") as f:
+        f.writelines(a + "\n" for a in sys.argv[1:])
+    os.rename(f.name, env("FAKE_ARGS_FILE"))   # a reader never sees half of the list
 say("INFO engine=fake batch_slots=0")
 say("READY %s%s" % (env("FAKE_CONTEXT", "4096"), "" if env("FAKE_NO_STOP") else " stop"))
 
