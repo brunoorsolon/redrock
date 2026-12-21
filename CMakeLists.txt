@@ -157,14 +157,17 @@ if(STRATA_BUILD_CONVERSATION_TESTS)
   add_test(NAME conversation_memory_test COMMAND conversation_memory_test)
   add_executable(glm_conversations_test src/poly/conversations_test.cpp)
   add_test(NAME glm_conversations_test COMMAND glm_conversations_test)
-  add_executable(poly_guesses_test src/poly/guesses_test.cpp src/spec/draft_policy.cpp)
-  target_include_directories(poly_guesses_test PRIVATE include)
+  add_executable(poly_guesses_test src/poly/guesses_test.cpp)
+  target_link_libraries(poly_guesses_test PRIVATE strata_spec)
   add_test(NAME poly_guesses_test COMMAND poly_guesses_test)
-  add_executable(conversation_file_test src/core/conversation_file_test.cpp src/core/conversation_file.cpp)
-  target_include_directories(conversation_file_test PRIVATE include)
+
+  add_library(conversation_file_test_support OBJECT src/core/conversation_file.cpp)
+  target_include_directories(conversation_file_test_support PUBLIC include)
+  add_executable(conversation_file_test src/core/conversation_file_test.cpp)
+  target_link_libraries(conversation_file_test PRIVATE conversation_file_test_support)
   add_test(NAME conversation_file_test COMMAND conversation_file_test)
-  add_executable(session_save_reclaim_test src/core/session_save_reclaim_test.cpp src/core/conversation_file.cpp)
-  target_include_directories(session_save_reclaim_test PRIVATE include)
+  add_executable(session_save_reclaim_test src/core/session_save_reclaim_test.cpp)
+  target_link_libraries(session_save_reclaim_test PRIVATE conversation_file_test_support)
   add_test(NAME session_save_reclaim_test COMMAND session_save_reclaim_test)
 endif()
 
@@ -1958,6 +1961,8 @@ if(STRATA_BUILD_TESTS)
   add_executable(pool_stress src/kernels/cpu/pool_stress.cpp)
   target_link_libraries(pool_stress PRIVATE strata_kernels_cpu)
   add_test(NAME pool_stress COMMAND pool_stress 20)
+  # Start the timed stress run early, even on a fresh build without CTest history.
+  set_tests_properties(pool_stress PROPERTIES COST 20)
 
   # #795: nothing an AVX2-only CPU can reach may hold AVX-512 / AVX-VNNI-class instructions.  (1) the linked test binary
   # (every CPU kernel file plus ggml-cpu; on Linux, the kernel library) is disassembled and any function with such instructions must be a kernel of
