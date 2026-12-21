@@ -37,7 +37,7 @@ env -i HOME="$HOME" PATH=/usr/bin:/bin python3 tools/llama_reference.py verify -
 
 ## Recorded build
 
-[llama-reference-build.json](llama-reference-build.json) holds the exact commands, environment, compiler versions, file digests, host libraries, and every package whose tools, headers or device libraries went into the build. Observed on 2026-12-21, on kernel `7.3.9-200.fc44.x86_64`:
+[llama-reference-build.json](llama-reference-build.json) holds the exact commands, environment, compiler versions, file digests, host libraries, and the packages that own the compilers, linkers, headers and device libraries it used. Observed on 2026-12-21, on kernel `7.3.9-200.fc44.x86_64`:
 
 - Three clean builds at the paths above, from two separate fetches and each in a namespace without network access, produced identical digests for all 14 files.
 - `verify` passed on the recorded build with 14 files verified and no host library drift. It refused a copy with one byte appended to `libllama`, and refused the build when `LD_LIBRARY_PATH` pointed at another copy.
