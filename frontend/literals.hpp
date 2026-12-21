@@ -174,6 +174,34 @@ struct Literals {
         return true;
     }
 
+    // A mark written as itself at `at` (four UTF-8 bytes); `k` is its literal.
+    bool raw_mark_at(const std::string & s, size_t at, size_t & k) const {
+        if ((unsigned char) s[at] != 0xF3 || at + 4 > s.size()) return false;
+        const unsigned char b1 = (unsigned char) s[at + 1], b2 = (unsigned char) s[at + 2], b3 = (unsigned char) s[at + 3];
+        if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80 || (b3 & 0xC0) != 0x80) return false;
+        const uint32_t cp = ((uint32_t) (0xF3 & 0x07) << 18) | ((uint32_t) (b1 & 0x3F) << 12) | ((uint32_t) (b2 & 0x3F) << 6) | (uint32_t) (b3 & 0x3F);
+        if (cp < MARK0 || cp - MARK0 >= tags.size()) return false;
+        k = cp - MARK0;
+        return true;
+    }
+
+    // `s` with its marks put back as text, for text the parser reread from a marked prompt: only marks written as
+    // themselves are read, since no template escaped it
+    std::string unmark_raw(const std::string & s) const {
+        if (s.find('\xF3') == std::string::npos) return s;
+        std::string out;
+        out.reserve(s.size());
+        for (size_t i = 0, k; i < s.size();) {
+            if (raw_mark_at(s, i, k)) {
+                out += tags[k].first;
+                i += 4;
+            } else {
+                out += s[i++];
+            }
+        }
+        return out;
+    }
+
     // Puts the literals back into the rendered prompt. Returns the byte spans [begin, end) of the result that are
     // plain text, in order, adjacent spans merged. A private-use character that is not one of our marks passes through.
     // A mark comes back from the template as it went in, or, where the template asked `tojson(ensure_ascii=True)` for
@@ -198,15 +226,10 @@ struct Literals {
         };
         for (size_t i = 0; i < prompt.size();) {
             const unsigned char c = (unsigned char) prompt[i];
-            if (c == 0xF3 && i + 4 <= prompt.size()) {
-                const unsigned char b1 = (unsigned char) prompt[i + 1], b2 = (unsigned char) prompt[i + 2], b3 = (unsigned char) prompt[i + 3];
-                if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80 && (b3 & 0xC0) == 0x80) {
-                    const uint32_t cp = ((uint32_t) (c & 0x07) << 18) | ((uint32_t) (b1 & 0x3F) << 12) | ((uint32_t) (b2 & 0x3F) << 6) | (uint32_t) (b3 & 0x3F);
-                    if (cp >= MARK0 && cp - MARK0 < tags.size()) {
-                        put(cp - MARK0, 4, i);
-                        continue;
-                    }
-                }
+            size_t k;
+            if (raw_mark_at(prompt, i, k)) {
+                put(k, 4, i);
+                continue;
             } else if (c == '\\' && i + 12 <= prompt.size() && prompt[i + 1] == 'u' && prompt[i + 6] == '\\' && prompt[i + 7] == 'u') {
                 uint32_t hi = 0, lo = 0;
                 if (hex4(prompt, i + 2, hi) && hex4(prompt, i + 8, lo) && hi >= 0xD800 && hi < 0xDC00 && lo >= 0xDC00 && lo < 0xE000) {

@@ -220,6 +220,11 @@ for name in strata strata-poly strata-ik2; do
     check $(same_args "$got" --serve --model "$START/other.gguf" --max-context 4096 && echo 0 || echo 1) "$name gets --serve and its own options"
 done
 
+# Qwen4's reasoning settings, compact reasoning, tool calls and tool results, with the template of the selected GGUF.
+q4=$(python3 "$HERE/qwen4_chat.py" "$BIN" "$MODEL" "$HERE/data/qwen4-chat-template.jinja" 2>&1); rc=$?
+echo "$q4" | sed 's/^/     /'
+check $rc "Qwen4 chat prompts and replies"
+
 # All readers and the engine must be released once on an orderly shutdown.
 curl -s --max-time 15 "$SLOW_URL/completion" -H 'content-type: application/json' \
     -d '{"prompt":"pending","n_predict":4000}' >/dev/null &

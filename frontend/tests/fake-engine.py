@@ -7,6 +7,7 @@
 
 Environment variables choose the answers, so one script covers the cases:
   FAKE_TOKENS     comma-separated ids to emit (default: the prompt ids echoed back, capped by max_new)
+  FAKE_TOKENS_FILE  read the ids to emit from this file at each request, so one server can give different answers
   FAKE_N_TOKENS   emit this many tokens of id FAKE_TOKEN_ID instead (burst tests)
   FAKE_TOKEN_ID   the id used by FAKE_N_TOKENS (default 100)
   FAKE_DELAY_MS   sleep this long between tokens (default 0)
@@ -88,6 +89,9 @@ while True:
     say("PP %d %d 1 1000" % (prompt_n, prompt_n))
     if env("FAKE_N_TOKENS"):
         tokens = [int(env("FAKE_TOKEN_ID", "100"))] * int(env("FAKE_N_TOKENS"))
+    elif env("FAKE_TOKENS_FILE"):
+        with open(env("FAKE_TOKENS_FILE")) as f:
+            tokens = [int(x) for x in f.read().split(",") if x]
     elif env("FAKE_TOKENS"):
         tokens = [int(x) for x in env("FAKE_TOKENS").split(",") if x]
     else:
