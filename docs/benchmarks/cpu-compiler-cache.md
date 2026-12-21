@@ -10,7 +10,7 @@ Ccache is attached at CMake configure time only, through explicit C and C++ laun
 
 ## GitHub-hosted result
 
-[Hosted run log](https://github.com/brunoorsolon/redrock/actions/runs/50849486940/job/156942436773) · [Trial workflow](https://github.com/brunoorsolon/redrock/blob/f0abaaff77262e8454874272668df7438799ae11/.github/workflows/issue-55-cache-trial.yml)
+[Hosted run log](https://github.com/brunoorsolon/redrock/actions/runs/50849486940/job/156942436773) (steps: **Uncached validation**, **Empty-cache validation**, **Save trial cache**, **Restore trial cache**, **Warm-cache validation**) · [Trial workflow](https://github.com/brunoorsolon/redrock/blob/f0abaaff77262e8454874272668df7438799ae11/.github/workflows/issue-55-cache-trial.yml)
 
 GitHub-hosted Ubuntu 24.04 image `20261129.29.1`, AMD EPYC 9V74, four vCPUs, GCC 13.3.0, CMake 3.31.6, Ninja 1.13.2, Python 3.11.18, ccache 4.9.1. Build time sums both `cmake --build` calls, including Ninja work other than compiler invocations. Validation is timed from `bash ci/validate.sh` start through the last test. Cache action wall times are provider step durations at whole-second resolution; they include packaging or extraction as well as network transfer.
 
@@ -25,6 +25,8 @@ Actions transferred a 14,757,930-byte archive. The combined three-mode job took 
 The hosted warm run saved about 222 s against the uncached run. By contrast, the Fedora trial saved 34 s and could cache only 29% of launcher calls. Do not extrapolate the hosted hit rate to a new compiler/image or changing PR source; the trial also did not measure cache eviction or network variance.
 
 ## Local timings and correctness
+
+[Local run and invalidation log excerpts](cpu-compiler-cache-local.txt), including ccache counters and object digests.
 
 Fedora 44 x86-64, Ryzen 7 9800X3D, GCC 16.2.1, CMake 4.3.0, Ninja 1.13.2, Python 3.11.18, ccache 4.12.3. Build time is the sum of the two `cmake --build` calls, including Ninja scanning and linking. Validation wall time includes configure, tests and cache handling, but not checkout or dependency setup. Tar/zstd was timed on local tmpfs; it is not a network transfer measurement.
 

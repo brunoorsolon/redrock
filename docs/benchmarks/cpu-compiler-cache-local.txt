@@ -1,0 +1,142 @@
+Selected lines from the disposable local validation and invalidation logs.
+Scratch path shortened to <trial>; timings, object digests and cache statistics are unchanged.
+
+=== Fedora uncached: bash run.sh uncached ===
++ python3 <trial>/trial/tools/redrock.py check
++ python3 -m unittest discover -s <trial>/trial/tools -p 'test_*.py'
+Ran 126 tests in 3.037s
+CMAKE_BUILD_SECONDS 116.72
+CMAKE_BUILD_SECONDS 2.95
++ ctest --test-dir <trial>/build-uncached --output-on-failure --no-tests=error --timeout 120 --parallel 2 --exclude-regex '^(expert_parity|pool_test)$'
+100% tests passed, 0 tests failed out of 48
++ <trial>/build-uncached/bin/engine_test <trial>/trial/frontend/tests/fake-engine.py
++ <trial>/build-uncached/bin/literals_test
++ <trial>/build-uncached/bin/picture_cache_test
++ <trial>/build-uncached/bin/hy4_sampling_test
++ timeout 180 bash <trial>/trial/frontend/tests/e2e.sh <trial>/build-uncached/bin/unbiased-strata
+e2e: all checks passed
+JOB_SECONDS 148.21
+
+=== Fedora empty: bash run.sh empty ===
++ python3 <trial>/trial/tools/redrock.py check
++ python3 -m unittest discover -s <trial>/trial/tools -p 'test_*.py'
+Ran 126 tests in 3.042s
+CMAKE_BUILD_SECONDS 124.24
+CMAKE_BUILD_SECONDS 3.16
++ ctest --test-dir <trial>/build-empty --output-on-failure --no-tests=error --timeout 120 --parallel 2 --exclude-regex '^(expert_parity|pool_test)$'
+100% tests passed, 0 tests failed out of 48
++ <trial>/build-empty/bin/engine_test <trial>/trial/frontend/tests/fake-engine.py
++ <trial>/build-empty/bin/literals_test
++ <trial>/build-empty/bin/picture_cache_test
++ <trial>/build-empty/bin/hy4_sampling_test
++ timeout 180 bash <trial>/trial/frontend/tests/e2e.sh <trial>/build-empty/bin/unbiased-strata
+e2e: all checks passed
+Cacheable calls:               118 / 411 (28.71%)
+  Hits:                          0 / 118 ( 0.00%)
+  Misses:                      118 / 118 (100.0%)
+Uncacheable calls:             293 / 411 (71.29%)
+  Unsupported compiler option: 293 / 293 (100.0%)
+  Direct:                        0 / 118 ( 0.00%)
+  Preprocessed:                  0 / 118 ( 0.00%)
+  Hits:                          0 / 118 ( 0.00%)
+7270400	<trial>/cache-empty
+SAVE_SECONDS 0.01
+ARCHIVE_BYTES 5603240
+JOB_SECONDS 156.25
+
+=== Fedora warm: bash run.sh warm ===
+RESTORE_SECONDS 0.00
++ python3 <trial>/trial/tools/redrock.py check
++ python3 -m unittest discover -s <trial>/trial/tools -p 'test_*.py'
+Ran 126 tests in 2.930s
+CMAKE_BUILD_SECONDS 85.31
+CMAKE_BUILD_SECONDS 0.04
++ ctest --test-dir <trial>/build-warm --output-on-failure --no-tests=error --timeout 120 --parallel 2 --exclude-regex '^(expert_parity|pool_test)$'
+100% tests passed, 0 tests failed out of 48
++ <trial>/build-warm/bin/engine_test <trial>/trial/frontend/tests/fake-engine.py
++ <trial>/build-warm/bin/literals_test
++ <trial>/build-warm/bin/picture_cache_test
++ <trial>/build-warm/bin/hy4_sampling_test
++ timeout 180 bash <trial>/trial/frontend/tests/e2e.sh <trial>/build-warm/bin/unbiased-strata
+e2e: all checks passed
+Cacheable calls:               118 / 411 (28.71%)
+  Hits:                        118 / 118 (100.0%)
+  Misses:                        0 / 118 ( 0.00%)
+Uncacheable calls:             293 / 411 (71.29%)
+  Unsupported compiler option: 293 / 293 (100.0%)
+  Direct:                      118 / 118 (100.0%)
+  Preprocessed:                  0
+  Hits:                        118 / 118 (100.0%)
+7270400	<trial>/cache-warm
+JOB_SECONDS 114.03
+
+=== Fedora invalidation: bash -x probes.sh ===
+== baseline ==
+-- The CXX compiler identification is GNU 16.2.1
+-- The C compiler identification is GNU 16.2.1
+-- ggml commit:  db1f382bb
++ cmake --build <trial>/probe-baseline --parallel 4 --target CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o CMakeFiles/conversation_file_test_support.dir/src/core/conversation_file.cpp.o ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o llama.cpp/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
+[49/56] Building CXX object CMakeFiles/conversation_file_test_support.dir/src/core/conversation_file.cpp.o
+[50/56] Building CXX object CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
+[51/56] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[56/56] Building CXX object llama.cpp/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
+Cacheable calls:                 3 /   4 (75.00%)
+  Hits:                          3 /   3 (100.0%)
+  Misses:                        0 /   3 ( 0.00%)
+Uncacheable calls:               1 /   4 (25.00%)
+  Unsupported compiler option:   1 /   1 (100.0%)
+  Hits:                          3 /   3 (100.0%)
+  Misses:                        0 /   3 ( 0.00%)
+05bc7615b4400b2296e28e075adab896297e6f096dec6f52c8700f954cb89e9c  <trial>/probe-baseline/CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
+4c1dcc98a6a7d954573727b0542058dd23d9710f26bb6ff1c78a02f440fea507  <trial>/probe-baseline/CMakeFiles/conversation_file_test_support.dir/src/core/conversation_file.cpp.o
+fda44756585a54b6bca46d11210c4701d85f8310f08fafbf42b3ae217f52d01e  <trial>/probe-baseline/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+6b472a2c9074ef8b75d383b5f6bb380aa001f6a3d5d366fc11986efcd0fb555a  <trial>/probe-baseline/llama.cpp/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
+== shared-header ==
+-- The CXX compiler identification is GNU 16.2.1
+-- The C compiler identification is GNU 16.2.1
+-- ggml commit:  db1f382bb
++ cmake --build <trial>/probe-shared-header --parallel 4 --target CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o CMakeFiles/conversation_file_test_support.dir/src/core/conversation_file.cpp.o ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[1/3] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[2/3] Building CXX object CMakeFiles/conversation_file_test_support.dir/src/core/conversation_file.cpp.o
+[3/3] Building CXX object CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
+Cacheable calls:      3 /   3 (100.0%)
+  Hits:               1 /   3 (33.33%)
+  Misses:             2 /   3 (66.67%)
+  Hits:               1 /   3 (33.33%)
+  Misses:             2 /   3 (66.67%)
+05bc7615b4400b2296e28e075adab896297e6f096dec6f52c8700f954cb89e9c  <trial>/probe-shared-header/CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
+4c1dcc98a6a7d954573727b0542058dd23d9710f26bb6ff1c78a02f440fea507  <trial>/probe-shared-header/CMakeFiles/conversation_file_test_support.dir/src/core/conversation_file.cpp.o
+fda44756585a54b6bca46d11210c4701d85f8310f08fafbf42b3ae217f52d01e  <trial>/probe-shared-header/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+== dependency-pin ==
+-- The CXX compiler identification is GNU 16.2.1
+-- The C compiler identification is GNU 16.2.1
+-- ggml commit:  213a3778e
++ cmake --build <trial>/probe-dependency-pin --parallel 4 --target CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o llama.cpp/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
+[49/55] Building CXX object CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
+[54/55] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[55/55] Building CXX object llama.cpp/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
+Cacheable calls:                 2 /   3 (66.67%)
+  Hits:                          1 /   2 (50.00%)
+  Misses:                        1 /   2 (50.00%)
+Uncacheable calls:               1 /   3 (33.33%)
+  Unsupported compiler option:   1 /   1 (100.0%)
+  Hits:                          1 /   2 (50.00%)
+  Misses:                        1 /   2 (50.00%)
+05bc7615b4400b2296e28e075adab896297e6f096dec6f52c8700f954cb89e9c  <trial>/probe-dependency-pin/CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
+f9f9c5fd3a4b54220d67c621f7f68dd1a3c1fc17bded9889f1c09d1377c42df5  <trial>/probe-dependency-pin/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+e5cba899b3fcea27f0ea01b7113872187c19329e7ee547d9ef3b96d3482829b9  <trial>/probe-dependency-pin/llama.cpp/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
+== compiler-change ==
+-- The CXX compiler identification is GNU 15.3.1
+-- The C compiler identification is GNU 15.3.1
+-- ggml commit:  db1f382bb
++ cmake --build <trial>/probe-compiler-change --parallel 4 --target CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[1/2] Building C object ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+[2/2] Building CXX object CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
+Cacheable calls:      2 /   2 (100.0%)
+  Hits:               0 /   2 ( 0.00%)
+  Misses:             2 /   2 (100.0%)
+  Hits:               0 /   2 ( 0.00%)
+  Misses:             2 /   2 (100.0%)
+2cbf98a86c60d7f91fa36f39ac0d23b1716935b94d3f680b63fc81e63427d5c9  <trial>/probe-compiler-change/CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
+36ea5272a582e65ac6799d65e3c1039e02ac1f8dc3ac6de4bf83ab5fb3da459a  <trial>/probe-compiler-change/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
+Dependency and compiler changes produced different objects.
