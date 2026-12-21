@@ -1,6 +1,6 @@
 # CPU validation compiler cache evaluation
 
-**Recommendation: pilot a bounded compiler cache for hosted CPU validation in a separate change.** On the same GitHub runner and revision, a restored cache cut validation from 258.13 s to roughly 36 s including restore (86% less time); an empty cache cost about 13 s extra including save. That merits a pilot, not permanent activation: measure real PR hit rates and net savings across commits, and turn it off if toolchain changes or cache churn erase the benefit. This evaluation did not change production CI or release builds. See [#55](https://github.com/brunoorsolon/redrock/issues/55).
+**Recommendation: pilot a bounded compiler cache for hosted CPU validation in a separate change.** On the same GitHub runner and revision, a restored cache cut validation from 258.13 s to roughly 36 s including restore (86% less time); an empty cache cost about 13 s extra including save. Keep caching off by default until the pilot measures real PR hit rates and net savings across commits. Drop it if toolchain changes or cache churn erase the benefit. This evaluation did not change production CI or release builds. See [#55](https://github.com/brunoorsolon/redrock/issues/55).
 
 ## Method
 

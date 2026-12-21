@@ -91,6 +91,7 @@ Uncacheable calls:               1 /   4 (25.00%)
 4c1dcc98a6a7d954573727b0542058dd23d9710f26bb6ff1c78a02f440fea507  <trial>/probe-baseline/CMakeFiles/conversation_file_test_support.dir/src/core/conversation_file.cpp.o
 fda44756585a54b6bca46d11210c4701d85f8310f08fafbf42b3ae217f52d01e  <trial>/probe-baseline/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
 6b472a2c9074ef8b75d383b5f6bb380aa001f6a3d5d366fc11986efcd0fb555a  <trial>/probe-baseline/llama.cpp/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
++ printf '\nstatic_assert(true, "ccache shared header invalidation probe");\n'
 == shared-header ==
 -- The CXX compiler identification is GNU 16.2.1
 -- The C compiler identification is GNU 16.2.1
@@ -107,6 +108,8 @@ Cacheable calls:      3 /   3 (100.0%)
 05bc7615b4400b2296e28e075adab896297e6f096dec6f52c8700f954cb89e9c  <trial>/probe-shared-header/CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
 4c1dcc98a6a7d954573727b0542058dd23d9710f26bb6ff1c78a02f440fea507  <trial>/probe-shared-header/CMakeFiles/conversation_file_test_support.dir/src/core/conversation_file.cpp.o
 fda44756585a54b6bca46d11210c4701d85f8310f08fafbf42b3ae217f52d01e  <trial>/probe-shared-header/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
++ git restore -- include/strata/core/conversation_file.hpp
++ git -C third_party/llama.cpp checkout --detach 'db1f382bb25f9cc481893105dbead09c86a52f01^'
 == dependency-pin ==
 -- The CXX compiler identification is GNU 16.2.1
 -- The C compiler identification is GNU 16.2.1
@@ -125,6 +128,9 @@ Uncacheable calls:               1 /   3 (33.33%)
 05bc7615b4400b2296e28e075adab896297e6f096dec6f52c8700f954cb89e9c  <trial>/probe-dependency-pin/CMakeFiles/conversation_file_test.dir/src/core/conversation_file_test.cpp.o
 f9f9c5fd3a4b54220d67c621f7f68dd1a3c1fc17bded9889f1c09d1377c42df5  <trial>/probe-dependency-pin/ggml/src/CMakeFiles/ggml-base.dir/ggml.c.o
 e5cba899b3fcea27f0ea01b7113872187c19329e7ee547d9ef3b96d3482829b9  <trial>/probe-dependency-pin/llama.cpp/tools/mtmd/CMakeFiles/mtmd.dir/mtmd-helper.cpp.o
++ git -C third_party/llama.cpp checkout --detach db1f382bb25f9cc481893105dbead09c86a52f01
++ CC=<trial>/gcc15-root/usr/bin/gcc-15
++ CXX=<trial>/gcc15-root/usr/bin/g++-15
 == compiler-change ==
 -- The CXX compiler identification is GNU 15.3.1
 -- The C compiler identification is GNU 15.3.1
