@@ -84,6 +84,13 @@ class Attempt:
         return self
 
     def watch(self):
+        try:
+            self.enforce()
+        except Exception as error:  # Without readings the limits are not enforced, so the attempt must not go on.
+            self.violation = f"monitoring failed: {type(error).__name__}: {error}"
+            self.kill(signal.SIGKILL)
+
+    def enforce(self):
         cgroup = None
         while not self.stopped.is_set():
             try:

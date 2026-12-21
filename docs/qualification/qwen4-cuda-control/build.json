@@ -60,7 +60,8 @@
     "source": "tools/qwen35/q36_llama_dump.cpp",
     "source_sha256": "ba3ba23db870a68047c5f53a4a1cad86189933a8291945d98a778467c34a2dc1",
     "sha256": "699b146e961ae2f2e4cf9a87e97047ba0410b20f8bc550e510d10303f59858eb",
-    "note": "Redrock helper linked to the unmodified libllama above; not part of the reference"
+    "note": "Redrock helper linked to the unmodified libllama above; not part of the reference",
+    "command": "cd <dir>/build/bin && g++ -O2 -std=c++17 <redrock>/tools/qwen35/q36_llama_dump.cpp -I<dir>/source/include -I<dir>/source/ggml/include -L. -lllama -lggml -lggml-base '-Wl,-rpath,$ORIGIN' -o llama-dump"
   },
   "host_libraries": {
     "ld-linux-x86-64.so.2": {

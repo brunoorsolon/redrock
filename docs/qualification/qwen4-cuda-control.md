@@ -1,6 +1,6 @@
 # Qwen4 llama.cpp/CUDA control on the RTX 3080 (issue #67)
 
-Status: **working control, but the frozen long-context fixture passes at no size.** Unmodified upstream llama.cpp runs the pinned Qwen4 files entirely on the GeForce RTX 3080 in z20, apart from the n-gram table, which stays in system memory. Text, tool calls, prompt reuse and repeatable reference outputs all work. The fixture fails because its last question also asks for a sum, which the model gets wrong with reasoning off. This is a reference for [#64](https://github.com/brunoorsolon/redrock/issues/64) and [#65](https://github.com/brunoorsolon/redrock/issues/65). It qualifies neither Redrock nor any other card.
+Status: **working control, but the frozen long-context fixture passes at no size.** Unmodified upstream llama.cpp runs the pinned Qwen4 files entirely on the GeForce RTX 3080 in z20, apart from the n-gram table, which stays in system memory. Text, tool calls, prompt reuse and repeatable reference outputs all work. The fixture's last question, which retrieves three seals and adds three numbers, is wrong at every size with reasoning off. Above 131,072 tokens a plain retrieval question fails as well. This is a reference for [#64](https://github.com/brunoorsolon/redrock/issues/64) and [#65](https://github.com/brunoorsolon/redrock/issues/65). It qualifies neither Redrock nor any other card.
 
 Measured on 2026-12-21. Every attempt, including the 19 failed ones, is in [attempts.json](qwen4-cuda-control/attempts.json).
 
@@ -32,9 +32,9 @@ The owner authorized the downloads and runs on 2026-12-21. Nobody watched them: 
 
 ## Context
 
-The largest size that loads within 19 GiB, in steps of 8,192, is 204,800 tokens. 212,992 and above crossed the limit, and 262,144 ran out of GPU memory. From there down, each size ran the frozen fixture:
+The largest size that loads within 19 GiB, in steps of 8,192, is 204,800 tokens. 212,992 and above crossed the limit, and 262,144 ran out of GPU memory. The frozen fixture then ran at that size and at the protocol's standard sizes below it. Sizes between those were not tested. The owner's decision on #21 sets no 96K minimum for this card, so the sizes below 98,304 are regular results here:
 
-| Context | Longest prompt | Retrieval | Retrieve and add | Prompt tokens/s | First token | First token, prompt reused | Decode tokens/s, engine / HTTP | Peak GPU GiB |
+| Context | Longest prompt | Retrieval | Retrieve and add | Prompt tokens/s, engine | First token, HTTP | First token with prompt reused, HTTP | Decode tokens/s, engine / HTTP | Peak GPU GiB |
 | ---: | ---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
 | 204,800 | 202,747 (99.0%) | 2 of 3 | wrong | 2,697 | 75.2 s | 0.33 s | 93.9 / 93.9 | 18.97 |
 | 196,608 | 194,522 (98.9%) | 2 of 3 | wrong | 2,689 | 72.4 s | 0.33 s | 94.7 / 94.7 | 18.76 |
@@ -44,10 +44,10 @@ The largest size that loads within 19 GiB, in steps of 8,192, is 204,800 tokens.
 | 49,152 | 47,091 (95.8%) | 3 of 3 | wrong | 3,015 | 15.6 s | 0.26 s | 107.3 / 107.3 | 15.17 |
 | 32,768 | 30,695 (93.7%) | 3 of 3 | wrong | 3,057 | 10.0 s | 0.25 s | 101.0 / 101.7 | 14.78 |
 
-- **Longest context that works:** by the frozen rule, none. The longest with all three retrieval questions right is **131,072**. The longest where the combined question also returns the right three seals is **98,304**.
-- **Kind of error:** at 131,072 and above, most wrong seals belong to another ledger entry, often a neighbour (2044 instead of 2045). At 196,608 the answer to the first question is not a seal from the ledger at all. At 98,304 and below, every seal is right and only the sum is wrong.
+- **Longest context that works:** by the frozen rule, none. Of the tested sizes, the longest with all three retrieval questions right is **131,072**, and the longest where the combined question also returns the right three seals is **98,304**.
+- **Kind of error:** at 131,072 and above, most wrong seals belong to another ledger entry, often a neighbour (2044 instead of 2045). At 196,608 the answer to the first question is not a seal from the ledger at all. From 98,304 down to 32,768, every seal is right and only the sum is wrong.
 - **Prompt reuse** gave the same verdicts as a fresh prompt. It reused all but about 500 tokens.
-- **Ungraded diagnostic:** with `reasoning_effort: low` the combined question was right with the full 98,304-token document and with a 20-entry one. Without reasoning it was wrong in both. Larger sizes were not tried with reasoning.
+- **Ungraded diagnostic:** with `reasoning_effort: low` the combined question was right with the full 98,304-token document and with a 20-entry one. Without reasoning it was wrong in both, and in the 20-entry one the first seal was wrong too. Larger sizes were not tried with reasoning. Two earlier attempts at this used `medium` and were refused.
 - The fixture cannot run at 16,384 or below: its 2,048-token reserve rules out 90% occupancy there.
 
 ## Other results
@@ -56,9 +56,9 @@ The largest size that loads within 19 GiB, in steps of 8,192, is 204,800 tokens.
 - **Short prompt:** 256 tokens at 117.3 tokens/s, by both engine and HTTP timing, three runs.
 - **Engine only** (`llama-bench`, three repetitions): prompts of 512, 4,096 and 16,384 tokens at 1,160, 1,307 and 1,404 tokens/s; decode at 111 tokens/s. This is about half the server's prompt speed. `llama-bench` uses random tokens; the cause of the gap was not established, so compare like with like.
 - **Startup:** 30.3 s with both files evicted from the page cache (15.6 GB read), 1.8 s warm.
-- **System memory:** at most 1.4 GiB of private process memory. Mapped model files bring the resident size to at most 19.8 GiB. Available system memory never fell below 47 GiB.
+- **System memory:** at most 1.4 GiB of private process memory. Mapped model files bring the resident size to at most 19.8 GiB. The largest total charged to an attempt was 15.4 GiB, during the cold start, including file cache. Available system memory never fell below 47 GiB.
 
-Another project's jobs were using the CPU during parts of the session. Each attempt records the system load. Speeds come from single runs unless a count is given.
+Another project's jobs were using the CPU during parts of the session. The context, speed, startup and tool runs had the GPU to themselves. The untimed reference and diagnostic runs partly overlapped each other, so the whole-card memory peaks of the CPU references in `attempts.json` show their neighbour's use. Each attempt records the system load. Speeds come from single runs unless a count is given.
 
 ## Reference outputs
 
@@ -96,4 +96,4 @@ python3 docs/qualification/qwen4-cuda-control/run.py long --ctx 98304 --label lo
   --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --out /path/to/new-evidence
 ```
 
-[references.py](qwen4-cuda-control/references.py) makes the reference outputs. It needs `llama-dump`, built from `tools/qwen35/q36_llama_dump.cpp` against this build.
+[references.py](qwen4-cuda-control/references.py) makes the reference outputs. It needs `llama-dump`; `build.json` has its command. `attempts.json` joins the records that `run.py` writes, with the server counters reduced to the draft count and the `llama-bench` output added. `run.py` changed once after the recorded runs: it now also stops an attempt when a memory reading fails.
