@@ -13,6 +13,7 @@ from redrock import ROOT, build_environment, clean, executable, require, run
 RECORD = ROOT / "docs/qualification/llama-reference-build.json"
 TARGETS = ("llama-server", "llama-bench", "llama-perplexity", "llama-tokenize")
 ARCHITECTURE = "gfx1201"
+DEVICE = "AMD Radeon AI PRO R9700"
 MODELS = ("qwen4exp", "hy_v4_flash")
 
 
@@ -77,6 +78,12 @@ def build_packages(source, out, tools, environment):
     return packages(sorted(paths), environment)
 
 
+def select(environment, device):
+    """The build itself opens no GPU, but the built tools do: show them the selected one alone."""
+    require(re.fullmatch(r"GPU-\w+", device), "--device must be one ROCr GPU UUID; an index can move to another GPU.")
+    return environment | {"ROCR_VISIBLE_DEVICES": device, "HIP_VISIBLE_DEVICES": "0"}
+
+
 def host_libraries(binary, environment):
     """Host libraries the loader resolves; the build's own libraries must all come from the build."""
     built, found = {path.name for path in binary.iterdir()}, []
@@ -87,9 +94,11 @@ def host_libraries(binary, environment):
             require("not found" not in line, f"{name}: unresolved library: {line.strip()}")
             found += re.findall(r"^\s*(\S+) => (/\S+)", line)
     # HIP opens its code-object library by name once it sees a GPU. ldd cannot show which file that is; the loader can.
-    trace = subprocess.run([binary / "llama-server", "--list-devices"], env=environment | {"LD_DEBUG": "libs"}, check=True,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.decode(errors="replace")
-    found += [(Path(path).name, path) for path in re.findall(r"calling init: (/\S+)", trace)]
+    probe = subprocess.run([binary / "llama-server", "--list-devices"], env=environment | {"LD_DEBUG": "libs"}, check=True,
+                           capture_output=True, text=True, errors="replace")
+    devices = re.findall(r"^  \w+: (.+) \(\d+ MiB", probe.stdout, re.M)
+    require(devices == [DEVICE], f"--device must select the {DEVICE} alone; it shows {devices}.")
+    found += [(Path(path).name, path) for path in re.findall(r"calling init: (/\S+)", probe.stderr)]
     host = {}
     for name, path in found:
         path = Path(path).resolve()
@@ -97,7 +106,7 @@ def host_libraries(binary, environment):
             require(path.parent == binary, f"{name} resolves outside the build: {path}")
         else:
             host[name] = path
-    require("libamd_comgr.so.3" in host, "HIP did not load libamd_comgr.so.3; run this where the GPU is visible.")
+    require("libamd_comgr.so.3" in host, "HIP did not load libamd_comgr.so.3.")
     return {name: {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                    "package": packages([path], environment)}
             for name, path in sorted(host.items())}
@@ -116,6 +125,7 @@ def check_contents(binary, lock, environment):
 
 def build(args):
     lock, environment = pin(), build_environment()
+    selected = select(environment, args.device)
     source, out = args.source.expanduser().resolve(), args.out.expanduser().resolve()
     for path in (source, out):
         require(not path.is_relative_to(ROOT) and not ROOT.is_relative_to(path),
@@ -135,13 +145,13 @@ def build(args):
         subprocess.run(command, env=environment, check=True)
     check_source(source, lock)
     binary = out / "build" / "bin"
-    check_contents(binary, lock, environment)
+    check_contents(binary, lock, selected)
     record = {
         "source": lock, "architecture": ARCHITECTURE, "inputs": inputs, "commands": commands,
         "build_environment": environment,
         "tool_versions": {name: run([tool, "--version"], env=environment).strip() for name, tool in tools.items()},
         "build_packages": build_packages(source, out, tools, environment),
-        "sha256": digests(binary), "host_libraries": host_libraries(binary, environment),
+        "sha256": digests(binary), "host_libraries": host_libraries(binary, selected),
         "hardware_qualification": "unqualified",
     }
     # Written last: a directory without build.json is not a completed build.
@@ -180,7 +190,7 @@ def differences(recorded, current):
 
 
 def verify(args):
-    lock, environment = pin(), build_environment()
+    lock, environment = pin(), select(build_environment(), args.device)
     out = args.out.expanduser().resolve()
     binary = out / "build" / "bin"
     record, committed = json.loads((out / "build.json").read_text()), json.loads(RECORD.read_text())
@@ -214,6 +224,8 @@ def main():
     command = commands.add_parser("verify", help="check a build against its own record, the committed record and the lock")
     command.add_argument("--out", type=Path, required=True)
     command.set_defaults(action=verify)
+    for command in commands.choices.values():
+        command.add_argument("--device", required=True, help=f"ROCr UUID of the {DEVICE}")
     args = parser.parse_args()
     try:
         args.action(args)
