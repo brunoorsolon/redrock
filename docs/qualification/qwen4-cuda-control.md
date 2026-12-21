@@ -32,7 +32,7 @@ The owner authorized the downloads and runs on 2026-12-21. Nobody watched them: 
 
 ## Context
 
-The largest size that loads within 19 GiB, in steps of 8,192, is 204,800 tokens. 212,992 and above crossed the limit, and 262,144 ran out of GPU memory. The frozen fixture then ran at that size and at the protocol's standard sizes below it. Sizes between those were not tested. The owner's decision on #21 sets no 96K minimum for this card, so the sizes below 98,304 are regular results here:
+The largest size that loads within 19 GiB, in steps of 8,192, is 204,800 tokens. 212,992 and above crossed the limit, and 262,144 ran out of GPU memory. The frozen fixture then ran at that size, at the protocol's standard sizes below it, and at three smaller sizes added because none had passed. Sizes between those were not tested. The [owner's decision on #21](https://github.com/brunoorsolon/redrock/issues/21#issuecomment-7920758081) sets no 96K minimum for this card, so the sizes below 98,304 count here:
 
 | Context | Longest prompt | Retrieval | Retrieve and add | Prompt tokens/s, engine | First token, HTTP | First token with prompt reused, HTTP | Decode tokens/s, engine / HTTP | Peak GPU GiB |
 | ---: | ---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
@@ -58,7 +58,7 @@ The largest size that loads within 19 GiB, in steps of 8,192, is 204,800 tokens.
 - **Startup:** 30.3 s with both files evicted from the page cache (15.6 GB read), 1.8 s warm.
 - **System memory:** at most 1.4 GiB of private process memory. Mapped model files bring the resident size to at most 19.8 GiB. The largest total charged to an attempt was 15.4 GiB, during the cold start, including file cache. Available system memory never fell below 47 GiB.
 
-Another project's jobs were using the CPU during parts of the session. The context, speed, startup and tool runs had the GPU to themselves. The untimed reference and diagnostic runs partly overlapped each other, so the whole-card memory peaks of the CPU references in `attempts.json` show their neighbour's use. Each attempt records the system load. Speeds come from single runs unless a count is given.
+Another project's jobs were using the CPU during parts of the session. The context, speed, startup and tool runs had the GPU to themselves. The untimed reference and diagnostic runs partly overlapped each other, so the whole-card memory peaks of the CPU references in `attempts.json` can show their neighbour's use. Each attempt records the system load. Speeds come from single runs unless a count is given.
 
 ## Reference outputs
 
@@ -96,4 +96,4 @@ python3 docs/qualification/qwen4-cuda-control/run.py long --ctx 98304 --label lo
   --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --out /path/to/new-evidence
 ```
 
-[references.py](qwen4-cuda-control/references.py) makes the reference outputs. It needs `llama-dump`; `build.json` has its command. `attempts.json` joins the records that `run.py` writes, with the server counters reduced to the draft count and the `llama-bench` output added. `run.py` changed once after the recorded runs: it now also stops an attempt when a memory reading fails.
+[references.py](qwen4-cuda-control/references.py) makes the reference outputs. It needs `llama-dump`; `build.json` has its command. `attempts.json` joins the records that `run.py` writes, with the server counters reduced to the draft count and the `llama-bench` output added. `run.py` changed once after the recorded runs: it now also stops an attempt when a GPU or system memory reading fails.
