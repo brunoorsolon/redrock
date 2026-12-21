@@ -54,6 +54,25 @@ def digests(binary):
             for path in sorted(binary.iterdir()) if path.is_file() and not path.is_symlink()}
 
 
+def packages(paths, environment):
+    """RPM packages owning the paths; rpm names an unowned path instead, which belongs in the record too."""
+    rpm = shutil.which("rpm")
+    if not rpm:
+        return None
+    return sorted(set(subprocess.run([rpm, "-qf", *paths], env=environment, text=True, stdout=subprocess.PIPE).stdout.splitlines()))
+
+
+def build_packages(source, out, tools, environment):
+    """Everything compiled or linked in: tools, linkers, device bitcode and the headers Ninja saw."""
+    gpu = tools["gpu"]
+    paths = {*tools.values(), shutil.which(run([tools["cc"], "-print-prog-name=ld"], env=environment).strip()),
+             run([gpu, "--print-prog-name=ld.lld"], env=environment).strip()}
+    paths |= set(map(str, Path(run([gpu, "--print-resource-dir"], env=environment).strip()).glob("lib/amdgcn/bitcode/*.bc")))
+    headers = re.findall(r"^    (/.+)$", run([tools["ninja"], "-C", out / "build", "-t", "deps"], env=environment), re.M)
+    paths |= {path for path in headers if not Path(path).is_relative_to(source) and not Path(path).is_relative_to(out)}
+    return packages(sorted(paths), environment)
+
+
 def host_libraries(binary, environment):
     """Host libraries the loader resolves; the build's own libraries must all come from the build."""
     built, host = {path.name for path in binary.iterdir()}, {}
@@ -67,9 +86,8 @@ def host_libraries(binary, environment):
                 host[match[1]] = str(Path(match[2]).resolve())
     # HIP opens its code-object library at run time, so ldd does not list it.
     host["libamd_comgr.so.3"] = str((Path(host["libamdhip64.so.7"]).parent / "libamd_comgr.so.3").resolve())
-    rpm = shutil.which("rpm")
     return {name: {"path": path, "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest(),
-                   "package": run([rpm, "-qf", path], env=environment).strip() if rpm else None}
+                   "package": packages([path], environment)}
             for name, path in sorted(host.items())}
 
 
@@ -94,12 +112,12 @@ def build(args):
     require(not out.exists(), "Build output already exists; choose a new path.")
     require(args.jobs > 0, "--jobs must be positive.")
     check_source(source, lock)
-    cmake, ninja = executable("cmake"), executable("ninja")
-    compilers = {"cc": executable(args.cc), "cxx": executable(args.cxx), "gpu": executable(args.gpu_compiler)}
+    tools = {"cc": executable(args.cc), "cxx": executable(args.cxx), "gpu": executable(args.gpu_compiler),
+             "cmake": executable("cmake"), "ninja": executable("ninja")}
     # ggml embeds `git rev-parse --short`, whose length otherwise depends on how much history was fetched.
     environment |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.abbrev", "GIT_CONFIG_VALUE_0": "9"}
-    commands = [[cmake, "-G", "Ninja", "-S", str(source), "-B", str(out / "build"), *flags(lock, compilers)],
-                [cmake, "--build", str(out / "build"), "--parallel", str(args.jobs), "--target", *TARGETS]]
+    commands = [[tools["cmake"], "-G", "Ninja", "-S", str(source), "-B", str(out / "build"), *flags(lock, tools)],
+                [tools["cmake"], "--build", str(out / "build"), "--parallel", str(args.jobs), "--target", *TARGETS]]
     out.mkdir()
     for command in commands:
         subprocess.run(command, env=environment, check=True)
@@ -108,8 +126,8 @@ def build(args):
     check_contents(binary, lock, environment)
     record = {
         "source": lock, "architecture": ARCHITECTURE, "commands": commands, "build_environment": environment,
-        "tool_versions": {name: run([tool, "--version"], env=environment).strip()
-                          for name, tool in {"cmake": cmake, "ninja": ninja, **compilers}.items()},
+        "tool_versions": {name: run([tool, "--version"], env=environment).strip() for name, tool in tools.items()},
+        "build_packages": build_packages(source, out, tools, environment),
         "sha256": digests(binary), "host_libraries": host_libraries(binary, environment),
         "hardware_qualification": "unqualified",
     }

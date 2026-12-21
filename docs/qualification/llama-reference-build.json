@@ -65,12 +65,43 @@
     "GIT_CONFIG_VALUE_0": "9"
   },
   "tool_versions": {
-    "cmake": "cmake version 4.3.0\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
-    "ninja": "1.13.2",
     "cc": "gcc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
     "cxx": "g++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)\nCopyright (C) 2026 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
-    "gpu": "clang version 20.0.0.rocm\nTarget: x86_64-redhat-linux-gnu\nThread model: posix\nInstalledDir: /usr/lib64/rocm/llvm/bin"
+    "gpu": "clang version 20.0.0.rocm\nTarget: x86_64-redhat-linux-gnu\nThread model: posix\nInstalledDir: /usr/lib64/rocm/llvm/bin",
+    "cmake": "cmake version 4.3.0\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+    "ninja": "1.13.2"
   },
+  "build_packages": [
+    "binutils-2.46.1-1.fc44.x86_64",
+    "cmake-4.3.0-1.fc44.x86_64",
+    "elfutils-libelf-0.197-1.fc44.x86_64",
+    "gcc-16.2.1-3.fc44.x86_64",
+    "gcc-c++-16.2.1-3.fc44.x86_64",
+    "glibc-2.43-10.fc44.x86_64",
+    "glibc-devel-2.43-10.fc44.x86_64",
+    "hipblas-7.1.0-6.fc44.x86_64",
+    "hipblas-common-devel-7.1.0-3.fc44.noarch",
+    "hipblas-devel-7.1.0-6.fc44.x86_64",
+    "kernel-headers-7.3.3-200.fc44.x86_64",
+    "libatomic-16.2.1-3.fc44.x86_64",
+    "libdrm-2.4.134-1.fc44.x86_64",
+    "libgcc-16.2.1-3.fc44.x86_64",
+    "libgomp-16.2.1-3.fc44.x86_64",
+    "libstdc++-devel-16.2.1-3.fc44.x86_64",
+    "libzstd-1.6.0-1.fc44.x86_64",
+    "ninja-build-1.13.2-2.fc44.x86_64",
+    "numactl-libs-2.0.19-4.fc44.x86_64",
+    "rocblas-7.1.1-7.fc44.x86_64",
+    "rocm-clang-20-14.rocm7.1.1.fc44.x86_64",
+    "rocm-clang-runtime-devel-20-14.rocm7.1.1.fc44.x86_64",
+    "rocm-device-libs-20-14.rocm7.1.1.fc44.x86_64",
+    "rocm-hip-7.1.1-5.fc44.x86_64",
+    "rocm-hip-devel-7.1.1-5.fc44.x86_64",
+    "rocm-lld-20-14.rocm7.1.1.fc44.x86_64",
+    "rocm-runtime-7.1.1-6.fc44.x86_64",
+    "rocsolver-7.1.1-4.fc44.x86_64",
+    "zlib-ng-compat-2.3.3-3.fc44.x86_64"
+  ],
   "sha256": {
     "libggml-base.so.1.3.0": "ff41ef7e9d50913abf0ad9c9bc6cd5461ea1e0e36b61ed09558719b98a775fa4",
     "libggml-cpu.so.1.3.0": "9dcfc737044c52cd0ca25cd185b49473fc79d843a47db979b590042ec2d28730",
@@ -91,87 +122,121 @@
     "libamd_comgr.so.3": {
       "path": "/usr/lib64/libamd_comgr.so.3.0",
       "sha256": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
-      "package": "rocm-comgr-20-14.rocm7.1.1.fc44.x86_64"
+      "package": [
+        "rocm-comgr-20-14.rocm7.1.1.fc44.x86_64"
+      ]
     },
     "libamdhip64.so.7": {
       "path": "/usr/lib64/libamdhip64.so.7.1.52802",
       "sha256": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
-      "package": "rocm-hip-7.1.1-5.fc44.x86_64"
+      "package": [
+        "rocm-hip-7.1.1-5.fc44.x86_64"
+      ]
     },
     "libc.so.6": {
       "path": "/usr/lib64/libc.so.6",
       "sha256": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
-      "package": "glibc-2.43-10.fc44.x86_64"
+      "package": [
+        "glibc-2.43-10.fc44.x86_64"
+      ]
     },
     "libdrm.so.2": {
       "path": "/usr/lib64/libdrm.so.2.134.0",
       "sha256": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
-      "package": "libdrm-2.4.134-1.fc44.x86_64"
+      "package": [
+        "libdrm-2.4.134-1.fc44.x86_64"
+      ]
     },
     "libdrm_amdgpu.so.1": {
       "path": "/usr/lib64/libdrm_amdgpu.so.1.134.0",
       "sha256": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
-      "package": "libdrm-2.4.134-1.fc44.x86_64"
+      "package": [
+        "libdrm-2.4.134-1.fc44.x86_64"
+      ]
     },
     "libelf.so.1": {
       "path": "/usr/lib64/libelf-0.197.so",
       "sha256": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
-      "package": "elfutils-libelf-0.197-1.fc44.x86_64"
+      "package": [
+        "elfutils-libelf-0.197-1.fc44.x86_64"
+      ]
     },
     "libgcc_s.so.1": {
       "path": "/usr/lib64/libgcc_s-16-20261029.so.1",
       "sha256": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
-      "package": "libgcc-16.2.1-3.fc44.x86_64"
+      "package": [
+        "libgcc-16.2.1-3.fc44.x86_64"
+      ]
     },
     "libgomp.so.1": {
       "path": "/usr/lib64/libgomp.so.1.0.0",
       "sha256": "1e20cd85608bdb5d1662f07988adad28a6473cd70f80de2d2b4dcf82c94eaa74",
-      "package": "libgomp-16.2.1-3.fc44.x86_64"
+      "package": [
+        "libgomp-16.2.1-3.fc44.x86_64"
+      ]
     },
     "libhipblas.so.3": {
       "path": "/usr/lib64/libhipblas.so.3.1",
       "sha256": "65c123569bddc6d660646fccd3cfbc7772b2f9bbc3f16421f3f7f05eedc14a0d",
-      "package": "hipblas-7.1.0-6.fc44.x86_64"
+      "package": [
+        "hipblas-7.1.0-6.fc44.x86_64"
+      ]
     },
     "libhsa-runtime64.so.1": {
       "path": "/usr/lib64/libhsa-runtime64.so.1.18.0",
       "sha256": "7ad2ba98b5740b4657e5fe6dfb38cf7fe06b2b05e74a705128feb290cccc309b",
-      "package": "rocm-runtime-7.1.1-6.fc44.x86_64"
+      "package": [
+        "rocm-runtime-7.1.1-6.fc44.x86_64"
+      ]
     },
     "libm.so.6": {
       "path": "/usr/lib64/libm.so.6",
       "sha256": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
-      "package": "glibc-2.43-10.fc44.x86_64"
+      "package": [
+        "glibc-2.43-10.fc44.x86_64"
+      ]
     },
     "libnuma.so.1": {
       "path": "/usr/lib64/libnuma.so.1.0.0",
       "sha256": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
-      "package": "numactl-libs-2.0.19-4.fc44.x86_64"
+      "package": [
+        "numactl-libs-2.0.19-4.fc44.x86_64"
+      ]
     },
     "librocblas.so.5": {
       "path": "/usr/lib64/librocblas.so.5.1",
       "sha256": "53dead76b22ab36b31ea5206f9ae07f6c226c0098fa0bf08d136d6b8af6c29d1",
-      "package": "rocblas-7.1.1-7.fc44.x86_64"
+      "package": [
+        "rocblas-7.1.1-7.fc44.x86_64"
+      ]
     },
     "librocsolver.so.0": {
       "path": "/usr/lib64/librocsolver.so.0.7",
       "sha256": "9d5cd46004fe767edac52b6670f2c0d415cd3adc597424ee2419d540adfc8899",
-      "package": "rocsolver-7.1.1-4.fc44.x86_64"
+      "package": [
+        "rocsolver-7.1.1-4.fc44.x86_64"
+      ]
     },
     "libstdc++.so.6": {
       "path": "/usr/lib64/libstdc++.so.6.0.36",
       "sha256": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
-      "package": "libstdc++-16.2.1-3.fc44.x86_64"
+      "package": [
+        "libstdc++-16.2.1-3.fc44.x86_64"
+      ]
     },
     "libz.so.1": {
       "path": "/usr/lib64/libz.so.1.3.1.zlib-ng",
       "sha256": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
-      "package": "zlib-ng-compat-2.3.3-3.fc44.x86_64"
+      "package": [
+        "zlib-ng-compat-2.3.3-3.fc44.x86_64"
+      ]
     },
     "libzstd.so.1": {
       "path": "/usr/lib64/libzstd.so.1.6.0",
       "sha256": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
-      "package": "libzstd-1.6.0-1.fc44.x86_64"
+      "package": [
+        "libzstd-1.6.0-1.fc44.x86_64"
+      ]
     }
   },
   "hardware_qualification": "unqualified"

@@ -33,13 +33,14 @@ env -i HOME="$HOME" PATH=/usr/bin:/bin python3 tools/llama_reference.py verify -
 
 `build` refuses a source that is not the locked commit and tree or is not clean, and an output that exists or lies inside the checkout. It writes `/tmp/redrock-llama-reference/reference/build.json` last; a directory without it is incomplete. The tools are in `/tmp/redrock-llama-reference/reference/build/bin`: `llama-server`, `llama-bench`, `llama-perplexity` and `llama-tokenize`. Run them there; nothing is installed.
 
-`verify` passes only if every built file matches both that `build.json` and the committed [build record](llama-reference-build.json), the device code is for `gfx1201` alone, both model architectures are present, `llama-server` reports the pinned commit, and no library of the build resolves from elsewhere. It prints host libraries that have changed since the record without refusing them, because [the host moves forward](../KERNEL_POLICY.md). Keep that output with each run. A changed compiler can change the built files; then review the difference and commit a new record instead of bypassing the check.
+`verify` passes only if every built file matches both that `build.json` and the committed [build record](llama-reference-build.json), the device code is for `gfx1201` alone, both model architectures are present, `llama-server` reports the pinned commit, and no library of the build resolves from elsewhere. It prints host libraries that have changed since the record without refusing them, because [the host moves forward](../KERNEL_POLICY.md). Keep that output with each run. A changed package can change the built files; then compare `build_packages`, review the difference and commit a new record instead of bypassing the check.
 
 ## Recorded build
 
-[llama-reference-build.json](llama-reference-build.json) holds the exact commands, environment, compiler versions, file digests and host libraries with their packages. Observed on 2026-12-21, on kernel `7.3.9-200.fc44.x86_64`:
+[llama-reference-build.json](llama-reference-build.json) holds the exact commands, environment, compiler versions, file digests, host libraries, and every package whose tools, headers or device libraries went into the build. Observed on 2026-12-21, on kernel `7.3.9-200.fc44.x86_64`:
 
-- Two clean builds at the paths above, each from its own fresh fetch and in a namespace without network access, produced identical digests for all 14 files.
+- Three clean builds at the paths above, from two separate fetches and each in a namespace without network access, produced identical digests for all 14 files.
+- `verify` passed on the recorded build with 14 files verified and no host library drift. It refused a copy with one byte appended to `libllama`, and refused the build when `LD_LIBRARY_PATH` pointed at another copy.
 - `llama-server --list-devices` with `ROCR_VISIBLE_DEVICES=0` listed only the Radeon AI PRO R9700. Every library the loader reported came from the build or from the recorded host packages. rocBLAS also reads its `gfx1201` kernel files from `/usr/lib64/rocblas/library`, which belongs to the recorded rocBLAS package.
 
 Deliberate differences from upstream's default recipe:
