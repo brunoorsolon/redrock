@@ -54,15 +54,27 @@ std::string hy4_effort(const std::string & effort) {
 }
 
 // Qwen4's template refuses a thinking flag and an effort that disagree, and llama.cpp always passes it the flag. An
-// effort alone therefore sets the flag, and an effort that contradicts the flag is dropped (null: the template's own).
-void qwen4_settle_thinking(json & kwargs) {
-    const std::string effort = json_value(kwargs, "reasoning_effort", std::string());
-    const bool off = effort == "off" || effort == "none";
-    if (!kwargs.contains("enable_thinking") || kwargs.at("enable_thinking").is_null()) {
-        if (effort.empty()) return;
-        kwargs["enable_thinking"] = !off;
+// effort without a flag therefore sets the flag, the request's before the server's defaults, and an effort that
+// contradicts the flag is dropped (null: the template's own).
+json qwen4_thinking(json kwargs, const std::map<std::string, std::string> & defaults) {
+    auto effort = [&]() { return json_value(kwargs, "reasoning_effort", std::string()); };
+    auto is_off = [&]() { return effort() == "off" || effort() == "none"; };
+    auto effort_sets_flag = [&]() {
+        if (!kwargs.contains("enable_thinking") && !effort().empty()) kwargs["enable_thinking"] = !is_off();
+    };
+    const char * keys[] = {"enable_thinking", "reasoning_effort"};
+    for (const char * key : keys) {
+        if (kwargs.contains(key) && kwargs.at(key).is_null()) kwargs.erase(key);
     }
-    if (off || kwargs.at("enable_thinking") == false) kwargs["reasoning_effort"] = nullptr;
+    effort_sets_flag();
+    for (const char * key : keys) {
+        if (!kwargs.contains(key) && defaults.count(key)) kwargs[key] = json::parse(defaults.at(key));
+    }
+    effort_sets_flag();
+    if (is_off() || (kwargs.contains("enable_thinking") && kwargs.at("enable_thinking") == false)) {
+        kwargs["reasoning_effort"] = nullptr;
+    }
+    return kwargs;
 }
 
 // The pinned qwen3-coder parser writes a continued assistant message as "<think>\n...\n</think>\n\n"; Qwen4's
@@ -1392,15 +1404,6 @@ void strata_context::set_picture_cache(size_t entries, size_t bytes) {
 
 bool strata_context::load(common_params & params, std::string & err) {
     auto & I = *impl;
-    if (I.engine_is_qwen4) {
-        auto & defaults = params.default_template_kwargs;
-        json kwargs = json::object();
-        for (const char * key : {"enable_thinking", "reasoning_effort"}) {
-            if (defaults.count(key)) kwargs[key] = json::parse(defaults.at(key));
-        }
-        qwen4_settle_thinking(kwargs);
-        for (const auto & item : kwargs.items()) defaults[item.key()] = item.value().dump();
-    }
     if (I.engine_is_hy4) {
         auto & defaults = params.default_template_kwargs;
         if (defaults.count("enable_thinking") && defaults.at("enable_thinking") == "false") {
@@ -1415,6 +1418,11 @@ bool strata_context::load(common_params & params, std::string & err) {
         }
     }
     I.params = params;
+    if (I.engine_is_qwen4) {
+        // I.params keeps the defaults as given: each request is settled against those
+        const json kwargs = qwen4_thinking(json::object(), params.default_template_kwargs);
+        for (const auto & item : kwargs.items()) params.default_template_kwargs[item.key()] = item.value().dump();
+    }
 
     // the vocabulary and the chat template, from the GGUF's metadata; no tensor is read
     llama_model_params mparams = llama_model_default_params();
@@ -1657,15 +1665,13 @@ void strata_context::init_routes(server_http_context & http) {
             }
         }
         if (I->engine_is_qwen4) {
-            // What the request sets comes before the server's defaults, which load() settled the same way.
             json kwargs = json_value(body, "chat_template_kwargs", json::object());
             const std::string effort = json_value(body, "reasoning_effort", std::string());
             if (!effort.empty()) {
                 kwargs["reasoning_effort"] = effort;
                 body.erase("reasoning_effort");
             }
-            qwen4_settle_thinking(kwargs);
-            body["chat_template_kwargs"] = kwargs;
+            body["chat_template_kwargs"] = qwen4_thinking(kwargs, I->params.default_template_kwargs);
         }
         bool marked = false;
         if (body.contains("messages")) {

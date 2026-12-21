@@ -171,13 +171,15 @@ with server() as (post, reply):
     ]:
         check(f"continue the {name}", render(post, [user, {"role": "assistant", **message}]), started + want)
     whole, streamed = chat(post, reply, " answer.", messages=[user, {"role": "assistant", "reasoning_content": "plan", "content": "The"}])
-    check("a continued answer is parsed", whole[1].endswith("The answer."), True)
+    check("a continued answer is parsed", whole, ("plan", "The answer.", []))
+    check("a continued answer is parsed from the stream", streamed, whole)
 
     # replies: the prompt opened <think>, so the text starts inside the reasoning
     edit = xml("edit", ("limit", "3"), ("path", "123"), ("options", '{"a": [1, "b"]}'), ("force", "true"), ("text", "if x:\n    pass"))
     edited = ("edit", {"limit": 3, "path": "123", "options": {"a": [1, "b"]}, "force": True, "text": "if x:\n    pass"})
     for name, text, body, want in [
         ("reasoning and answer", "I'm\nthinking</think>The answer.", {}, ("I'm\nthinking", "The answer.", [])),
+        ("reasoning cut off", "I'm thinking", {}, ("I'm thinking", "", [])),
         ("empty reasoning", "</think>The answer.", {}, ("", "The answer.", [])),
         ("thinking off", "The answer.", {"reasoning_effort": "off"}, ("", "The answer.", [])),
         ("thinking off with tools offered", "1 < 2.", {"reasoning_effort": "off", "tools": TOOLS}, ("", "1 < 2.", [])),
@@ -193,8 +195,9 @@ with server() as (post, reply):
 # the server's defaults, and a request that overrides them
 for options, cases in [
     (["--reasoning-effort", "off"], [("default", {}, "off"), ("request effort low", {"reasoning_effort": "low"}, "low"),
-                                     ("request flag on", flag(True), "high")]),
-    (["--reasoning", "off", "--reasoning-effort", "high"], [("default", {}, "off"), ("request effort high", {"reasoning_effort": "high"}, "high")]),
+                                     ("request flag on", flag(True), "high"), ("request flag null", flag(None), "off")]),
+    (["--reasoning", "off", "--reasoning-effort", "low"], [("default", {}, "off"), ("request flag on", flag(True), "low"),
+                                                           ("request effort high", {"reasoning_effort": "high"}, "high")]),
     (["--reasoning", "on", "--reasoning-effort", "off"], [("default", {}, "high"), ("request effort off", {"reasoning_effort": "off"}, "off")]),
     (["--reasoning-effort", "low"], [("default", {}, "low"), ("request flag off", flag(False), "off")]),
 ]:
