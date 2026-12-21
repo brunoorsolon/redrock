@@ -53,6 +53,33 @@ std::string hy4_effort(const std::string & effort) {
     return "high";
 }
 
+// Qwen4's template refuses a thinking flag and an effort that disagree, and llama.cpp always passes it the flag. An
+// effort alone therefore sets the flag, and an effort that contradicts the flag is dropped (null: the template's own).
+void qwen4_settle_thinking(json & kwargs) {
+    const std::string effort = json_value(kwargs, "reasoning_effort", std::string());
+    const bool off = effort == "off" || effort == "none";
+    if (!kwargs.contains("enable_thinking") || kwargs.at("enable_thinking").is_null()) {
+        if (effort.empty()) return;
+        kwargs["enable_thinking"] = !off;
+    }
+    if (off || kwargs.at("enable_thinking") == false) kwargs["reasoning_effort"] = nullptr;
+}
+
+// The pinned qwen3-coder parser writes a continued assistant message as "<think>\n...\n</think>\n\n"; Qwen4's
+// template puts no whitespace around its reasoning. No other Qwen4 generation prompt has a newline after <think>.
+void qwen4_compact_continuation(json & data) {
+    const std::string open = "<|im_start|>assistant\n<think>", close = "\n</think>\n\n";
+    std::string start  = data.at("generation_prompt").get<std::string>();
+    std::string prompt = data.at("prompt").get<std::string>();
+    if (start.rfind(open + "\n", 0) != 0 || !string_ends_with(prompt, start)) return;
+    prompt.resize(prompt.size() - start.size());
+    start.erase(open.size(), 1);
+    const size_t at = start.find(close, open.size());
+    if (at != std::string::npos) start.replace(at, close.size(), "</think>");
+    data["prompt"] = prompt + start;
+    data["generation_prompt"] = start;
+}
+
 // how long update_slots() waits for an engine line before returning to the queue (which then sees cancels)
 constexpr int ENGINE_POLL_MS = 20;
 
@@ -1365,6 +1392,15 @@ void strata_context::set_picture_cache(size_t entries, size_t bytes) {
 
 bool strata_context::load(common_params & params, std::string & err) {
     auto & I = *impl;
+    if (I.engine_is_qwen4) {
+        auto & defaults = params.default_template_kwargs;
+        json kwargs = json::object();
+        for (const char * key : {"enable_thinking", "reasoning_effort"}) {
+            if (defaults.count(key)) kwargs[key] = json::parse(defaults.at(key));
+        }
+        qwen4_settle_thinking(kwargs);
+        for (const auto & item : kwargs.items()) defaults[item.key()] = item.value().dump();
+    }
     if (I.engine_is_hy4) {
         auto & defaults = params.default_template_kwargs;
         if (defaults.count("enable_thinking") && defaults.at("enable_thinking") == "false") {
@@ -1620,6 +1656,17 @@ void strata_context::init_routes(server_http_context & http) {
                 body["chat_template_kwargs"]["enable_thinking"] = body["reasoning_effort"] != "no_think";
             }
         }
+        if (I->engine_is_qwen4) {
+            // What the request sets comes before the server's defaults, which load() settled the same way.
+            json kwargs = json_value(body, "chat_template_kwargs", json::object());
+            const std::string effort = json_value(body, "reasoning_effort", std::string());
+            if (!effort.empty()) {
+                kwargs["reasoning_effort"] = effort;
+                body.erase("reasoning_effort");
+            }
+            qwen4_settle_thinking(kwargs);
+            body["chat_template_kwargs"] = kwargs;
+        }
         bool marked = false;
         if (body.contains("messages")) {
             json * tools = body.contains("tools") ? &body.at("tools") : nullptr;
@@ -1630,6 +1677,7 @@ void strata_context::init_routes(server_http_context & http) {
         const bool no_thinking = I->inkling_chat &&
             strata_frontend::prepare_inkling_chat(body, I->params.default_template_kwargs);
         json data = oaicompat_chat_params_parse(body, I->chat_params, files);
+        if (I->engine_is_qwen4) qwen4_compact_continuation(data);
         if (I->inkling_chat && !I->params.force_pure_content_parser) {
             auto tools = body.value("tools", json::array());
             if (body.value("tool_choice", json("auto")) == "none") tools.clear();
