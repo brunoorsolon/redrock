@@ -1,0 +1,84 @@
+name: Issue 55 isolated cache trial
+on:
+  push:
+    branches: [issue-55-hosted-cache-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CCACHE_CONFIGPATH: /dev/null
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 256MiB
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 8f924a7f4933a39c9ac4a8742dd690c3cd1c7962
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - name: Install dependencies and prepare timing wrapper
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache ninja-build libcurl4-openssl-dev libssl-dev libzstd-dev
+          python3 -m pip install -r ci/requirements.txt
+          git rev-parse HEAD
+          git submodule status
+          lscpu | grep -E '^(CPU\(s\)|Model name):'
+          for tool in gcc cmake ninja python3 ccache; do
+            "$tool" --version | head -1
+          done
+          mkdir "$RUNNER_TEMP/timing"
+          cmake=$(command -v cmake)
+          echo "TRIAL_CMAKE=$cmake" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$RUNNER_TEMP/issue-55-ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$(dirname "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/timing" >> "$GITHUB_PATH"
+          cat > "$RUNNER_TEMP/timing/cmake" <<'WRAPPER'
+          #!/usr/bin/env bash
+          set -eu
+          if [[ $1 == --build ]]; then
+              exec /usr/bin/time -f 'CMAKE_BUILD_SECONDS %e' "$TRIAL_CMAKE" "$@"
+          elif [[ $1 == -S ]]; then
+              set -- "$@" -DGGML_CCACHE=OFF
+              if [[ -n ${TRIAL_CCACHE-} ]]; then
+                  set -- "$@" -DCMAKE_C_COMPILER_LAUNCHER="$TRIAL_CCACHE" -DCMAKE_CXX_COMPILER_LAUNCHER="$TRIAL_CCACHE"
+              fi
+          fi
+          exec "$TRIAL_CMAKE" "$@"
+          WRAPPER
+          chmod +x "$RUNNER_TEMP/timing/cmake"
+      - name: Uncached validation
+        run: /usr/bin/time -f 'VALIDATE_SECONDS %e' bash -x ci/validate.sh "$RUNNER_TEMP/build-uncached"
+      - name: Empty-cache validation
+        run: |
+          test ! -e "$CCACHE_DIR"
+          ccache -z
+          export TRIAL_CCACHE=$(command -v ccache)
+          /usr/bin/time -f 'VALIDATE_SECONDS %e' bash -x ci/validate.sh "$RUNNER_TEMP/build-empty"
+          ccache -sv
+          du -sB1 "$CCACHE_DIR"
+      - name: Save trial cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/issue-55-ccache
+          key: issue-55-disposable-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Remove local cache from the restore path
+        run: mv "$CCACHE_DIR" "$RUNNER_TEMP/issue-55-ccache-original"
+      - name: Restore trial cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/issue-55-ccache
+          key: issue-55-disposable-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+      - name: Warm-cache validation
+        run: |
+          ccache -z
+          export TRIAL_CCACHE=$(command -v ccache)
+          /usr/bin/time -f 'VALIDATE_SECONDS %e' bash -x ci/validate.sh "$RUNNER_TEMP/build-warm"
+          ccache -sv
+          du -sB1 "$CCACHE_DIR"
