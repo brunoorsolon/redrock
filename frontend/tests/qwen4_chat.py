@@ -199,6 +199,7 @@ for options, cases in [
     (["--reasoning", "off", "--reasoning-effort", "low"], [("default", {}, "off"), ("request flag on", flag(True), "low"),
                                                            ("request effort high", {"reasoning_effort": "high"}, "high")]),
     (["--reasoning", "on", "--reasoning-effort", "off"], [("default", {}, "high"), ("request effort off", {"reasoning_effort": "off"}, "off")]),
+    (["--chat-template-kwargs", '{"enable_thinking": null, "reasoning_effort": "off"}'], [("default", {}, "off")]),
     (["--reasoning-effort", "low"], [("default", {}, "low"), ("request flag off", flag(False), "off")]),
 ]:
     with server(*options) as (post, _):

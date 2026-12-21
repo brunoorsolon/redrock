@@ -68,7 +68,7 @@ json qwen4_thinking(json kwargs, const std::map<std::string, std::string> & defa
     }
     effort_sets_flag();
     for (const char * key : keys) {
-        if (!kwargs.contains(key) && defaults.count(key)) kwargs[key] = json::parse(defaults.at(key));
+        if (!kwargs.contains(key) && defaults.count(key) && defaults.at(key) != "null") kwargs[key] = json::parse(defaults.at(key));
     }
     effort_sets_flag();
     if (is_off() || (kwargs.contains("enable_thinking") && kwargs.at("enable_thinking") == false)) {
