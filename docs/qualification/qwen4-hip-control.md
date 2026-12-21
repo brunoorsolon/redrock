@@ -2,7 +2,7 @@
 
 Status: **working control, but unqualified for coding by the frozen rule: no context size passes.** Unmodified upstream llama.cpp runs the pinned Qwen4 files on the Radeon AI PRO R9700, with only the n-gram table left in system memory. All three coding tasks, the tool call, recovery after a cancelled request, prompt reuse and repeatable reference outputs work. The long-context fixture fails at every size, because its last question (retrieve three seals and add three numbers, with reasoning off) is wrong each time. This is the reference for [#41](https://github.com/brunoorsolon/redrock/issues/41) and [#43](https://github.com/brunoorsolon/redrock/issues/43). It says nothing about Redrock's own engine.
 
-Measured on 2026-12-21 and 22. All 78 attempts, including the 13 that failed or were refused, are in [attempts.json](qwen4-hip-control/attempts.json).
+Measured on 2026-12-21 and 22. All 78 attempts made with the runner, including the 13 that failed or were refused, are in [attempts.json](qwen4-hip-control/attempts.json). Seven diagnostic runs outside it are [described below](#failed-and-refused-attempts).
 
 ## What #41 and #43 need to know
 
@@ -28,7 +28,7 @@ Measured on 2026-12-21 and 22. All 78 attempts, including the 13 that failed or 
 
 Both files come from revision `5ad37d0645bfce69cab202c1077fad1243e25bed`. The second shard is a symbolic link to the table file.
 
-The owner [authorized the inputs, unattended runs and limits](https://github.com/brunoorsolon/redrock/issues/31#issuecomment-7928183550) on 2026-12-21: 28 GiB of device memory, 72 GiB of process memory without swap, at least 16 GiB of available system memory, 15 minutes per attempt and 90 minutes per coding task. [run.py](qwen4-hip-control/run.py) enforced them and killed an attempt that crossed one. Each attempt had a read-only root and only the AMD device nodes. ROCr finds no GPU unless it can also open the integrated GPU's node, so the UUID mask, not file access, kept that GPU unused.
+The owner [authorized the inputs, unattended runs and limits](https://github.com/brunoorsolon/redrock/issues/31#issuecomment-7928183550) on 2026-12-21: 28 GiB of device memory, 72 GiB of process memory without swap, at least 16 GiB of available system memory, 15 minutes per attempt and 90 minutes per coding task. [run.py](qwen4-hip-control/run.py) enforced them and killed an attempt that crossed one. Each attempt had a read-only root and only the AMD device nodes. ROCr finds no GPU unless it can also open the integrated GPU's node, so the UUID mask, not file access, kept that GPU unused. The coding agent's own container ran outside these limits, with the harness's 2 GiB and two CPUs and without a GPU.
 
 ## Context
 
@@ -48,7 +48,7 @@ The largest size that loads within 28 GiB, in steps of 8,192, is 548,864 tokens;
 
 ## Coding and tools
 
-The unchanged acceptance harness ran each task once, with the server at 548,864 tokens. The harness tells its agent that the context is 32,768 tokens, and no conversation used more than 13,773. These runs therefore show coding ability, not coding at long context.
+The unchanged acceptance harness ran each task once, with the server at 548,864 tokens. The harness tells its agent that the context is 32,768 tokens, and no conversation used more than 13,773. These runs therefore show coding ability, not coding at long context. The coding tasks, the tool call and the recovery check did not run at the smaller sizes, which had already failed the long-context fixture. #43 has a matching result here only at 548,864.
 
 | Task | Result | Time | Turns / tool calls | Generated tokens |
 | --- | --- | ---: | ---: | ---: |
@@ -63,7 +63,7 @@ The unchanged acceptance harness ran each task once, with the server at 548,864 
 ## Speed and resources
 
 - **Short prompt:** 256 tokens at 64.5 to 65.4 tokens/s, by both engine and HTTP timing, three runs.
-- **Engine only** (`llama-bench`, three repetitions, random tokens): prompts of 512, 4,096 and 16,384 tokens at 2,307, 2,546 and 2,426 tokens/s; decode at 53.8 tokens/s.
+- **Engine only** (`llama-bench`, three repetitions, random tokens): prompts of 512, 4,096 and 16,384 tokens at 2,307, 2,546 and 2,426 tokens/s. Decode ran at 65.6, 65.5 and 30.3 tokens/s. The slow third repetition is unexplained and was not rerun, so do not use the average of 53.8 as a baseline.
 - **Startup at 98,304:** 4.0 s with both files evicted from the page cache, with 15.5 GB read. At 548,864 with a warm cache: 2.0 s.
 - **System memory:** at most 2.6 GiB of private process memory. Mapped model files bring the resident size to at most 23.4 GiB, in a CPU reference run. The largest total charged to an attempt was 15.2 GiB, during the cold start, including file cache. Available system memory never fell below 97 GiB.
 - **Temperature:** at most 83 °C at the GPU hotspot, logged from the 98,304 run onward.
@@ -81,13 +81,13 @@ Speeds come from single runs unless a count is given. Peaks are sampled every 50
 | Different top token where HIP's lead is at least 0.5 nats | 36 of 2,761 positions, in 16 sequences; largest lead 3.02 nats |
 | HIP repeated (three sequences) | bit for bit identical |
 
-T2 uses the floor of the positions being scored, so take it from the matching sequence. Which backend is closer to the original model was not determined. The full logits are on this host in `~/.local/share/redrock/evidence-31`, next to the logs and the coding runs, with their SHA-256 values in `attempts.json`. Without them, read the top-20 files with `read_top20()` in [references.py](qwen4-hip-control/references.py); `references.py verify` checks them.
+T2 uses the floor of the positions being scored, so take it from the matching sequence. Which backend is closer to the original model was not determined. The full logits are on this host in `~/.local/share/redrock/evidence-31`, next to the logs and the coding runs, with their SHA-256 values in `attempts.json`. Without them, read the top-20 files with `read_top20()` in [references.py](qwen4-hip-control/references.py); `references.py verify` checks them and needs NumPy.
 
 ## Failed and refused attempts
 
 - **Seven long-context runs** gave at least one wrong answer, as described above.
 - **Four size searches** crossed the 28 GiB limit and were killed.
-- **`start-cold-98304`** crashed in the HIP runtime because the runner had made `/tmp` read-only: HIP fails while creating its first queue without it. Each attempt now has a private `/tmp`.
+- **`start-cold-98304`** crashed with a segmentation fault because the runner had made `/tmp` read-only. The core dump's stack is in `libamdhip64`: `amd::HostQueue::terminate`, called while `hipMemsetAsync` creates its first stream. Seven short runs outside the runner found the cause and are not in `attempts.json`. The server started normally without the sandbox. Of six `llama-bench` runs in sandbox variants, the four with a read-only `/tmp` crashed and the two with a writable one passed. Each attempt now has a private `/tmp`.
 - **`start-262144`** was refused, because the previous attempt's device memory had not been released yet. The runner now waits for that.
 
 Every figure above comes from the fixed runner, except the cold start, which had only the first fix.
