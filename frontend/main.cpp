@@ -47,7 +47,7 @@ void signal_handler(int) {
 
 void usage() {
     std::fprintf(stderr,
-        "usage: unbiased-strata --engine <strata|strata-poly|strata-hy4|strata-ik2|strata-inkling|path> -m <model> [llama-server options] -- <engine options>\n"
+        "usage: unbiased-strata --engine <strata|strata-poly|strata-poly-qwen4|strata-hy4|strata-ik2|strata-inkling|path> -m <model> [llama-server options] -- <engine options>\n"
         "\n"
         "  --engine PATH          the engine binary; a bare name is looked up beside this program\n"
         "  -m, --model FILE       vocabulary and chat template from a GGUF or a Hy4 or Inkling .strata text checkpoint\n"
@@ -59,7 +59,8 @@ void usage() {
         "                         sizes its expert cache only if the encoder loads first; for cards with room\n"
         "  --picture-cache N      keep the encoded rows of the last N pictures (default 64, up to 1 GiB) so a chat\n"
         "                         that resends its pictures every turn encodes each once; 0 turns it off\n"
-        "  --                     everything after it is passed to the engine; --serve is added\n"
+        "  --                     everything after it is passed to the engine; --serve is added, and for\n"
+        "                         strata-poly-qwen4 also --model with the -m file\n"
         "\n"
         "example (Qwen3.6-35B-A3B from its GGUF):\n"
         "  unbiased-strata --engine strata-poly -m Qwen3.6-35B-A3B-UD-Q3_K_M.gguf --port 8080 \\\n"
