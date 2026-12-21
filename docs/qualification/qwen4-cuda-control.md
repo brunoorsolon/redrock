@@ -28,7 +28,7 @@ Measured on 2026-12-21. Every attempt, including the 19 failed ones, is in [atte
 
 Both files come from revision `5ad37d0645bfce69cab202c1077fad1243e25bed` and match the sizes and hashes in the [assessment](qwen4-r9700-assessment.md). The second shard is a symbolic link to the original table file.
 
-The owner authorized the downloads and runs on 2026-12-21. Nobody watched them: [run.py](qwen4-cuda-control/run.py) enforced the limits proposed in #67 and stopped an attempt that crossed one. Those were 19 GiB of device memory, 44 GiB of process memory without swap, at least 8 GiB of available system memory, and 15 minutes per attempt. The device figure includes 0.4 GiB that the driver reserves.
+The owner authorized the downloads and runs on 2026-12-21 and [accepted these unattended runs as evidence for #67](https://github.com/brunoorsolon/redrock/pull/69#issuecomment-7927839876). Nobody watched them: [run.py](qwen4-cuda-control/run.py) enforced the limits proposed in #67 and stopped an attempt that crossed one. Those were 19 GiB of device memory, 44 GiB of process memory without swap, at least 8 GiB of available system memory, and 15 minutes per attempt. The device figure includes 0.4 GiB that the driver reserves.
 
 ## Context
 
@@ -75,7 +75,7 @@ T2 uses the floor of the positions being scored, so take it from the matching se
 
 **Missing:** the CPU side of the 86,016-token sequence. The 36,864-token one took 453 s, so this one would need more than the 15 minutes allowed; it was not attempted. Its CUDA side is recorded.
 
-`bench/correctness/score.py` needs the full logits, about 127 MB per sequence and backend. They are on z20 in `~/.local/share/redrock/evidence-67`, with their SHA-256 values in `attempts.json`. On another machine, use the top-20 files, which contain everything the T1 and T2 rules need.
+`bench/correctness/score.py` needs the full logits, about 127 MB per sequence and backend. They are on z20 in `~/.local/share/redrock/evidence-67`, with their SHA-256 values in `attempts.json`. On another machine, use the top-20 files, which contain everything the T1 and T2 rules need. Each row holds the 20 most likely tokens with their exact log-probabilities and the log of the probability left over, all computed from the full logits. Read them with `read_top20()` in references.py rather than rounding the values: rounded values can add up to more than 1 and leave nothing for the rest of the vocabulary, which skews T2. `references.py verify` checks the committed files against the full-logit figures in `summary.json`, and all 23 paired sequences match.
 
 ## Repeat
 
@@ -96,4 +96,4 @@ python3 docs/qualification/qwen4-cuda-control/run.py long --ctx 98304 --label lo
   --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --out /path/to/new-evidence
 ```
 
-[references.py](qwen4-cuda-control/references.py) makes the reference outputs. It needs `llama-dump`; `build.json` has its command. `attempts.json` joins the records that `run.py` writes, with the server counters reduced to the draft count and the `llama-bench` output added. `run.py` changed once after the recorded runs: it now also stops an attempt when a GPU or system memory reading fails.
+[references.py](qwen4-cuda-control/references.py) makes the reference outputs. It needs `llama-dump`; `build.json` has its command. `attempts.json` joins the records that `run.py` writes, with the server counters reduced to the draft count and the `llama-bench` output added. `run.py` changed twice after the recorded runs. It now stops an attempt when a GPU or system memory reading fails. It also writes a record and log for an attempt that is refused before its process starts, for example because too little system memory is available, or whose process cannot be started. None of the recorded attempts was refused: each started with at least 48 GiB available, and the limit is 12 GiB.

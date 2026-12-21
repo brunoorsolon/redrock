@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Bounded, offline runs of the pinned llama.cpp/CUDA control (#67). Never downloads anything.
 
-Every attempt is one process in its own systemd scope and leaves <out>/<label>.json and <label>.log, also when it fails.
+Every attempt is one process in its own systemd scope and leaves <out>/<label>.json and <label>.log, also when it fails
+or is refused before its process starts.
 """
 import argparse
 import ctypes
@@ -48,9 +49,13 @@ def available():
             return int(line.split()[1]) * 1024
 
 
+class Refused(RuntimeError):
+    """The host was not ready for an attempt, so its process was not started."""
+
+
 class Attempt:
     def __init__(self, args, label, command, env=None):
-        self.args, self.label, self.gpu = args, label, Gpu(args.gpu)
+        self.args, self.label = args, label
         args.out.mkdir(parents=True, exist_ok=True)
         assert not (args.out / f"{label}.json").exists(), f"{label} exists; keep earlier attempts and choose a new label"
         self.log_path = args.out / f"{label}.log"
@@ -71,17 +76,39 @@ class Attempt:
         self.peak = {"device_vram": 0, "cgroup_memory": 0, "process_rss": 0, "process_rss_anon": 0, "disk_read": 0}
 
     def __enter__(self):
-        self.baseline_vram, self.low_available = self.gpu.used(), available()
-        self.start_available = self.low_available
-        assert self.start_available > AVAILABLE_FLOOR + 4 * GIB, "too little free system memory to start"
-        self.record["host_load_at_start"] = os.getloadavg()[0]
-        self.start = time.monotonic()
-        self.log = self.log_path.open("w")
-        self.process = subprocess.Popen(self.command, stdout=self.log, stderr=subprocess.STDOUT, env=self.spawn_env,
-                                        start_new_session=True)
+        stage = "admission"
+        try:
+            self.gpu = Gpu(self.args.gpu)
+            self.baseline_vram, self.low_available = self.gpu.used(), available()
+            self.start_available = self.low_available
+            self.record["host_load_at_start"] = os.getloadavg()[0]
+            if self.start_available <= AVAILABLE_FLOOR + 4 * GIB:
+                raise Refused(f"available system memory {self.start_available / GIB:.2f} GiB is not above the "
+                              f"{(AVAILABLE_FLOOR + 4 * GIB) / GIB:.0f} GiB needed to start")
+            stage = "start"
+            self.start = time.monotonic()
+            self.log = self.log_path.open("w")
+            self.process = subprocess.Popen(self.command, stdout=self.log, stderr=subprocess.STDOUT, env=self.spawn_env,
+                                            start_new_session=True)
+        except Exception as error:
+            self.not_started(stage, error)
+            raise
         self.thread = threading.Thread(target=self.watch, daemon=True)
         self.thread.start()
         return self
+
+    def not_started(self, stage, error):
+        """__exit__ does not run when __enter__ fails, so the refusal or start failure is recorded here."""
+        reason = f"{type(error).__name__}: {error}"
+        self.record.update(outcome="refused" if isinstance(error, Refused) else "failed", failure_stage=stage, failure=reason,
+                           process_started=False, host_load_at_end=os.getloadavg()[0],
+                           peak_bytes={"device_vram_before": getattr(self, "baseline_vram", None),
+                                       "available_at_start": getattr(self, "start_available", None)})
+        if getattr(self, "log", None):
+            self.log.close()
+        self.log_path.write_text(f"not started ({stage}): {reason}\n")
+        (self.args.out / f"{self.label}.json").write_text(json.dumps(self.record, indent=2) + "\n")
+        print(self.label, self.record["outcome"], reason, flush=True)
 
     def watch(self):
         try:
@@ -145,8 +172,10 @@ class Attempt:
                         "available_at_start": self.start_available, "available_lowest": self.low_available},
             sampling={"interval_seconds": INTERVAL, "note": "Sampled peaks are lower bounds; device memory covers the whole card; "
                       "cgroup memory is the kernel's own peak and includes file cache charged to the attempt."})
+        self.record["process_started"] = True
         if error is not None or self.violation:
             self.record["outcome"] = "failed"
+            self.record["failure_stage"] = "run"
             self.record["failure"] = self.violation or f"{kind.__name__}: {error}"
         elif self.record["outcome"] == "incomplete":
             self.record["outcome"] = "passed"

@@ -4,6 +4,11 @@
 references.py inputs <out> ...   render and tokenize the frozen prompts with the control's own server
 references.py run <out> gpu|cpu ...   dump every scored step's full logits (large; keep outside the checkout)
 references.py compact <out> <dest>   write token IDs and top-20 distributions of both backends, and the noise floor
+references.py verify <dest>   check the top-20 files against the noise floor computed from the full logits (no logits needed)
+
+A top-20 file has one row per step: step, argmax, top2_gap, rest_logp, then 20 id:logp pairs in descending order.
+Every logp is the float64 log-probability over the whole vocabulary, written so that it reads back exactly; rest_logp is
+the log of the probability outside the 20, computed from the full logits. Read them with read_top20().
 """
 import argparse
 import json
@@ -92,11 +97,14 @@ def compare(out, dest, name):
         if not attempt.exists() or json.loads(attempt.read_text())["outcome"] != "passed":
             continue
         rows[backend] = np.stack([score.logsoftmax(row) for row in score.load_full(out / f"{name}.{backend}.full")])
-        lines, tops[backend] = ["step\targmax\ttop2_gap\ttop20(id:logp)"], []
+        lines, tops[backend] = ["step\targmax\ttop2_gap\trest_logp\ttop20(id:logp)"], []
         for step, logp in enumerate(rows[backend]):
             top, _ = score.topk_dist(logp)
             tops[backend].append((int(top[0]), float(logp[top[0]] - logp[top[1]])))
-            lines.append(f"{step}\t{top[0]}\t{tops[backend][-1][1]:.4f}\t" + " ".join(f"{i}:{logp[i]:.5f}" for i in top))
+            others = np.delete(logp, top)
+            rest = float(others.max() + np.log(np.exp(others - others.max()).sum()))
+            # repr() round-trips a float64; rounded values can add up to more than 1 and leave no valid rest mass.
+            lines.append(f"{step}\t{top[0]}\t{tops[backend][-1][1]:.4f}\t{rest!r}\t" + " ".join(f"{i}:{float(logp[i])!r}" for i in top))
         (dest / f"{name}.{backend}.top20.tsv").write_text("\n".join(lines) + "\n")
     for part in ("prompt", "answer"):
         (dest / f"{name}.{part}.ids").write_text((out / "inputs" / f"{name}.{part}.ids").read_text())
@@ -111,6 +119,51 @@ def compare(out, dest, name):
     return name, summary
 
 
+def read_top20(path):
+    """-> one (ids, probabilities, rest probability) per step, as score.kl_bucketed takes them."""
+    import numpy as np
+    steps = []
+    for line in Path(path).read_text().splitlines()[1:]:
+        step, _, _, rest, pairs = line.split("\t")
+        assert int(step) == len(steps), (path, step)
+        pairs = [pair.split(":") for pair in pairs.split()]
+        steps.append((np.array([int(i) for i, _ in pairs]), np.exp([float(lp) for _, lp in pairs]), float(np.exp(float(rest)))))
+    return steps
+
+
+def check(dest, name, expected):
+    """Recompute one sequence's bucketed floor from its top-20 files exactly as score.floor does from the full logits."""
+    import numpy as np
+    import score
+    gpu, cpu = (read_top20(dest / f"{name}.{backend}.top20.tsv") for backend in ("gpu", "cpu"))
+    assert len(gpu) == len(cpu) == expected["steps"], name
+    kls, worst = [], 0.0
+    for p, q in zip(gpu, cpu):
+        for _, probabilities, rest in (p, q):
+            assert 0 < rest < 1, (name, rest)
+            worst = max(worst, abs(probabilities.sum() + rest - 1))
+        kls.append(score.kl_bucketed(p[0], p[1], dict(zip(map(int, q[0]), q[1])), 1.0 - q[1].sum())[0])
+    mean = float(np.mean(kls))
+    assert worst < 1e-9, (name, worst)
+    assert abs(mean - expected["kl_top20_mean"]) <= 1e-9 * expected["kl_top20_mean"], (name, mean, expected["kl_top20_mean"])
+    return mean, worst
+
+
+def verify(args):
+    """Every paired sequence in summary.json: valid rest mass, probabilities summing to 1, and the same bucketed floor."""
+    os.environ.setdefault("US2_VOCAB", "248320")
+    summary = json.loads((args.dest / "summary.json").read_text())
+    paired = {name: entry["cuda_versus_cpu"] for name, entry in summary["sequences"].items() if "cuda_versus_cpu" in entry}
+    assert paired
+    for name, expected in sorted(paired.items()):
+        mean, worst = check(args.dest, name, expected)
+        print(f"{name}\tsteps {expected['steps']}\tkl_top20_mean files {mean:.12g} full logits {expected['kl_top20_mean']:.12g}"
+              f"\tlargest |sum - 1| {worst:.1e}")
+    for path in sorted(args.dest.glob("*.top20.tsv")):
+        assert all(0 < rest < 1 for _, _, rest in read_top20(path)), path
+    print(f"verified {len(paired)} paired sequences and {len(list(args.dest.glob('*.top20.tsv')))} top-20 files")
+
+
 def compact(args):
     from concurrent.futures import ProcessPoolExecutor
     names = sorted(path.name.removesuffix(".prompt.ids") for path in (args.out / "inputs").glob("*.prompt.ids"))
@@ -118,14 +171,18 @@ def compact(args):
     with ProcessPoolExecutor(4) as pool:
         sequences = dict(pool.map(compare, [args.out] * len(names), [args.dest] * len(names), names))
     (args.dest / "summary.json").write_text(json.dumps({"vocabulary": int(os.environ["US2_VOCAB"]), "sequences": sequences}, indent=2) + "\n")
+    verify(args)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="mode", required=True)
-    for name, action in (("inputs", inputs), ("run", dump), ("compact", compact)):
+    for name, action in (("inputs", inputs), ("run", dump), ("compact", compact), ("verify", verify)):
         command = commands.add_parser(name)
         command.set_defaults(action=action)
+        if name == "verify":
+            command.add_argument("dest", type=Path)
+            continue
         command.add_argument("out", type=lambda p: Path(p).resolve())
         if name == "compact":
             command.add_argument("dest", type=Path)
