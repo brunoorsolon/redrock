@@ -1,0 +1,13 @@
+#!/bin/bash
+# The frozen acceptance scripts call docker; this host has rootless Podman. Each run keeps the caller's uid (the image's
+# "node"), and host.docker.internal reaches the model server on the host's loopback instead of a LAN address.
+[ "$1" = run ] || exec /usr/bin/podman "$@"
+shift; args=()
+for a in "$@"; do
+  case $a in
+    bridge) a=pasta:--map-host-loopback,169.254.1.2 ;;
+    --add-host=host.docker.internal:host-gateway) a=--add-host=host.docker.internal:169.254.1.2 ;;
+  esac
+  args+=("$a")
+done
+exec /usr/bin/podman run --pull never --userns keep-id --security-opt label=disable "${args[@]}"
