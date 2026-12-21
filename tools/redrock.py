@@ -109,10 +109,12 @@ def prepare_qwen4_source(out):
     out.mkdir()
     source = out / "llama.cpp"
     # From the commit object, not the working tree; nothing is written to the submodule or its Git directory.
-    archive = subprocess.Popen(["git", "archive", "--format=tar", entry["base"]], cwd=dependency, stdout=subprocess.PIPE)
-    with tarfile.open(fileobj=archive.stdout, mode="r|") as tar:
-        tar.extractall(source, filter="data")
-    require(archive.wait() == 0, "git archive of the locked base failed.")
+    # Python before 3.11.4 has no extraction filters; git archive of a commit never emits absolute or ".." paths.
+    safe = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+    with subprocess.Popen(["git", "archive", "--format=tar", entry["base"]], cwd=dependency,
+                          stdout=subprocess.PIPE) as archive, tarfile.open(fileobj=archive.stdout, mode="r|") as tar:
+        tar.extractall(source, **safe)
+    require(archive.returncode == 0, "git archive of the locked base failed.")
     # The ceiling keeps git apply from treating an enclosing repository as the patch root.
     environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_CEILING_DIRECTORIES": str(out)}
     for path in patches:
