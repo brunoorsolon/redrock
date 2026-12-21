@@ -10,6 +10,16 @@
     "url": "https://github.com/robertkarl/llama.cpp.git",
     "commit": "db1f382bb25f9cc481893105dbead09c86a52f01"
   },
+  "llama_cpp_qwen4": {
+    "base": "db1f382bb25f9cc481893105dbead09c86a52f01",
+    "patches": [
+      {
+        "path": "patches/llama.cpp/qwen4-vocab.patch",
+        "sha256": "e3f7d546fc44829ce4af1c4b7b722e8ce85d5d75b8ce12f5dfcdbc5a73cd5d6b",
+        "source": "https://github.com/ggml-org/llama.cpp/commit/74e7f44650e264c311e777cd894e24f9847dc050"
+      }
+    ]
+  },
   "rdna4_comparison": {
     "url": "https://github.com/vectorweft/strata-rdna4",
     "ref": "refs/heads/main",

@@ -10,9 +10,11 @@ import platform
 import shutil
 import subprocess
 import sys
+import tarfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCY = Path("third_party/llama.cpp")
+PATCHED_SOURCE = "llama_cpp_qwen4"
 TARGETS = {"hip": ("gfx1201", "gfx1101"), "cuda": ("86",)}
 
 
@@ -68,6 +70,67 @@ def prepare():
                        cwd=ROOT, check=True)
     identity()
     print("Pinned dependency is ready. Build does not acquire dependencies.")
+
+
+def tree_digest(path):
+    """SHA-256 over every file's relative path, kind and content, so two preparations compare by one value."""
+    digest = hashlib.sha256()
+    for item in sorted(path.rglob("*")):
+        if item.is_symlink():
+            kind, data = "link", os.readlink(item).encode()
+        elif item.is_file():
+            kind, data = ("exec" if os.access(item, os.X_OK) else "file"), item.read_bytes()
+        else:
+            continue
+        digest.update(f"{item.relative_to(path).as_posix()}\0{kind}\0{hashlib.sha256(data).hexdigest()}\n".encode())
+    return digest.hexdigest()
+
+
+def prepare_qwen4_source(out):
+    """Export the locked base into a new directory and apply the locked patches there; the submodule is only read."""
+    provenance = identity()
+    lock = provenance["sources"]
+    entry = lock[PATCHED_SOURCE]
+    require(entry["base"] == lock["llama_cpp"]["commit"],
+            "Patched-source base differs from the dependency lock; review and commit the pins together.")
+    patches = []
+    for patch in entry["patches"]:
+        path = (ROOT / patch["path"]).resolve()
+        require(path.is_relative_to(ROOT.resolve()) and path.is_file(), f"Locked patch is missing: {patch['path']}")
+        require(hashlib.sha256(path.read_bytes()).hexdigest() == patch["sha256"],
+                f"Patch digest differs from the lock: {patch['path']}. Review the patch and commit the lock with it.")
+        patches.append(path)
+    out = out.expanduser().resolve()
+    require(not out.is_relative_to(ROOT.resolve()) and not ROOT.resolve().is_relative_to(out),
+            "Prepared source must be outside the Redrock checkout and must not contain it.")
+    require(not out.exists(), "Prepared source already exists; choose a new path.")
+    require(out.parent.is_dir(), f"Parent directory does not exist: {out.parent}")
+    dependency = ROOT / DEPENDENCY
+    out.mkdir()
+    source = out / "llama.cpp"
+    # From the commit object, not the working tree; nothing is written to the submodule or its Git directory.
+    # Python before 3.11.4 has no extraction filters; git archive of a commit never emits absolute or ".." paths.
+    safe = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+    with subprocess.Popen(["git", "archive", "--format=tar", entry["base"]], cwd=dependency,
+                          stdout=subprocess.PIPE) as archive, tarfile.open(fileobj=archive.stdout, mode="r|") as tar:
+        tar.extractall(source, **safe)
+    require(archive.returncode == 0, "git archive of the locked base failed.")
+    # The ceiling keeps git apply from treating an enclosing repository as the patch root.
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_CEILING_DIRECTORIES": str(out)}
+    for path in patches:
+        for mode in (["--check"], []):
+            subprocess.run(["git", "apply", *mode, str(path)], cwd=source, env=environment, check=True)
+    require(identity() == provenance, "Source identity changed during preparation.")
+    record = {
+        "redrock_commit": provenance["redrock_commit"],
+        "base": {"url": lock["llama_cpp"]["url"], "commit": entry["base"],
+                 "tree": run(["git", "rev-parse", entry["base"] + "^{tree}"], dependency).strip()},
+        "patches": entry["patches"],
+        "source": source.name,
+        "tree_sha256": tree_digest(source),
+    }
+    (out / "source.json").write_text(json.dumps(record, indent=2) + "\n")
+    print(f"Prepared source: {source} (tree {record['tree_sha256']}); configure with -DSTRATA_GGML_DIR={source}")
 
 
 def executable(value):
@@ -234,6 +297,9 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("prepare", help="explicitly acquire the pinned submodule; never updates an existing checkout")
     commands.add_parser("check", help="verify committed dependency identities and clean source trees offline")
+    source = commands.add_parser("qwen4-source", help="offline: export the locked llama.cpp base and apply the locked "
+                                 "Qwen4 patches in a new directory outside the checkout")
+    source.add_argument("--out", type=Path, required=True)
     build = commands.add_parser("build", help="configure, compile and package an engine in a new candidate directory")
     build.add_argument("--backend", choices=TARGETS, required=True)
     build.add_argument("--arch", required=True)
@@ -249,6 +315,8 @@ def main():
             prepare()
         elif args.command == "check":
             print(json.dumps(identity(), indent=2))
+        elif args.command == "qwen4-source":
+            prepare_qwen4_source(args.out)
         else:
             build_candidate(args)
     except (RuntimeError, OSError, subprocess.CalledProcessError) as error:
