@@ -26,6 +26,7 @@ CORPUS = run.ROOT / "bench/profile_corpus.json"
 # Real text for the long sequences: committed documents in this order, cut at the token counts below.
 DOCUMENTS = ("docs/DETAILS.md", "docs/INTEL.md", "UPSTREAM.md", "docs/MULTI_GPU.md")
 STEPS = 128
+DUMP_ENV = {}  # hy4-hip-control/control.py adds its expert placement
 LONG = {"text-4k": 4096, "text-16k": 16384, "text-36k": 36864, "text-84k": 86016}
 
 
@@ -80,7 +81,7 @@ def dump(args):
         else:
             assert args.backend == "gpu", "the HIP run writes the answer the CPU run is forced to follow"
             command += ["--n", STEPS]
-        env = {"STRATA_DUMP_CTX": (len(prompt) + STEPS + 263) // 256 * 256, "STRATA_DUMP_UBATCH": args.ubatch, "STRATA_DUMP_THREADS": args.threads}
+        env = {"STRATA_DUMP_CTX": (len(prompt) + STEPS + 263) // 256 * 256, "STRATA_DUMP_UBATCH": args.ubatch, "STRATA_DUMP_THREADS": args.threads, **DUMP_ENV}
         with run.Attempt(args, label, command, env, gpu=args.backend == "gpu") as attempt:
             attempt.run_to_end()
             attempt.record["full_logits_sha256"] = run.fixtures.sha256_file(full)
