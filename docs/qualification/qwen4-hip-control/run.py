@@ -62,6 +62,7 @@ class Refused(RuntimeError):
 
 class Attempt:
     unsuccessful = []  # labels, for the exit status: __exit__ records an error instead of raising it
+    streams = {}  # ../qwen4-r9700/run.py (#41) talks to its engine through pipes instead of only logging it
 
     def __init__(self, args, label, command, env=None, gpu=True, seconds=None):
         seconds = seconds or ATTEMPT_SECONDS
@@ -102,7 +103,7 @@ class Attempt:
                 raise Refused(f"{self.baseline_vram / GIB:.2f} GiB of device memory already in use")
             stage, self.start = "start", time.monotonic()
             self.log = self.log_path.open("w")
-            self.process = subprocess.Popen(self.command, stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True)
+            self.process = subprocess.Popen(self.command, **{"stdout": self.log, "stderr": self.log, **self.streams}, start_new_session=True)
         except Exception as error:  # __exit__ does not run when __enter__ fails
             reason = f"{type(error).__name__}: {error}"
             self.record.update(outcome="refused" if isinstance(error, Refused) else "failed", failure_stage=stage,
