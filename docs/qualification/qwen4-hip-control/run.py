@@ -31,6 +31,7 @@ VRAM_CAP, MEMORY_CAP, AVAILABLE_FLOOR = 28 * GIB, 72 * GIB, 16 * GIB
 ATTEMPT_SECONDS, CODING_SECONDS = 900, 5400
 IDLE_VRAM = 2 * GIB  # more than this before the start means that something else is using the card
 INTERVAL = .05
+ISSUE, ALIAS = 31, "qwen4"  # hy4-hip-control/control.py replaces these and the limits above for #32
 
 
 class Gpu:
@@ -62,7 +63,8 @@ class Refused(RuntimeError):
 class Attempt:
     unsuccessful = []  # labels, for the exit status: __exit__ records an error instead of raising it
 
-    def __init__(self, args, label, command, env=None, gpu=True, seconds=ATTEMPT_SECONDS):
+    def __init__(self, args, label, command, env=None, gpu=True, seconds=None):
+        seconds = seconds or ATTEMPT_SECONDS
         self.args, self.label, self.seconds = args, label, seconds
         args.out.mkdir(parents=True, exist_ok=True)
         assert not (args.out / f"{label}.json").exists(), f"{label} exists; keep earlier attempts and choose a new label"
@@ -76,7 +78,7 @@ class Attempt:
         self.record["environment"] = {k: v for k, v in environment.items() if k != "HOME"}
         devices = self.gpu.nodes if gpu else []
         self.record["devices"] = devices
-        self.unit = f"redrock-31-{os.getpid()}-{label}.scope"
+        self.unit = f"redrock-{ISSUE}-{os.getpid()}-{label}.scope"
         self.command = ["systemd-run", "--user", "--scope", "--quiet", f"--unit={self.unit}",
                         "-p", f"MemoryMax={MEMORY_CAP}", "-p", "MemorySwapMax=0", "-p", f"RuntimeMaxSec={seconds + 30}",
                         # HIP crashes while creating its first queue when it cannot write to /tmp.
@@ -214,7 +216,7 @@ class Server(Attempt):
         super().__init__(args, label, [
             args.bin / "llama-server", "--offline", "-m", args.model, "--host", "127.0.0.1", "--port", self.port, "--jinja",
             "--parallel", 1, "--ctx-size", ctx, "--ubatch-size", args.ubatch, "--gpu-layers", 99, "--fit", "off", "--cache-type-k", "f16",
-            "--cache-type-v", "f16", "--spec-type", "none", "--metrics", "--slots", "--alias", "qwen4", "--cache-ram", 0, *extra], **options)
+            "--cache-type-v", "f16", "--spec-type", "none", "--metrics", "--slots", "--alias", ALIAS, "--cache-ram", 0, *extra], **options)
         self.record["context"] = ctx
 
     def ready(self):
@@ -410,14 +412,14 @@ def coding(args):
     with Server(args, args.label, args.ctx, seconds=CODING_SECONDS) as server:
         server.record.update(task=args.task, grading_image=args.image)
         server.ready()
-        (work / "models.tsv").write_text(f"qwen4\t{server.port}\n")
+        (work / "models.tsv").write_text(f"{ALIAS}\t{server.port}\n")
         containers = work / "containers.log"
         environment = {**{k: os.environ[k] for k in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")},
                        "GRADING_IMAGE": args.image, "GRADING_LOG": str(containers),
                        "PATH": f"{Path(__file__).resolve().parent / 'docker-shim'}:/usr/bin:/bin", "TMUX_TMPDIR": str(work),
                        "THINKING": "high", "TIMEOUT_S": str(CODING_SECONDS - 120)}
         try:
-            harness = subprocess.run([work / "run-task.sh", "qwen4", args.task], env=environment, capture_output=True, text=True, timeout=CODING_SECONDS)
+            harness = subprocess.run([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=CODING_SECONDS)
         finally:
             subprocess.run(["tmux", "kill-server"], env=environment, capture_output=True)
             server.record["containers"] = containers.read_text().splitlines() if containers.exists() else []
@@ -431,10 +433,10 @@ def coding(args):
             raise RuntimeError(f"task not passed: {meta['judge']}")
 
 
-def bench(args):
+def bench(args, extra=()):
     """Engine-only speed, without the HTTP server."""
     with Attempt(args, args.label, [args.bin / "llama-bench", "--offline", "-m", args.model, "-ngl", 99, "-p", "512,4096,16384", "-n", 128,
-                                    "-ub", args.ubatch, "-r", 3, "-o", "json"]) as attempt:
+                                    "-ub", args.ubatch, "-r", 3, "-o", "json", *extra]) as attempt:
         attempt.run_to_end()
 
 

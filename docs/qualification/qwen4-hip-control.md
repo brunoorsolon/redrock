@@ -124,4 +124,4 @@ python3 docs/qualification/qwen4-hip-control/run.py long --ctx 98304 --label lon
 
 The exit status is nonzero when an attempt fails or gives a wrong answer; its JSON record and log stay either way.
 
-`references.py run` needs the logits helper, which is linked to the control's library and not part of it: `g++ -O2 -std=c++17 tools/qwen35/q36_llama_dump.cpp -I<source>/include -I<source>/ggml/include -L<bin> -lllama -lggml -lggml-base -Wl,-rpath,<bin> -o llama-dump`. The one used here has SHA-256 `80dca76ad14d67142477d6bd084699456df92f430caad8ea3c01167f6b4165fa`.
+`references.py run` needs the logits helper, which is linked to the control's library and not part of it: `g++ -O2 -std=c++17 tools/qwen35/q36_llama_dump.cpp -I<source>/include -I<source>/ggml/include -L<bin> -lllama -lggml -lggml-base -Wl,-rpath,<bin> -o llama-dump`. The one used here has SHA-256 `80dca76ad14d67142477d6bd084699456df92f430caad8ea3c01167f6b4165fa`, built before the helper got its option for Hy4 (#32).
