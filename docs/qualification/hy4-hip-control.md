@@ -63,7 +63,7 @@ The largest size that loads within 28 GiB, in steps of 8,192, is 802,816 tokens;
 - **Kind of error:** the wrong seals in the combined question belong to other records. At 262,144 the middle one comes from entry 170 instead of 3,196, and at 98,304 the same wrong seal appears twice. The sum is wrong each time as well.
 - **Prompt reuse:** the questions were asked again in order with `cache_prompt` on, and 1 to 56 tokens were processed per question. At 98,304, 196,608 and 262,144 every question got the same verdict as with a fresh prompt. At 131,072 the 90% question was right with a fresh prompt and wrong with reuse. The column gives the median of the three retrieval questions.
 - **Separate replays:** at 196,608 and 262,144 the reuse and decode figures come from their own attempts, `long-196608-replay` and `long-262144-replay`: the first question with a fresh prompt, then all four with reuse.
-- **Other use of the card:** the desktop held about 1.1 GiB of GPU memory instead of 0.26 GiB before three attempts: the one at 761,856 and the first two at 262,144. The peaks in those two rows include it; the other 262,144 attempts peaked at 24.7 GiB.
+- **Other use of the card:** something else on this desktop held about 1.1 GiB of GPU memory, instead of the usual 0.26 GiB or less, before three attempts: the one at 761,856 and the first two at 262,144. The peaks in those two rows include it; the other 262,144 attempts peaked at 24.7 GiB.
 - **Speed against micro-batch,** from the tuning runs at 98,304: 512 gave 213 tokens/s, 1,024 gave 291, and 2,048 to 8,192 gave 314 to 328. Prompt lengths (6,111 to 24,437 tokens) and expert caches (11 to 16 GiB) differed between them, so this chose a setting and is not a clean comparison. The GPU was 99% busy, and a second pass over text whose Engram rows were already in memory was no faster, so disk reads are not what limits it.
 
 ## Coding and tools
@@ -85,7 +85,7 @@ The unchanged acceptance harness ran each task with the server at 761,856 tokens
 - **Engine only** (`llama-bench`, three repetitions, random tokens): prompts of 512, 4,096 and 16,384 tokens at 216, 315 and 303 tokens/s. Decode ran at 14.2 tokens/s. `llama-bench` has no expert cache on the GPU, so its decode computes the experts on the CPU; do not compare that figure with the server's.
 - **Startup** at 98,304: 17.2 s with the file evicted from the page cache first, with 61.4 GB read. The other starts, at all sizes, took 12.3 to 20.7 s. None of them is a clean warm comparison: the page cache was not controlled, and every start copies the experts into pinned memory.
 - **System memory:** up to 67.5 GiB resident in the server, of which about 50 GiB are the pinned experts and the rest mostly mapped Engram rows. The total charged to an attempt, file cache included, reached the 72 GiB limit in some attempts; the kernel then drops cache, and no attempt was killed for it. Available system memory never fell below 47.8 GiB.
-- **Temperature:** at most 87 °C at the GPU hotspot and 72 °C at its memory, logged from 10:53 UTC, after the sizing and tuning runs.
+- **Temperature:** at most 87 °C at the GPU hotspot and 72 °C at its memory, logged from 10:53 to 16:10 UTC, so without the sizing and tuning runs before and one short reference run after.
 
 Speeds come from single runs unless a count is given. Peaks are sampled every 50 ms and cover the whole card. The local model router and ComfyUI were stopped for the session and started again afterwards. Other programs used the CPU at times; each attempt records the system load.
 
