@@ -1,0 +1,85 @@
+"""The points and wording of the report card; no model or GPU."""
+import unittest
+
+import comparison_fixtures as fixtures
+import report_card
+
+RULES = fixtures.load_manifest()["report_card"]
+CARD = {"title": "Test", "identity": {"Model": "none"}, "engine_correctness": "Not run."}
+
+
+def attempt(test, seed, passed, context=98304, **more):
+    return {"label": f"{test}-{context}-{seed}", "started": f"2026-01-01T00:00:{seed:02d}Z", "outcome": "passed",
+            "scored": [{"test": test, "context": context, "seed": seed, "passed": passed}], **more}
+
+
+def full(failing=()):
+    return [attempt(test, seed, (test, seed) not in failing) for test in RULES["points"] for seed in RULES["seeds"]]
+
+
+class ReportCardTests(unittest.TestCase):
+    def grade(self, attempts):
+        results, points, letter = report_card.grade(report_card.collect(attempts)[0], RULES)
+        return results, round(sum(points.values()), 6), letter
+
+    def test_the_points_cover_every_test_and_add_up(self):
+        self.assertEqual(sum(RULES["points"].values()), 100)
+        self.assertEqual(set(RULES["points"]), {test for tests in report_card.AREAS.values() for test in tests})
+        self.assertEqual(set(RULES["points"]), set(report_card.NAMES))
+        self.assertEqual({t for t in RULES["points"] if RULES["points"][t] == 10}, set(fixtures.load_manifest()["workload"]["coding_tasks"]))
+
+    def test_grades(self):
+        self.assertEqual(self.grade(full())[1:], (100, "A"))
+        self.assertEqual(self.grade(full({("retrieval-use", 7), ("trap", 7), ("trap", 8)}))[1:], (89.333333, "B"))
+        three_quarters = {(t, s) for t in ("trap", "retrieval-use", "tool") for s in RULES["seeds"]} - {("retrieval-use", 7), ("retrieval-use", 8)}
+        self.assertEqual(self.grade(full(three_quarters))[1:], (81, "B"))
+        self.assertEqual(self.grade(full({(t, s) for t in RULES["points"] for s in RULES["seeds"]}))[1:], (0, "F"))
+
+    def test_a_missing_run_earns_nothing_and_withholds_the_grade(self):
+        results, points, letter = self.grade(full()[:-1])
+        self.assertEqual((results["recovery"], letter), ((2, 2), None))
+        self.assertAlmostEqual(points, 100 - 5 / 3, places=5)
+        self.assertIn("1 of 36 scored runs are missing", report_card.render(CARD, full()[:-1], RULES))
+        self.assertIn("2 of 2, 1 missing", report_card.render(CARD, full()[:-1], RULES))
+
+    def test_only_the_first_result_counts(self):
+        later = attempt("trap", 7, True, started="2026-01-02T00:00:00Z", label="again")
+        runs = full({("trap", 7)}) + [later]
+        self.assertEqual(self.grade(runs)[0]["trap"], (2, 3))
+        self.assertIn("`again` repeated `trap`", report_card.render(CARD, runs, RULES))
+
+    def test_a_void_attempt_is_listed_and_can_be_replaced(self):
+        void = attempt("trap", 7, False, void="the host lost power", started="2025-12-31T00:00:00Z", label="power")
+        self.assertEqual(self.grade([void, *full()])[1:], (100, "A"))
+        self.assertIn("`power` does not count: the host lost power", report_card.render(CARD, [void, *full()], RULES))
+
+    def test_other_context_sizes_earn_nothing_but_can_meet_the_minimum(self):
+        wrong = {("retrieval-use", 7), ("retrieval-use", 8)}
+        self.assertIn("minimum:** no", report_card.render(CARD, full(wrong), RULES))
+        larger = [attempt(t, s, True, 131072) for t in report_card.AREAS["Long context"] for s in RULES["seeds"]]
+        text = report_card.render(CARD, full(wrong) + larger, RULES)
+        self.assertIn("minimum:** yes", text)
+        self.assertIn("right:** 131,072 tokens", text)
+        self.assertEqual(self.grade(full(wrong) + larger)[1], 92)
+
+    def test_prompt_speed_comes_from_new_prompts_only(self):
+        def answer(seed, new, cached, speed):
+            timings = {"prompt_n": new, "cache_n": cached, "prompt_per_second": speed, "predicted_per_second": 20.0}
+            entry = {"test": "retrieval-10", "context": 98304, "seed": seed, "passed": True, "engine_timings": timings, "http_timings": {"first_token_seconds": new / speed}}
+            return {"label": str(seed), "started": f"2026-01-01T00:00:{seed:02d}Z", "outcome": "passed", "scored": [entry]}
+        attempts = [answer(7, 89000, 13, 2000.0), answer(8, 500, 88500, 900.0)]
+        (_, answers, prompt, first, decode, *_), = report_card.contexts(report_card.collect(attempts)[0], attempts)
+        self.assertEqual((answers["retrieval-10"], prompt, first, decode), ((2, 2), 2000.0, 44.5, 20.0))
+
+    def test_startup_and_short_prompt_speed_are_published(self):
+        cold = {"label": "cold", "started": "2026-01-01T01:00:00Z", "outcome": "passed", "context": 98304, "startup_seconds": 17.2,
+                "storage": "cold: both model files evicted from the page cache", "peak_bytes": {"disk_read": 61.4e9}}
+        short = {"label": "generate", "started": "2026-01-01T01:01:00Z", "outcome": "passed", "context": 98304, "startup_seconds": 12.0,
+                 "runs": [{"engine_timings": {"predicted_per_second": 21.61}}]}
+        text = report_card.render(CARD, full() + [cold, short], RULES)
+        for words in ("17.2 s with the model evicted", "61.4 GB read", "12.0 to 12.0 s in 1 attempts", "each time: 21.6 tokens/s"):
+            self.assertIn(words, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

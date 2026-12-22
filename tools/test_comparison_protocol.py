@@ -1,7 +1,10 @@
-"""Frozen contract checks for issue #22; no model, GPU or runtime qualification claim."""
+"""Frozen contract checks for issues #22 and #76; no model, GPU or runtime qualification claim."""
 from __future__ import annotations
 
+import json
 import math
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -35,10 +38,9 @@ class ComparisonProtocolTests(unittest.TestCase):
         self.assertEqual(context["standard_rungs_descending"], [262144, 196608, 131072, 98304])
         self.assertEqual(context["standard_rungs_descending"], sorted(set(context["standard_rungs_descending"]), reverse=True))
         self.assertEqual(context["standard_rungs_descending"][-1], context["coding_qualification_floor_tokens"])
-        self.assertEqual(context["order"], "highest-eligible-first")
         self.assertEqual(context["occupancy_fraction_min"], 0.9)
         self.assertGreater(context["output_reserve_tokens"], 0)
-        self.assertTrue(context["unqualified_without_passing_rung_at_or_above_floor"])
+        self.assertEqual(manifest["report_card"]["context"], context["coding_qualification_floor_tokens"])
         self.assertTrue(context["sub_floor_diagnostics_require_explicit_human_authorization"])
         self.assertIn("pure_strata_execution", manifest["exclusions"])
         self.assertIn("excluded", manifest["exclusions"]["pure_strata_execution"])
@@ -59,8 +61,8 @@ class ComparisonProtocolTests(unittest.TestCase):
         for key in ("matched_inputs", "sampling", "drafting", "cache_and_placement",
                     "timing_boundaries", "resources", "memory"):
             self.assertIn(key, controls)
-        self.assertEqual(controls["sampling"]["coding_baseline"]["seed"], 7)
-        self.assertEqual(controls["sampling"]["tool_and_long_context"]["temperature"], 0)
+        self.assertEqual(manifest["report_card"]["sampling"]["reasoning_effort"], "high")
+        self.assertEqual(controls["sampling"]["engine_comparison"]["temperature"], 0)
         self.assertIn("both arms", controls["comparison_rung_policy"])
         self.assertIn("HTTP", controls["timing_boundaries"]["http"])
         self.assertIn("excludes", controls["timing_boundaries"]["engine_only"])
@@ -77,7 +79,7 @@ class ComparisonProtocolTests(unittest.TestCase):
     def test_coding_workload_reuses_complete_frozen_fixtures(self):
         manifest = cf.load_manifest()
         tasks = manifest["workload"]["coding_tasks"]
-        self.assertEqual(set(tasks), {"bugfix", "md-toc", "kvstore"})
+        self.assertEqual(set(tasks), {"bugfix", "md-toc", "kvstore", "investigate", "trap", "long-session"})
         self.assertTrue(any(key.endswith("seed/tests/test_pkg.py") for key in tasks["bugfix"]["files"]))
         self.assertNotIn("minesweeper", tasks)
         excluded = manifest["workload"]["excluded_existing_task"]["minesweeper"]["prompt"]
@@ -151,6 +153,15 @@ class ComparisonProtocolTests(unittest.TestCase):
                 self.assertEqual(count, cf.fit_record_count(fixture, rung, prompt_tokens)[0])
         with self.assertRaisesRegex(ValueError, "occupancy"):
             cf.fit_record_count(fixture, 98304, lambda _: 1000)
+        reserve = cf.load_manifest()["report_card"]["long_context_output_reserve_tokens"]
+        self.assertLessEqual(cf.fit_record_count(fixture, 98304, prompt_tokens, reserve)[1] + reserve, 98304)
+
+    def test_the_long_session_is_built_from_the_frozen_sources(self):
+        script = ROOT / "tools/acceptance/tasks/long-session/session.py"
+        lines = subprocess.run([sys.executable, "-B", script, ROOT], capture_output=True, text=True, check=True).stdout.splitlines()
+        messages = [json.loads(line).get("message", {}) for line in lines]
+        self.assertIn("RR-4417", messages[1]["content"][0]["text"])
+        self.assertNotIn("RR-4417", json.dumps(messages[2:]) + (script.parent / "prompt.md").read_text())
 
 
 if __name__ == "__main__":
