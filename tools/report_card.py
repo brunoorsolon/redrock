@@ -2,7 +2,7 @@
 """report_card.py CARD.json ATTEMPTS.json -> the report card of protocol version 2, as Markdown on stdout.
 
 ATTEMPTS.json is the list of every attempt record. Each test an attempt ran is an entry in its "scored" list. The first
-result of a test, context size and seed counts; a repeat is listed and never counted. An attempt that failed for a reason
+result of a test, context size and seed counts; a repeat or another seed is listed and never counted. An attempt that failed for a reason
 outside the model and the engine may carry "void": "<reason>", which is listed as well.
 CARD.json holds what the records cannot know: {"title", "identity": {...}, "engine_correctness", "notes": [...]}.
 """
@@ -25,20 +25,20 @@ NAMES = {"bugfix": "Fix three bugs", "md-toc": "Write a command-line tool", "kvs
          "tool": "Call a tool and use its result", "recovery": "Answer correctly after a cancelled request"}
 
 
-def collect(attempts):
-    """-> {(test, context, seed): entry} of the results that count, the repeats, and the voided attempts."""
-    counted, repeats, voided = {}, [], []
+def collect(attempts, rules):
+    """-> {(test, context, seed): entry} of the results that count, the ones that do not, and the voided attempts."""
+    counted, extra, voided = {}, [], []
     for attempt in sorted(attempts, key=lambda a: a["started"]):
         if "void" in attempt:
             voided.append(attempt)
             continue
         for entry in attempt.get("scored", []):
             key = entry["test"], entry["context"], entry["seed"]
-            if key in counted:
-                repeats.append((attempt["label"], entry))
+            if key in counted or entry["seed"] not in rules["seeds"]:
+                extra.append((attempt["label"], entry))
             else:
                 counted[key] = entry
-    return counted, repeats, voided
+    return counted, extra, voided
 
 
 def grade(counted, rules):
@@ -68,7 +68,7 @@ def contexts(counted, attempts):
         asked = [e for group in answers.values() for e in group if e.get("engine_timings")]
         # Even a new document shares the first few template tokens with the request before it.
         fresh = [e for e in asked if e["engine_timings"]["prompt_n"] > e["engine_timings"].get("cache_n", 0)]
-        used = [a for a in attempts if any(e["context"] == size for e in a.get("scored", []))]
+        used = [a for a in attempts if "void" not in a and any(e["context"] == size for e in a.get("scored", []))]
         rows.append((size, {t: (sum(e["passed"] for e in group), len(group)) for t, group in answers.items()},
                      median(e["engine_timings"]["prompt_per_second"] for e in fresh) if fresh else None,
                      median(e["http_timings"]["first_token_seconds"] for e in fresh) if fresh else None,
@@ -86,17 +86,20 @@ def minimum(counted, rules):
 
 
 def render(card, attempts, rules):
-    counted, repeats, voided = collect(attempts)
+    counted, extra, voided = collect(attempts, rules)
     results, points, letter = grade(counted, rules)
     runs, total, everything = len(rules["seeds"]), sum(points.values()), sum(rules["points"].values())
     rows = contexts(counted, attempts)
-    whole = [size for size, answers, *_ in rows if all(n and passes == n for passes, n in answers.values())]
+    # Larger sizes may have fewer runs than the scored one, so the line below says how many there were.
+    whole = [(size, min(n for _, n in answers.values())) for size, answers, *_ in rows
+             if all(passes == n >= (runs if size == rules["context"] else 1) for passes, n in answers.values())]
+    meets = "yes" if minimum(counted, rules) else "no" if letter else "not known yet, runs are missing"
     missing = sum(runs - done for _, done in results.values())
     lines = [f"# {card['title']}", "",
              f"**Grade {letter}: {total:.1f} of {everything} points.**" if letter else
              f"**No grade yet: {missing} of {runs * len(results)} scored runs are missing.** Points so far: {total:.1f} of {everything}.", "",
-             f"- **Largest context with every long-context answer right:** {f'{max(whole):,} tokens' if whole else 'none of the tested sizes'}",
-             f"- **Meets the 96K coding minimum:** {'yes' if minimum(counted, rules) else 'no'} (every long-context question right in at least "
+             f"- **Largest context with every long-context answer right:** {'{:,} tokens, runs per question: {}'.format(*max(whole)) if whole else 'none of the tested sizes'}",
+             f"- **Meets the 96K coding minimum:** {meets} (every long-context question right in at least "
              f"{rules['coding_minimum_passes']} of {runs} runs at one size of {rules['context']:,} tokens or more)",
              f"- **Sample size:** {runs} runs per test. That shows large differences, not small ones: a single unlucky run moves a coding task by {rules['points']['bugfix'] / runs:.1f} points.",
              "- **What this grade belongs to:** exactly the file, engine and hardware below. Speed is published but earns no points.", "",
@@ -112,7 +115,7 @@ def render(card, attempts, rules):
               "| Context | Start | Middle | End | Three and add | Prompt tokens/s | First token, new prompt | Decode tokens/s | Peak GPU GiB | Least free RAM GiB |",
               "| ---: | :---: | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |"]
     for size, answers, prompt, first, decode, vram, free in rows:
-        cells = " | ".join(f"{p} of {n}" if n else "not run" for p, n in answers.values())
+        cells = " | ".join(f"{p} of {n}{f', {runs - n} missing' if n < runs and size == rules['context'] else ''}" if n else "not run" for p, n in answers.values())
         lines.append(f"| {size:,} | {cells} | {number(prompt, 0)} | {number(first, 0)} s | {number(decode)} | {number(vram)} | {number(free)} |")
     used = [a for a in attempts if "void" not in a]
     lines += ["", "## Startup and short prompts", ""]
@@ -136,10 +139,11 @@ def render(card, attempts, rules):
                          f"{h['output_tokens']:,} | {h['peak_context_tokens']:,} |")
     lines += ["", "## Everything that did not pass", ""]
     failed = [f"- `{test}` at {context:,}, seed {seed}: {why(entry, attempts)}" for (test, context, seed), entry in counted.items() if not entry["passed"]]
-    failed += [f"- `{a['label']}` ended early: {a.get('failure') or a['outcome']}" for a in attempts
-               if a["outcome"] != "passed" and "void" not in a and not a.get("scored")]
+    # A judge's "no" is already listed above as the result of its test.
+    failed += [f"- `{a['label']}` failed as a whole: {a.get('failure') or a['outcome']}" for a in attempts
+               if a["outcome"] != "passed" and "void" not in a and not a.get("failure", "").startswith("RuntimeError: task not passed")]
     failed += [f"- `{a['label']}` does not count: {a['void']}" for a in voided]
-    failed += [f"- `{label}` repeated `{e['test']}` at {e['context']:,}, seed {e['seed']}: {'passed' if e['passed'] else 'failed'}, not counted" for label, e in repeats]
+    failed += [f"- `{label}` ran `{e['test']}` again or with another seed at {e['context']:,}, seed {e['seed']}: {'passed' if e['passed'] else 'failed'}, not counted" for label, e in extra]
     lines += failed or ["Nothing."]
     lines += ["", "## Engine correctness", "", card["engine_correctness"], "", "## What was tested", "", "| Item | Value |", "| --- | --- |"]
     lines += [f"| {key} | {value} |" for key, value in card["identity"].items()]

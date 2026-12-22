@@ -2,7 +2,7 @@
 
 **Grade A: 96.7 of 100 points.**
 
-- **Largest context with every long-context answer right:** 262,144 tokens
+- **Largest context with every long-context answer right:** 262,144 tokens, runs per question: 1
 - **Meets the 96K coding minimum:** yes (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
 - **Sample size:** 3 runs per test. That shows large differences, not small ones: a single unlucky run moves a coding task by 3.3 points.
 - **What this grade belongs to:** exactly the file, engine and hardware below. Speed is published but earns no points.
@@ -96,5 +96,6 @@ This is the reference engine itself, so T1 and T2 do not apply to it. Its GPU an
 
 - The failed `kvstore` run is a real bug in the server the model wrote. It refuses a value above 1 MiB without reading it first and closes the connection, so the client often gets a broken pipe instead of the 413 the task asks for. The judge printed that error where its result should be, which is why the entry reads "unreadable". Judged again ten times after the grading, the same server passed five times and failed five times. The other two Hy4 servers and all three Qwen4 servers read the value first and passed three times out of three. The first result counts, so it stays a failure.
 - The sizes above 98,304 tokens have one run per question, so they show that the model can do it, not how often.
+- The memory charged to an attempt, file cache included, reached the 72 GiB limit in some attempts. The kernel then drops cache, and no attempt was stopped for it. The server itself held at most 62.7 GiB.
 - Do not rank the two models by these cards. This card and the [Qwen4 card](qwen4-llama-hip.md) differ by one failed coding run in 18.
 - The older [control record](../hy4-hip-control.md) of the same file calls it unqualified. It was graded under version 1, which asked the long-context questions with reasoning off.

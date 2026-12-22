@@ -19,7 +19,7 @@ def full(failing=()):
 
 class ReportCardTests(unittest.TestCase):
     def grade(self, attempts):
-        results, points, letter = report_card.grade(report_card.collect(attempts)[0], RULES)
+        results, points, letter = report_card.grade(report_card.collect(attempts, RULES)[0], RULES)
         return results, round(sum(points.values()), 6), letter
 
     def test_the_points_cover_every_test_and_add_up(self):
@@ -42,16 +42,36 @@ class ReportCardTests(unittest.TestCase):
         self.assertIn("1 of 36 scored runs are missing", report_card.render(CARD, full()[:-1], RULES))
         self.assertIn("2 of 2, 1 missing", report_card.render(CARD, full()[:-1], RULES))
 
+    def test_missing_long_context_runs_are_missing_everywhere(self):
+        text = report_card.render(CARD, [attempt(t, 7, True) for t in report_card.AREAS["Long context"]], RULES)
+        self.assertIn("| 98,304 | 1 of 1, 2 missing |", text)
+        self.assertIn("right:** none of the tested sizes", text)
+        self.assertIn("minimum:** not known yet", text)
+
+    def test_other_seeds_never_count(self):
+        text = report_card.render(CARD, [attempt(t, s, True, 131072) for t in report_card.AREAS["Long context"] for s in (1, 2, 3)], RULES)
+        self.assertIn("minimum:** not known yet", text)
+        self.assertIn("right:** none of the tested sizes", text)
+        self.assertIn("at 131,072, seed 1: passed, not counted", text)
+
+    def test_an_attempt_that_failed_after_its_answers_is_listed(self):
+        runs = full()
+        runs[0] |= {"outcome": "failed", "failure": "device memory above the 28 GiB limit"}
+        self.assertIn("failed as a whole: device memory above the 28 GiB limit", report_card.render(CARD, runs, RULES))
+
     def test_only_the_first_result_counts(self):
         later = attempt("trap", 7, True, started="2026-01-02T00:00:00Z", label="again")
         runs = full({("trap", 7)}) + [later]
         self.assertEqual(self.grade(runs)[0]["trap"], (2, 3))
-        self.assertIn("`again` repeated `trap`", report_card.render(CARD, runs, RULES))
+        self.assertIn("`again` ran `trap` again", report_card.render(CARD, runs, RULES))
 
     def test_a_void_attempt_is_listed_and_can_be_replaced(self):
         void = attempt("trap", 7, False, void="the host lost power", started="2025-12-31T00:00:00Z", label="power")
         self.assertEqual(self.grade([void, *full()])[1:], (100, "A"))
         self.assertIn("`power` does not count: the host lost power", report_card.render(CARD, [void, *full()], RULES))
+        peaks = [attempt("retrieval-10", 7, True, peak_bytes={"device_vram": gib * report_card.GIB, "available_lowest": 0}) for gib in (30, 16)]
+        peaks[0]["void"] = "the host lost power"
+        self.assertEqual(report_card.contexts(report_card.collect(peaks, RULES)[0], peaks)[0][5], 16)
 
     def test_other_context_sizes_earn_nothing_but_can_meet_the_minimum(self):
         wrong = {("retrieval-use", 7), ("retrieval-use", 8)}
@@ -68,7 +88,7 @@ class ReportCardTests(unittest.TestCase):
             entry = {"test": "retrieval-10", "context": 98304, "seed": seed, "passed": True, "engine_timings": timings, "http_timings": {"first_token_seconds": new / speed}}
             return {"label": str(seed), "started": f"2026-01-01T00:00:{seed:02d}Z", "outcome": "passed", "scored": [entry]}
         attempts = [answer(7, 89000, 13, 2000.0), answer(8, 500, 88500, 900.0)]
-        (_, answers, prompt, first, decode, *_), = report_card.contexts(report_card.collect(attempts)[0], attempts)
+        (_, answers, prompt, first, decode, *_), = report_card.contexts(report_card.collect(attempts, RULES)[0], attempts)
         self.assertEqual((answers["retrieval-10"], prompt, first, decode), ((2, 2), 2000.0, 44.5, 20.0))
 
     def test_startup_and_short_prompt_speed_are_published(self):

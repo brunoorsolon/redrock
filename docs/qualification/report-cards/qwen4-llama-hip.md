@@ -2,7 +2,7 @@
 
 **Grade A: 100.0 of 100 points.**
 
-- **Largest context with every long-context answer right:** 196,608 tokens
+- **Largest context with every long-context answer right:** 196,608 tokens, runs per question: 3
 - **Meets the 96K coding minimum:** yes (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
 - **Sample size:** 3 runs per test. That shows large differences, not small ones: a single unlucky run moves a coding task by 3.3 points.
 - **What this grade belongs to:** exactly the file, engine and hardware below. Speed is published but earns no points.
@@ -100,5 +100,5 @@ This is the reference engine itself, so T1 and T2 do not apply to it. Its GPU an
 
 - Three of the four wrong answers at the larger sizes are the right seal written in bold. The question asks for the seal only, and the rule wants an exact match, so they count as wrong.
 - Every scored test passed, so this set of tests cannot tell this model from a better one.
-- Before the rules were committed, the tests were tried on this model with seed 1 and contexts of 16,384 and 90,112 tokens, which never count. Five of the six tests other than coding passed at 90,112, and so did the three new coding tasks. The attempt at 16,384 ended early, because that size cannot hold a 90% full prompt and the answer.
+- Before the rules were committed, the tests were tried on this model with seed 1 and contexts of 16,384 and 90,112 tokens, which never count ([records](qwen4-llama-hip/pilots.json)). Five of the six tests other than coding passed at 90,112, and so did the three new coding tasks. The attempt at 16,384 ended early, because that size cannot hold a 90% full prompt and the answer.
 - The older [control record](../qwen4-hip-control.md) of the same file calls it unqualified. It was graded under version 1, which asked the long-context questions with reasoning off.
