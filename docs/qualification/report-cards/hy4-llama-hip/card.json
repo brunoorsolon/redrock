@@ -1,0 +1,22 @@
+{
+ "title": "Report card: Hy4-Flash 220B-A12B Q2_K_XL with llama.cpp on the R9700",
+ "identity": {
+  "Rules": "[protocol version 2](../comparison-protocol.md), commit `9923da6a45b69a0b9237dcf2357e8406be617a52`, pushed before the first graded run",
+  "Model": "`Hy4-flash-220B-A12B-v1.0-Q2_K_XL.gguf`, `Serveurperso/Hy4-flash-GGUF` at `464fd7168644641a12baba1bba812bb30ae959e4`; 127,163,830,848 bytes, SHA-256 `d01500e26d1684afb05fd6a88b7ce08fed48529a6fa784df03c21215b89a498f`. The Engram table is inside the file",
+  "Engine": "unmodified llama.cpp `b13520`, commit `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9`, HIP, the [#26 build](../llama-reference.md)",
+  "GPU": "Radeon AI PRO R9700, 32 GB, `gfx1201`, ROCr UUID `GPU-26508202313fa2ac`",
+  "Host": "Ryzen 7 9800X3D, 123 GiB RAM, NVMe SSD, Fedora 44, kernel `7.3.9-200.fc44.x86_64`",
+  "Placement": "experts in pinned system memory (about 50 GiB) with a cache of 10 to 16 GiB on the GPU, Engram table read by row from disk, everything else on the GPU, FP16 KV, one slot, micro-batch 2,048, drafting off",
+  "Settings": "temperature 0.6, top-k 20, top-p 0.95, reasoning `high`, seeds 7, 8 and 9; seed 7 only at the larger context sizes",
+  "Limits": "28 GiB of GPU memory, 72 GiB of process memory, 16 GiB of free system memory, 60 minutes per attempt, 90 minutes per coding task",
+  "Grading image": "`b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340`",
+  "Date": "2026-12-22"
+ },
+ "engine_correctness": "This is the reference engine itself, so T1 and T2 do not apply to it. Its GPU and CPU outputs for this file are in the [Hy4 control record](../hy4-hip-control.md#reference-outputs). Redrock's proposed Hy4 input has other weights, so they cannot be used to check Redrock's engine with that input.",
+ "notes": [
+  "The failed `kvstore` run is a real bug in the server the model wrote. It refuses a value above 1 MiB without reading it first and closes the connection, so the client often gets a broken pipe instead of the 413 the task asks for. The judge printed that error where its result should be, which is why the entry reads \"unreadable\". Judged again ten times after the grading, the same server passed five times and failed five times. The other two Hy4 servers and all three Qwen4 servers read the value first and passed three times out of three. The first result counts, so it stays a failure.",
+  "The sizes above 98,304 tokens have one run per question, so they show that the model can do it, not how often.",
+  "Do not rank the two models by these cards. This card and the [Qwen4 card](qwen4-llama-hip.md) differ by one failed coding run in 18.",
+  "The older [control record](../hy4-hip-control.md) of the same file calls it unqualified. It was graded under version 1, which asked the long-context questions with reasoning off."
+ ]
+}
