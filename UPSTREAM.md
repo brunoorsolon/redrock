@@ -1,6 +1,6 @@
 # Redrock upstream record
 
-Contents: [Baselines](#redrock-baselines-and-review-boundaries) · [RDNA4 assessment](#initial-rdna4-dispositions) · [Updates](#repeatable-update-procedure) · [Inherited sources](#inherited-unbiasedstrata-provenance) · [Inherited engine changes](#engine-source-src-include) · [Inherited removals](#removed).
+Contents: [Baselines](#redrock-baselines-and-review-boundaries) · [RDNA4 assessment](#initial-rdna4-dispositions) · [Update checks](#update-checks) · [Updates](#repeatable-update-procedure) · [Inherited sources](#inherited-unbiasedstrata-provenance) · [Inherited engine changes](#engine-source-src-include) · [Inherited removals](#removed).
 
 ## Redrock baselines and review boundaries
 
@@ -28,6 +28,36 @@ On 2026-11-26, maintained Project Maya `main` resolved to `53885cef8faf0d3b3f7e2
 
 Real-device downstream corrections preserve unit-scale FP8 signed zeros and restrict HIP fused-MoE convolution contraction to statement-local FMA, keeping original exactness assertions intact. The advertised hipBLAS pedantic compute enum returned status 7; Inkling's local shim now uses supported full FP32/default math, independently checked against CPU double sums (not XF32). No shared Qwen HIP shim, dependency pin or host runtime was changed.
 
+### Inkling fatal exit (issue #61)
+
+`src/ik2/ik2_fatal.hpp` takes the exit from UnbiasedStrata [`9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56`](https://github.com/robertkarl/UnbiasedStrata/commit/9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56): a failed GPU or BLAS call and `die()` flush stdout and stderr, then leave with `_Exit(1)`, because `std::exit` waits forever for the stdin lock that the serving thread holds. Redrock moves these paths out of `ik2_main.cu` so that `tests/ik2_fatal_test.cpp` can run them without a GPU. The [Inkling qualification](docs/INKLING_MINI_HIP.md) still covers only the binary it tested; a build with this change is not qualified. The [2026-12-22 check](#2026-12-22-unbiasedstrata-9f7519284445bc-issue-66) covers the rest of the range.
+
+### Qwen4 engine import (issue #59)
+
+On 2026-12-21 the human decided to adopt upstream's Qwen4 engine for the R9700, RTX A3000 and RTX 3080. For this engine only, that replaces #21's rule against importing a whole upstream tree. The engine reads the model's shape from the GGUF file, so Redrock's own rewrite of the Qwen4 kernels (#33, #36, #37, #38 and #39) is no longer needed.
+
+`third_party/polystrata-qwen4` was imported as a complete, unmodified copy of the same directory in UnbiasedStrata at [`84445bc744e9b513debde956de1e2bc61546efed`](https://github.com/robertkarl/UnbiasedStrata/tree/84445bc744e9b513debde956de1e2bc61546efed/third_party/polystrata-qwen4). Downstream commit `096eab64124bade6ba91d343c9c7390e9b1b5900` adds it and nothing else. The directory's Git tree ID there and upstream is `e8848e35ac5d6c5ebb00bc4b1aecb6a53c52551d`, which shows that the copy is exact. The lock entry `polystrata_qwen4` records the source URL, commit, path and tree ID. That tree ID identifies the import, not the current directory: later Redrock changes to this source are recorded in this file and in the entry's `redrock_changes`. The import is tracked by that entry and not by `unbiased_strata.imported_commits`; the [2026-12-22 check](#2026-12-22-unbiasedstrata-9f7519284445bc-issue-66) says what that list records.
+
+Upstream's import commit [`348eb82a2419e09310eb404b856b21a1defcb314`](https://github.com/robertkarl/UnbiasedStrata/commit/348eb82a2419e09310eb404b856b21a1defcb314) says the shared engine sources come from PolyStrata `d7b01bbf337f03a2e5c20bdeffaea25ace897a28` and that the Qwen4 and DFlash2 modules start at `d9eeb35111ccfbe876ea6b823b6346b078215da9`, followed by later backports. Redrock has not checked the copy against those two commits.
+
+Only this directory was imported. The UnbiasedStrata snapshot pin and review bookmark, the llama.cpp gitlink and Redrock's own engines do not change, and the [2026-12-22 check](#2026-12-22-unbiasedstrata-9f7519284445bc-issue-66) covers the surrounding commits. Only the [`strata-poly-qwen4` engine build](#qwen4-engine-build-issue-62) and the #63 CPU test below compile this source.
+
+The directory keeps its own `LICENSE` (MIT, Strata and PolyStrata contributors) and the licenses of its bundled ggml, stb and zstd copies; the packager collects all of them. Many smaller adapted parts carry their notices in the source files, but some only name their source, such as `src/kernels/cpu/kq_avx1.cpp` and `include/strata/artifact/gguf_split.hpp`. One notice file is missing upstream too: `src/split/CMakeLists.txt` credits [sFNX](https://github.com/johnfink8/sfnx) (MIT, Copyright (c) 2026 John Fink) and points to `third_party/sfnx/NOTICE.md`, which the imported directory does not contain. That code is the optional multi-card engine, which is off by default.
+
+### Qwen4 engine exit (issue #63)
+
+This is Redrock's first change to the imported `third_party/polystrata-qwen4`, and it touches only `src/poly/main.cpp`. With `--serve`, a reader thread holds stdin's lock while it waits for input, and with current glibc `exit()` and a return from `main` both wait for that lock. The imported engine therefore printed a fatal error and then stayed up until the server closed its input. `QUIT` hung the same way while the input stayed open, which is how Redrock's adapter ends an engine before killing it after 10 seconds.
+
+Once the engine is ready, any `exit()` or return from `main` in `--serve` now flushes stdout and stderr and ends the process with `_Exit`, through a glibc `on_exit` handler. If the handler cannot be registered, the engine reports an error and ends before `READY`. The idea is UnbiasedStrata's [`9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56`](https://github.com/robertkarl/UnbiasedStrata/commit/9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56) for Inkling; a handler also covers the shared GPU kernels, whose error checks call `std::exit(1)` themselves. After a fatal error the engine is not unloaded first, because that can hang on a failed card. An oversized binary token frame, which stops the engine reading its input, now gives a failure status instead of success. `QUIT` and end of input still save the profile and unload the engine, and errors the engine recovers from still answer `ERR` and keep it running. `tests/qwen4_exit_test.cpp` runs the real `main.cpp` on the CPU over a stand-in engine; no GPU or model has run this change.
+
+### Qwen4 engine build (issue #62)
+
+`python3 tools/redrock.py build --engine strata-poly-qwen4` configures `third_party/polystrata-qwen4` as its own CMake project, builds its `strata-poly` target and packages the resulting `strata-poly-qwen4` file, for HIP `gfx1201` or CUDA `86`. The tree has no `strata_kq` target, so there is no sidecar.
+
+`STRATA_GGML_DIR` points at the tree's own `third_party/strata-ggml`, a trimmed and lightly edited copy of the ggml in ggml-org/llama.cpp `3cf03257f219afbe7334045ff7c6a06ac68c627d` (its own `UPSTREAM.md` lists the edits), and never at Redrock's llama.cpp. With the tree's defaults and tests off, the engine uses its own kernels and CPU code, and CMake does not configure any ggml. `build.json` records the Git trees of the engine source and of the bundled ggml, and `bundled_ggml.configured` says whether CMake configured that ggml. A build that configured any other ggml fails. The shared flags `STRATA_FRONTEND`, `STRATA_BUILD_DSV41`, `STRATA_PREFILL_MMQ` and `STRATA_MMQ_KQUANTS` are still passed and recorded, but this tree does not read them.
+
+One source change was needed. For HIP, `cmake/strata_gpu_engine.cmake` added an optional tuning program for each of rocBLAS and hipBLASLt that it found, `tune_rocblas` and `tune_hipblaslt`, from a `../terminal/tools/hip` folder that is not part of the imported directory. Configuring therefore failed on any machine with either library. Each program is now added only if its source exists; the engine's own rocBLAS and hipBLASLt use is unchanged. Compiling does not qualify any card.
+
 ### Qwen4 offline preparation (issue #28)
 
 Redrock adapts the fused-row split logic from Niko1221/Strata's MIT [`terminal/tools/qwen4_split_gguf.py` at `e654c31512de7dce66cd767c210ffb28d8e26fb9`](https://github.com/Niko1221/Strata/blob/e654c31512de7dce66cd767c210ffb28d8e26fb9/terminal/tools/qwen4_split_gguf.py) in downstream commit `962be02a2a91f6f7e7eddd1eb4e71873cec84c9a`. The adaptation targets the pinned ISTA-DASLab IQ3_XXS shard and unchanged BF16 PLE sidecar rather than Strata's Unsloth example. It requires the fused QKV/gate and beta/alpha tensors on recurrent layers only, checks input hashes, split metadata, fused shapes and tensor extents before writing, and uses Redrock's retained `iq_pack.py` to record pack conversions. This is offline artifact preparation only; it imports no Strata runtime or drafting code and does not advance dependency pins or feed bookmarks.
@@ -42,7 +72,7 @@ This change supersedes the fork-commit route that the [#23 assessment](docs/qual
 
 ### Qwen4 adapter startup (issue #60)
 
-`strata_context::start_engine` in `frontend/strata_context.cpp` and the usage text in `frontend/main.cpp` adapt the adapter part of UnbiasedStrata [`c58f9c6674bbf5ea45ef23cde8c7243013b30777`](https://github.com/robertkarl/UnbiasedStrata/commit/c58f9c6674bbf5ea45ef23cde8c7243013b30777): the engine file name `strata-poly-qwen4` selects the Qwen4 startup, which passes the `-m` file as `--model` and refuses an engine option that names another model. Redrock keeps the existing refusal text for `.strata` packs, gives Qwen4 its own, and leaves `.strata` startup unchanged whatever the engine is called. The commit's configure-time tokenizer patch is not taken; the offline #29 backport above replaces it. The dated range review and the lock's import list belong to #66.
+`strata_context::start_engine` in `frontend/strata_context.cpp` and the usage text in `frontend/main.cpp` adapt the adapter part of UnbiasedStrata [`c58f9c6674bbf5ea45ef23cde8c7243013b30777`](https://github.com/robertkarl/UnbiasedStrata/commit/c58f9c6674bbf5ea45ef23cde8c7243013b30777): the engine file name `strata-poly-qwen4` selects the Qwen4 startup, which passes the `-m` file as `--model` and refuses an engine option that names another model. Redrock keeps the existing refusal text for `.strata` packs, gives Qwen4 its own, and leaves `.strata` startup unchanged whatever the engine is called. The commit's configure-time tokenizer patch is not taken; the offline #29 backport above replaces it. The [2026-12-22 check](#2026-12-22-unbiasedstrata-9f7519284445bc-issue-66) covers the rest of the range.
 
 ### Qwen4 chat formatting (issue #34)
 
@@ -59,7 +89,7 @@ The `llama_cpp_reference` lock entry pins unmodified `ggml-org/llama.cpp` at `37
 
 ### Review bookmarks
 
-- **UnbiasedStrata:** initial snapshot accepted at `9f75192287c2abf88c77da3b4b6f54ccee01db83` for bootstrap source import, licensing, dependency/build mechanisms and headless-serving interface. This is the initial comparison boundary, not a retrospective kernel audit or an assertion that all inherited engines work. Future bounded updates start here.
+- **UnbiasedStrata:** initial snapshot accepted at `9f75192287c2abf88c77da3b4b6f54ccee01db83` for bootstrap source import, licensing, dependency/build mechanisms and headless-serving interface. This is the initial comparison boundary, not a retrospective kernel audit or an assertion that all inherited engines work. It is still the reviewed-through boundary. The [latest check](#update-checks) observed a newer head; the next check starts there and also takes up what that check left unread.
 - **strata-rdna4:** last fully reviewed contiguous change after the selected development base is `7908212f1d06536d10a5077049d4cbb212beaee1` (the gfx1201 dispatch/dot4/doorbell change). It is already present or superseded in the newer baseline. The development base is `a79080535d1b2a71a3419a0d97d8e7dca194b0f1`, the first RDNA4 commit's direct parent, identified from Git rather than a version-name guess.
 - The remaining first-parent range `7908212f1d06536d10a5077049d4cbb212beaee1..e128da05bb493796a51cab0c30aa331ba6648db1` has an initial disposition assessment below, **not a fully reviewed-through bookmark**. Its correctness-sensitive ports and the large intervening merge remain deferred. Fetching, reading commit subjects or comparing snapshots alone does not advance the bookmark.
 
@@ -91,6 +121,58 @@ The [1.0.0 record](releases/1.0.0.md) supersedes the earlier CPU-only checkpoint
 The qualified ROCr adaptation is based on `ROCm/ROCR-Runtime` `4e4d7abeb786e903ac2a46815ae2565de331cbd4` (7.1.1), repaired as `f999715d0b28afdb4e9c3eb31317ff7789be54c9`. The [retained patch and reconstruction recipe](releases/1.0.0.md#repaired-rocr) preserve the source independently of that local commit. Stock ROCr failed selected-device initialization on this host; exposing additional GPUs is not an equivalent fix. This is a platform dependency repair, not an imported strata-rdna4 kernel change.
 
 The supported wrapper still packages only the engine, with static ggml and a matching CUDA K-quant sidecar where applicable. The qualified headless adapter is the retained same-tree `unbiased-strata` target over the token protocol (`frontend/engine.hpp`, `docs/PROTOCOL.md`), built separately. Release assembly must preserve that pair and its repaired runtime closure. No self-contained redistributable or managed installation/serving integration is established by the candidate tests.
+
+## Update checks
+
+### 2026-12-22: UnbiasedStrata `9f75192..84445bc` (issue #66)
+
+This check covers the 45 commits in [`9f75192287c2abf88c77da3b4b6f54ccee01db83..84445bc744e9b513debde956de1e2bc61546efed`](https://github.com/robertkarl/UnbiasedStrata/compare/9f75192287c2abf88c77da3b4b6f54ccee01db83...84445bc744e9b513debde956de1e2bc61546efed), listed in #54. The next check of this source starts at the new head and also takes up [what was not read](#what-was-not-read) here.
+
+| Source | Previous head | Observed head, 2026-12-22 | Change |
+| --- | --- | --- | --- |
+| UnbiasedStrata | `9f75192287c2abf88c77da3b4b6f54ccee01db83` | `84445bc744e9b513debde956de1e2bc61546efed` | 45 commits, no merges; the previous head is an ancestor |
+| strata-rdna4 | `e128da05bb493796a51cab0c30aa331ba6648db1` | the same | None. The 40 older commits after `7908212f1d06536d10a5077049d4cbb212beaee1` are still not fully reviewed, and the dispositions below still apply |
+| llama.cpp gitlink in UnbiasedStrata | `db1f382bb25f9cc481893105dbead09c86a52f01` | the same | None |
+
+#### Taken
+
+The first five rows are the 30 commits that touch `third_party/polystrata-qwen4`. [#59](#qwen4-engine-import-issue-59) copied that directory whole at the new head, on the owner's decision of 2026-12-21, so all of its changes came together. Taking them qualifies nothing: the hardware results belong to #43, #64 and #65.
+
+| Commits | Decision and reason |
+| --- | --- |
+| Engine, DFlash2 drafting and tests: `348eb82a2419e09310eb404b856b21a1defcb314`, `399603adaa27bf933ecde1769f1981baf8cf1ed2`, `57f6a8b857141dbb1a972615a7d41b141f99d635`, `f16bfaf975a9fdd409937072a955f15656758428` | **Taken.** This is the Qwen4 engine the owner chose, with the test and benchmark sources its build files name. |
+| Fixes: `2ed47e1edcef5309d42ccbc4a6578173c01a2b0b`, `7405284f9c0f549eb8a68a290da4641369250dc1`, `1c9001a8c319cb4d0eeb00a5cac4f459f2810390`, `107759dcf1bfffae675b1ecd0f22c757963b97a6`, `d890154cd27281f214cd629a42c290ed19573f66`, `a3db976c85c770bd9d51b3f6e1c3ce9b22dc7cb1`, `e16fda2b7f414f5a0ffb7f6773cde9aba042e01d`, `d3095a1d6dfb4a7562435f0116b2b51bfaa2ae20`, `1656310a148ce1c3819ad4bb856ef38d61797cd1` | **Taken.** They include corruption and crashes in long multi-turn runs (`d890154`), an index buffer that was too small from 32K context with `--kv-resident` (`1c9001a`), and copies across memory-mapping boundaries on ROCm (`1656310`). |
+| Faster prompt processing, on by default: `c14e39c7414f397f7a51fd393f59c38155c50724`, `e2cb476e025e1955a24348ed87c3ce820b30836d`, `02fea852bec390271d00a820d02bee0e679664ab`, `5371ae43d8cb59dcb4a4abe7a631dd308709b6b9` | **Taken.** Upstream's tests require the same bits as the kernels that `e2cb476` and `5371ae4` replace. `c14e39c` applies to CUDA only. |
+| Options that are off by default: `8b1004ffa15474abcaaa92d497799c0b722cfd83`, `409ac809435315885bb1253d0ce13101673765a0`, `6fd1767951b158e3a341b0d1ae29ed428d91fe67`, `85017cd9440b89691b6f5bc1b1ec81cad6af46f9`, `7ed0513d61d2346883387dd854f4c30ea2710f6a`, `dbcbc3460a58ce03dd32058fc56b84a585f9abc5`, `580a413c0a728690512400dcd0c1744805eec2c0`, `f96741e9b255d10b1685408c309a1208c186fbaf`, `5cafd9fd9b5b78acd5ab5e054c9263361433bc3a` | **Taken, unused.** They came with the directory, and Redrock turns none of them on. #57 decides on `--ple-direct` (`85017cd`, `7ed0513`). `--kv nvfp4` (`dbcbc34`) refuses HIP and CUDA cards older than SM80. |
+| Metal work and the engine's file name: `bfe8335f63c76dfd6bf07beaa869e922cbf55889`, `427de3c54a0578a0c1e99b40e4abeb3c50fe59e9`, `6c340202740bae34074436563e1d1334e14613c3`, `8a0b7a1f35cc7ae9d952dedcc7ccccc534c9e422` | **Taken** to keep the copy exact; Metal itself is out of scope. `427de3c` also changes the drafting head's input on every backend. `8a0b7a1` names the engine `strata-poly-qwen4`; its Makefile target is not taken, because #62 will build the engine with `tools/redrock.py`. |
+| Inkling exit on a fatal error: `9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56` | **Adapted** in [#61](#inkling-fatal-exit-issue-61); [#63](#qwen4-engine-exit-issue-63) uses the same idea for Qwen4. |
+| Qwen4 in the HTTP adapter: `c58f9c6674bbf5ea45ef23cde8c7243013b30777`, `63d9634791a02574e874134d20295aea18d89308` | **Adapted** in [#60](#qwen4-adapter-startup-issue-60) and [#34](#qwen4-chat-formatting-issue-34). The tokenizer patch in `c58f9c6` is not taken; see the next table. |
+| PolyStrata copyright line in the root `LICENSE`: `355045f5353ed6c102a851641a4d45149ddfe98c` | **Taken**, on the owner's decision of 2026-12-22. `strata-poly` comes from PolyStrata, so Redrock's root `LICENSE` now names its contributors too. |
+
+In the lock, `unbiased_strata.imported_commits` lists the three adapted commits and the `LICENSE` line. The `polystrata_qwen4` entry covers the directory's 30 commits by its source commit and tree ID, so they are not repeated in that list.
+
+#### Not taken
+
+| Commits | Decision and reason | When to revisit |
+| --- | --- | --- |
+| Inkling on small cards: `b5361c12d048317f2af59a58bea824ba3aa59d9b` | **Deferred.** It adds low-bit model files, 4-bit and 2-bit KV, and conversation slots, but the qualified setup already fits on the R9700. Upstream calls 2-bit KV an experiment that misses its accuracy limit against llama.cpp by about four times. It also reads `inkling2_loop` GGUF files, the layout llama.cpp's own converter writes, which Redrock's Inkling engine does not accept, and adds a GPU picture encoder that borrows VRAM. | When Inkling must run on a smaller card, with a context that no longer fits, with several conversations held at once, or from an `inkling2_loop` file. Always take `6591b9f` with it, and `25adc0c` if 4-bit or 2-bit KV is wanted. |
+| Inkling test on a real engine through the HTTP server: `c0d3cd3b72573f968ea00cdde5d18ea76727c0c1` | **Deferred.** It needs a CUDA card, and Redrock's Inkling candidate is HIP only. Seven of its twelve cases test slots or 4-bit and 2-bit KV. The other five use modes the engine source here already has: FP8 and FP16 KV, each with and without drafting, and suffix verification. | With `b5361c1`; or on its own, for those five cases, when Inkling is qualified on CUDA. |
+| Follow-up fixes for `b5361c1`: `6591b9fb3f03557d8296c9b45d16b80880680c9a`, `25adc0cbf295a5e27fbe18eed755606864479d9a` | **Not applicable.** Both repair problems that `b5361c1` introduced, and Redrock does not have that commit. `6591b9f` fixes drafting and suffix verification, which `b5361c1` broke even with a single conversation. `25adc0c` refuses drafting with 4-bit or 2-bit KV. | Together with `b5361c1`. |
+| CPU picture budget raised from 300 to 4,096 rows: `84445bc744e9b513debde956de1e2bc61546efed` | **Deferred.** Vision is not in scope. Upstream raised it because small text in a 1920x1080 screenshot is lost at 300 rows; the cost is much longer encoding on the CPU. Redrock keeps 300. The commit also adds `--image-max-tokens` to the usage text; the option already works here but is not listed there. | When vision comes into scope. Until then `--image-max-tokens` sets the budget. |
+| Qwen4 layout in the shared engine, and its parity record: `47613bafebf2bb9868a183346b2cba1384b37424`, `3f7b065130b95d8bd186690b939d3020e57df0d2` | **Loader superseded; tools deferred.** The shared loader learns Qwen4's layout and n-gram row width, but not how to run the model. Redrock runs Qwen4 through the imported engine, which has its own loader, and #27 already checks the prepared trunk's geometry. `47613ba` also adds a command that checks a whole GGUF file's layout, a bit-for-bit comparison of n-gram rows with llama.cpp, and Qwen4 support in `tools/strata_tokenizer.py`. Redrock has none of these; its Python tokenizer still treats `qwen4` as Qwen3.5 and can give wrong IDs. The HTTP adapter does not use it. | Loader: if Redrock's own `strata` engine must read a `qwen4exp` file whose n-gram table differs from Flash-Next's. Row comparison: if #41 finds a difference from llama.cpp. Tokenizer: before a Python tool tokenizes Qwen4 text. |
+| Build order of the tokenizer patch: `cc6e21a6ab34ac86c5c557b666124b692784d828` | **Superseded**, like the patch in `c58f9c6`. Redrock applies [its own backport](#qwen4-tokenizer-backport-issue-29) offline and never patches while configuring. | When the llama.cpp pin moves to a version that knows `qwen4`. |
+| Makefile flags for the Qwen4 build: `3beacebca725befc0134709250c3a911b278cf83` | **Superseded.** Redrock does not build through the Makefile. | Not planned. |
+| Launch notes and a live Qwen4 test: `f58e1dfc3c1d6bbd50bcc7cfa414646aa52070e0` | **Not taken; partly covered.** The test needs the real model on a CUDA card. Two parts have a Redrock check: `frontend/tests/qwen4_chat.py` checks reasoning settings in the prompt with a fake engine, and `frontend/tests/qwen4_tokens.py`, run by hand with Qwen's tokenizer, checks one of the three Chinese words (俱乐部). Nothing in Redrock yet checks the other two words (加拿大 and 新加坡), or the real engine's answers: `Paris` from raw tokens and `42` in a chat. The launch notes describe upstream's build and model file. | With the first real-engine runs: #41 generates from the engine directly, and #43, #64 and #65 run it through the HTTP adapter. Those tickets do not name these exact prompts or words. |
+| Windows support: `079b5255ac7de5311c66f605e9c6f5ad470c0877` | **Out of scope.** Redrock targets Linux. The commit also changes two things on Linux: a picture file that cannot be opened is removed at once instead of when its request ends, and an engine name containing `\` or `:` is no longer looked up beside the server. Redrock needs neither now. | If Windows becomes a target. |
+
+#### What was not read
+
+`reviewed_through` stays at `9f75192287c2abf88c77da3b4b6f54ccee01db83`, because these changes have not been read in full. The other 35 commits have.
+
+- **Message and file list only:** `348eb82`, `399603a`, `57f6a8b`, `409ac80`, `6fd1767`, `dbcbc34`, `580a413` and `f16bfaf`. All eight are inside the imported directory.
+- **In part:** `b5361c1` and `079b525`. Unread in `b5361c1` are its new kernels, tables, tests and tools, and much of its engine and adapter code. Unread in `079b525` are two new files, `make.ps1` and `frontend/tests/e2e.py`.
+
+Upstream reduced each backported PolyStrata commit in the directory to the Qwen4 and DFlash2 files. Changes that a commit's message describes in shared files can only have come with the snapshot in `348eb82`. This check found the shared parts of `d890154` in the BasinKV and routing kernels and the copy helper that `1656310` calls, but did not compare the rest.
 
 ## Repeatable update procedure
 
