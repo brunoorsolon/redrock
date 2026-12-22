@@ -3,7 +3,9 @@
 
 run.py functional|long|speed ...   through the real HTTP adapter
 run.py numbers ...                 the engine alone, on #67's reference token IDs
-run.py score <out> [dest]          compare the numbers runs with #67 under the tolerance in ../qwen4-rtx3080.md
+run.py score <out> [dest]          compare the numbers runs with #67 under the tolerance in ../qwen4-rtx3080.md;
+                                  with --suffix, score a repeat and compare it with the first run too
+run.py collect <out> <dest>        join every attempt's record into one file, with its log's SHA-256
 
 Limits, attempt records and request timing come from the #67 runner, so both arms are measured the same way.
 """
@@ -30,7 +32,7 @@ fixtures = control.fixtures
 control.ATTEMPT_SECONDS = 1800
 TOTAL_SECONDS = 4 * 3600
 # Drafting off as in the control. The reserve keeps the engine, which otherwise fills the card, under the 19 GiB limit;
-# with 1536 it reached 19.22 GiB while reading a 260,045-token prompt.
+# with 1536 it reached 19.22 GiB at 262,144 tokens of context.
 ENGINE = ("--no-draft", "--lookup", 0, "--window", 1, "--vram-reserve-mib", 2048)
 READY = {"messages": [{"role": "user", "content": "Reply with exactly: ready"}], "reasoning_effort": "none",
          "temperature": 0, "max_tokens": 32, "cache_prompt": False}
@@ -324,6 +326,11 @@ def score(args):
                            "floor_kl_top20_mean": floor and floor["kl_top20_mean"], "top1_agree": sum(r["same"] for r in rows) / 128,
                            "missing_ids": sum(r["missing"] for r in rows), "positions_with_lead_0.5": sum(r["lead"] >= .5 for r in rows),
                            "differs_at_lead_0.5": [{"step": i, "lead": round(r["lead"], 4)} for i, r in enumerate(rows) if r["lead"] >= .5 and not r["same"]]}
+        if args.suffix:  # how far this run is from the engine's own first run
+            first = scorer.read_engine("poly", args.out / f"numbers-{name}.log")
+            kls = [scorer.kl_bucketed(list(p), np.array(list(p.values())), q, 1.0 - sum(q.values()))[0] for (_, p), (_, q) in zip(first, engine)]
+            sequences[name]["against_first_run"] = {"identical": first == engine, "kl_top20_mean": float(np.mean(kls)), "kl_top20_max": max(kls),
+                                                    "same_top_token": sum(a[0] == b[0] for a, b in zip(first, engine))}
         if floor:
             paired.append((sequences[name], floor))
     floor = float(np.mean([f["kl_top20_mean"] for _, f in paired]))
@@ -338,9 +345,21 @@ def score(args):
     result["kl_gate"] = kl <= result["kl_limit"]
     result["top_token_gate"] = len(leads) <= result["differs_limit"] and result["largest_differing_lead"] <= result["lead_limit"]
     result["frozen_T1"] = not leads
+    if args.suffix:
+        own = [s["against_first_run"] for s in sequences.values()]
+        result["against_first_run"] = {"sequences": len(own), "identical": sum(o["identical"] for o in own),
+                                       "kl_top20_mean": float(np.mean([o["kl_top20_mean"] for o in own])),
+                                       "kl_top20_max": max(o["kl_top20_max"] for o in own),
+                                       "same_top_token": sum(o["same_top_token"] for o in own), "steps": 128 * len(own)}
     text = json.dumps({"result": result, "sequences": sequences}, indent=2) + "\n"
     (args.dest or args.out / f"numbers-score{args.suffix}.txt").write_text(text)
     print(json.dumps(result, indent=2))
+
+
+def collect(args):
+    records = [{**json.loads(p.read_text()), "log_sha256": control.digest(p.with_suffix(".log").read_bytes())} for p in args.out.glob("*.json")]
+    records.sort(key=lambda r: r["started"])
+    args.dest.write_text(json.dumps(records, indent=1).replace(str(Path.home()), "~") + "\n")
 
 
 def main():
@@ -366,6 +385,10 @@ def main():
     command.add_argument("out", type=Path)
     command.add_argument("dest", type=Path, nargs="?")
     command.add_argument("--suffix", default="")
+    command = commands.add_parser("collect")
+    command.set_defaults(action=collect)
+    command.add_argument("out", type=Path)
+    command.add_argument("dest", type=Path)
     args = parser.parse_args()
     args.action(args)
 
