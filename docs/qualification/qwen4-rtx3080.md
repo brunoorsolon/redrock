@@ -75,13 +75,14 @@ Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-r
 | At 131,072 tokens of context | Redrock | llama.cpp in #67, at 8,192 |
 | --- | ---: | ---: |
 | Short answer, 256 tokens | 141 to 142 tokens/s | 117.3 tokens/s |
-| First token, 40-token prompt | 0.07 s; 0.12 s for the first request | 0.11 s; 0.28 s for the first request |
+| First token, 40-token prompt | 0.07 s; 0.12 s the first time, after a one-token warm-up request | 0.11 s; 0.28 s for the server's very first request |
 | Startup, files in memory | 1.4 s; 3.1 to 9.1 s when they were probably only partly there | 1.8 s |
 | Startup, files evicted from memory | 28.1 s | 30.3 s |
 | Peak GPU memory | 17.26 GiB | 17.16 GiB at 131,072 |
 | Peak private process memory, adapter and engine | 1.35 GiB | at most 1.4 GiB, any size |
 
-- **The first answer after a cold start is slow:** 8.8 tokens/s and 2.6 s to the first token, then 142 tokens/s. Once the server is ready, only the n-gram table is still to be read from the SSD. The first attempt, a cold start at 8,192 tokens with the smaller reserve, was slower: 7.7 tokens/s and 6.2 s.
+- **The first answer after a cold start is slow.** Once the server is ready, only the n-gram table is still to be read from the SSD. At 131,072 tokens a one-token warm-up request came first and took 4.5 s to read its 28-token prompt. The first 256-token answer after it took 2.6 s to its first token and ran at 8.8 tokens/s; the next ones ran at 142. The first attempt, a cold start at 8,192 tokens with the smaller reserve, had no warm-up request: the server's very first request took 6.2 s to its first token and ran at 7.7 tokens/s.
+- **The first request at 131,072 tokens was not timed over HTTP,** because the warm-up request precedes every timed one. The engine's log gives its prompt time: 4.5 s cold, 0.19 to 0.20 s with the files in memory.
 - **System memory:** the resident size reached 40 GiB at 131,072 tokens and 42.8 GiB at most, nearly all of it mapped model files that the system can drop. The largest total charged to an attempt, including file cache, was 34.0 GiB, in the cold start at 8,192 tokens, and 32.9 GiB in the one at 131,072. Available memory never fell below 48.4 GiB.
 - Decode speeds are the engine's own; the HTTP figures for the 256-token answers agree within 1%. Another project used the CPU at times, and each attempt records the system load.
 
@@ -102,7 +103,7 @@ python3 docs/qualification/qwen4-rtx3080/run.py functional --ctx 131072 --label 
   --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --out /path/to/new-evidence
 ```
 
-The other modes are described at the top of [run.py](qwen4-rtx3080/run.py). Since `4bf2435`, the last commit before the remaining runs, it gained only `collect` and more detail in `score`: the largest steps and the comparison between repeats. How anything is run or judged did not change. The full logs are on z20 in `~/.local/share/redrock/evidence-64`, with their SHA-256 values in `attempts.json`.
+The other modes are described at the top of [run.py](qwen4-rtx3080/run.py). Since `4bf2435`, the last commit before the remaining runs, it gained only `collect` and more detail in `score`: the largest steps and the comparison between repeats. After review it also refuses an attempt that might not fit in the four hours; before, it only checked that they were not already used up. How anything is measured or judged did not change. The full logs are on z20 in `~/.local/share/redrock/evidence-64`, with their SHA-256 values in `attempts.json`.
 
 ## Rules set before the runs
 

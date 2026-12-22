@@ -31,6 +31,7 @@ fixtures = control.fixtures
 # The limits approved for #64: #67's memory limits, 30 minutes per attempt and 4 hours in total.
 control.ATTEMPT_SECONDS = 1800
 TOTAL_SECONDS = 4 * 3600
+STOP_SECONDS = 90  # the most an attempt can take to stop after its limit
 # Drafting off as in the control. The reserve keeps the engine, which otherwise fills the card, under the 19 GiB limit;
 # with 1536 it reached 19.22 GiB at 262,144 tokens of context.
 ENGINE = ("--no-draft", "--lookup", 0, "--window", 1, "--vram-reserve-mib", 2048)
@@ -47,8 +48,12 @@ def require(condition, message):
 class Tree(control.Attempt):
     """Adds the whole process tree's memory and disk reads: the engine is the adapter's child."""
     def __enter__(self):
+        # An attempt starts only if a full one, with the time to stop it, still fits in the total.
         spent = sum(json.loads(p.read_text()).get("seconds", 0) for p in self.args.out.glob("*.json"))
-        assert spent < TOTAL_SECONDS, f"{spent:.0f} s used; the total limit is {TOTAL_SECONDS} s"
+        if spent + control.ATTEMPT_SECONDS + STOP_SECONDS > TOTAL_SECONDS:
+            error = control.Refused(f"{spent:.0f} of {TOTAL_SECONDS} seconds used: a full attempt no longer fits")
+            self.not_started("admission", error)
+            raise error
         super().__enter__()
         self.tree = {"rss": 0, "rss_anon": 0, "disk_read": 0}
         self.tree_thread = threading.Thread(target=self.sample_tree, daemon=True)
