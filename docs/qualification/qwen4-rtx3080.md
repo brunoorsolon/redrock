@@ -6,6 +6,8 @@ Status: **plan, committed before the first model run.** Results replace this lin
 
 **Setup under test:** the CUDA `86` engine from #62 (`qwen4-cuda86-080c577`, SHA-256 `93c482d25525ee5a8136abcbbbb0c07f0327803fb1ed9bdc41fa9dc6f417b949`), the HTTP adapter built from `4152f98566f7e1689e74985fc371851a558466ad` on the #29 tokenizer source, and #67's model files. Drafting off (`--no-draft --lookup 0 --window 1`) as in the control, FP16 KV, one request at a time, temperature 0, `--vram-reserve-mib 1536` so that the engine, which otherwise fills the card, stays under the GPU limit.
 
+**Changed after the first long run:** the reserve is 2048 MiB. With 1536 the engine reached 19.22 GiB at 262,144 tokens, above the limit. That size had already failed on a wrong retrieval answer, so it was not repeated. No rule below changed.
+
 **Limits, approved by the owner on 2026-12-22:** 19 GiB of GPU memory, 44 GiB of process memory without swap, at least 8 GiB of system memory available, 30 minutes per attempt, 4 hours in total, unattended. Every attempt is recorded, including failures.
 
 **Numerical tolerance.** The engine answers #67's prompt token IDs with #67's answer IDs forced. For each of the 128 steps of a sequence, its 20 most likely tokens are compared with the control's CUDA run. The gates cover the 23 sequences (2,944 steps) that #67 also ran on the CPU:

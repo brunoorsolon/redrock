@@ -29,8 +29,9 @@ fixtures = control.fixtures
 # The limits approved for #64: #67's memory limits, 30 minutes per attempt and 4 hours in total.
 control.ATTEMPT_SECONDS = 1800
 TOTAL_SECONDS = 4 * 3600
-# Drafting off as in the control. The reserve keeps the engine, which otherwise fills the card, under the 19 GiB limit.
-ENGINE = ("--no-draft", "--lookup", 0, "--window", 1, "--vram-reserve-mib", 1536)
+# Drafting off as in the control. The reserve keeps the engine, which otherwise fills the card, under the 19 GiB limit;
+# with 1536 it reached 19.22 GiB while reading a 260,045-token prompt.
+ENGINE = ("--no-draft", "--lookup", 0, "--window", 1, "--vram-reserve-mib", 2048)
 READY = {"messages": [{"role": "user", "content": "Reply with exactly: ready"}], "reasoning_effort": "none",
          "temperature": 0, "max_tokens": 32, "cache_prompt": False}
 COUNT = {**READY, "messages": [{"role": "user", "content": "Count from 1 to 1000, printing every integer in order."}]}
@@ -108,6 +109,7 @@ class Server(Tree, control.Server):
         matches, so an unrelated request goes first; only the chat template's opening may then be reused."""
         self.chat({**READY, "max_tokens": 1})
         result = self.chat(body)
+        require(result["engine_timings"], "the request ended without a result")
         require(result["engine_timings"]["cache_n"] < 16, f"{result['engine_timings']['cache_n']} prompt tokens were reused")
         return result
 
