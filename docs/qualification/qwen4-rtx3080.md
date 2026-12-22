@@ -2,7 +2,7 @@
 
 Status: **qualified at 131,072 tokens, for the exact setup below.** Redrock's Qwen4 engine runs the pinned model entirely on the 20 GB GeForce RTX 3080 in z20, apart from the n-gram table, which is mapped from disk. Every HTTP check passed, both numerical gates passed in two complete runs, and all three retrieval questions were right with a prompt filling 98.4% of the context. This covers one request at a time, temperature 0 and drafting off. It says nothing about coding quality, other settings or other cards.
 
-Measured on 2026-12-22, unattended, which the owner [approved as evidence](https://github.com/brunoorsolon/redrock/issues/64#issuecomment-7958969044) with the limits, under [rules](#rules-set-before-the-runs) committed in `96bafb0` before the first model run. All 61 attempts, including the 7 marked failed, are in [attempts.json](qwen4-rtx3080/attempts.json); they used 33 minutes of the 4 hours allowed.
+Measured on 2026-12-22, unattended. The owner approved the limits and unattended runs as evidence that day, in the working session. The [rules](#rules-set-before-the-runs) were committed in `96bafb0` and [posted on #64](https://github.com/brunoorsolon/redrock/issues/64#issuecomment-7958969044) before the first model run. All 61 attempts, including the 7 marked failed, are in [attempts.json](qwen4-rtx3080/attempts.json); they used 33 minutes of the 4 hours allowed.
 
 ## Setup
 
@@ -81,7 +81,7 @@ Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-r
 | Peak GPU memory | 17.26 GiB | 17.16 GiB at 131,072 |
 | Peak private process memory, adapter and engine | 1.35 GiB | at most 1.4 GiB, any size |
 
-- **The first answer after a cold start is slow:** 8.8 tokens/s and 2.6 s to the first token, then 142 tokens/s. The earlier cold start at 8,192 tokens was slower: 7.7 tokens/s and 6.2 s. By then only the n-gram table is still to be read from the SSD.
+- **The first answer after a cold start is slow:** 8.8 tokens/s and 2.6 s to the first token, then 142 tokens/s. Once the server is ready, only the n-gram table is still to be read from the SSD. The first attempt, a cold start at 8,192 tokens with the smaller reserve, was slower: 7.7 tokens/s and 6.2 s.
 - **System memory:** the resident size reached 40 GiB at 131,072 tokens and 42.8 GiB at most, nearly all of it mapped model files that the system can drop. The largest total charged to an attempt, including file cache, was 34.0 GiB, in the cold start at 8,192 tokens, and 32.9 GiB in the one at 131,072. Available memory never fell below 48.4 GiB.
 - Decode speeds are the engine's own; the HTTP figures for the 256-token answers agree within 1%. Another project used the CPU at times, and each attempt records the system load.
 
@@ -94,7 +94,7 @@ Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-r
 
 ## Repeat
 
-Build the engine as in the [README](../../README.md#build-a-new-candidate). CUDA builds are not byte-for-byte reproducible, so a new build needs these checks again. [build-adapter.sh](qwen4-rtx3080/build-adapter.sh) builds the adapter offline: copy it into a new folder that holds, as `source/llama.cpp`, the llama.cpp copy with the [#29 patch](../../UPSTREAM.md#qwen4-tokenizer-backport-issue-29), and pass it the checkout. Then, for example:
+Build the engine as in the [README](../../README.md#build-a-new-candidate). CUDA builds are not byte-for-byte reproducible, so a new build needs these checks again. [build-adapter.sh](qwen4-rtx3080/build-adapter.sh) builds the adapter offline: copy it into a new folder that holds, as `source/llama.cpp`, the llama.cpp copy with the [#29 patch](../../UPSTREAM.md#qwen4-tokenizer-backport-issue-29) that `tools/redrock.py qwen4-source` makes, and pass it the checkout. Then, for example:
 
 ```sh
 python3 docs/qualification/qwen4-rtx3080/run.py functional --ctx 131072 --label functional-131072 \
@@ -102,15 +102,15 @@ python3 docs/qualification/qwen4-rtx3080/run.py functional --ctx 131072 --label 
   --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --out /path/to/new-evidence
 ```
 
-The other modes are described at the top of [run.py](qwen4-rtx3080/run.py). After the last model run it gained only `collect` and more detail in `score`: the largest steps and the comparison between repeats. How anything is run or judged did not change. The full logs are on z20 in `~/.local/share/redrock/evidence-64`, with their SHA-256 values in `attempts.json`.
+The other modes are described at the top of [run.py](qwen4-rtx3080/run.py). Since `4bf2435`, the last commit before the remaining runs, it gained only `collect` and more detail in `score`: the largest steps and the comparison between repeats. How anything is run or judged did not change. The full logs are on z20 in `~/.local/share/redrock/evidence-64`, with their SHA-256 values in `attempts.json`.
 
 ## Rules set before the runs
 
 **Setup under test:** the CUDA `86` engine from #62 (`qwen4-cuda86-080c577`, SHA-256 `93c482d25525ee5a8136abcbbbb0c07f0327803fb1ed9bdc41fa9dc6f417b949`), the HTTP adapter built from `4152f98566f7e1689e74985fc371851a558466ad` on the #29 tokenizer source, and #67's model files. Drafting off (`--no-draft --lookup 0 --window 1`) as in the control, FP16 KV, one request at a time, temperature 0, `--vram-reserve-mib 1536` so that the engine, which otherwise fills the card, stays under the GPU limit.
 
-**Changed after the first long run:** the reserve is 2048 MiB. With 1536 the engine reached 19.22 GiB at 262,144 tokens, above the limit. That size had already failed on a wrong retrieval answer, so it was not repeated. The very first attempt, `speed-8192-cold`, also had 1536.
+**Changed after the first attempt:** its second and third answers reused 39 of their 40 prompt tokens although reuse was switched off in the request. From then on, the speed runs and the long-context questions without reuse send an unrelated request first (`fresh()` in `run.py`, commit `0943bd3`). The first attempt's speeds are therefore not used above, except for its cold first answer.
 
-**Changed after the first attempt:** its second and third answers reused 39 of their 40 prompt tokens although reuse was switched off in the request. From then on, the speed runs and the long-context questions without reuse send an unrelated request first (`fresh()` in `run.py`, commit `0943bd3`). The first attempt's speeds are therefore not used above, except for its cold first answer. No rule below changed.
+**Changed after the first long run:** the reserve is 2048 MiB. With 1536 the engine reached 19.22 GiB at 262,144 tokens, above the limit. That size had already failed on a wrong retrieval answer, so it was not repeated. The very first attempt, `speed-8192-cold`, also had 1536. Neither change altered a rule below.
 
 **Limits, approved by the owner on 2026-12-22:** 19 GiB of GPU memory, 44 GiB of process memory without swap, at least 8 GiB of system memory available, 30 minutes per attempt, 4 hours in total, unattended. Every attempt is recorded, including failures.
 
