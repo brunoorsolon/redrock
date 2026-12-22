@@ -2,7 +2,7 @@
 
 `unbiased-strata` can launch a native `strata-hy4` child on NVIDIA CUDA or Apple Silicon Metal. Both read the same checkpoint. The child executes the graph and the front end loads the embedded BPE vocabulary, special-token IDs, merges and Jinja template into its vocabulary-only llama.cpp model. This path serves text, including streaming chat and parsed tool calls.
 
-For the separate source-only R9700/HIP adaptation decision and llama.cpp control, see [Hy4 HIP feasibility](HY4_HIP_FEASIBILITY.md). Neither is a supported HIP configuration yet.
+For the separate source-only R9700/HIP adaptation decision, see [Hy4 HIP feasibility](HY4_HIP_FEASIBILITY.md), and for the measured llama.cpp control its [record](qualification/hy4-hip-control.md). Neither is a supported HIP configuration yet.
 
 ## Build and serve
 
