@@ -323,6 +323,7 @@ def score(args):
             rows.append({"kl": kl, "missing": missing, "same": top == int(ids[0]), "lead": float(np.log(probabilities[0] / probabilities[1]))})
         floor = summary[name].get("cuda_versus_cpu")
         sequences[name] = {"prompt_tokens": summary[name]["prompt_tokens"], "kl_top20_mean": float(np.mean([r["kl"] for r in rows])),
+                           "largest_steps": [{"step": i, "kl": float(rows[i]["kl"])} for i in sorted(range(128), key=lambda i: -rows[i]["kl"])[:2]],
                            "floor_kl_top20_mean": floor and floor["kl_top20_mean"], "top1_agree": sum(r["same"] for r in rows) / 128,
                            "missing_ids": sum(r["missing"] for r in rows), "positions_with_lead_0.5": sum(r["lead"] >= .5 for r in rows),
                            "differs_at_lead_0.5": [{"step": i, "lead": round(r["lead"], 4)} for i, r in enumerate(rows) if r["lead"] >= .5 and not r["same"]]}

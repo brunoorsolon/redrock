@@ -2,7 +2,7 @@
 
 Status: **qualified at 131,072 tokens, for the exact setup below.** Redrock's Qwen4 engine runs the pinned model entirely on the 20 GB GeForce RTX 3080 in z20, apart from the n-gram table, which is mapped from disk. Every HTTP check passed, both numerical gates passed in two complete runs, and all three retrieval questions were right with a prompt filling 98.4% of the context. This covers one request at a time, temperature 0 and drafting off. It says nothing about coding quality, other settings or other cards.
 
-Measured on 2026-12-22, unattended, under [rules](#rules-set-before-the-runs) committed in `96bafb0` before the first model run. All 61 attempts, including the 7 marked failed, are in [attempts.json](qwen4-rtx3080/attempts.json); they used 33 minutes of the 4 hours allowed.
+Measured on 2026-12-22, unattended, which the owner [approved as evidence](https://github.com/brunoorsolon/redrock/issues/64#issuecomment-7958969044) with the limits, under [rules](#rules-set-before-the-runs) committed in `96bafb0` before the first model run. All 61 attempts, including the 7 marked failed, are in [attempts.json](qwen4-rtx3080/attempts.json); they used 33 minutes of the 4 hours allowed.
 
 ## Setup
 
@@ -10,7 +10,7 @@ Measured on 2026-12-22, unattended, under [rules](#rules-set-before-the-runs) co
 | --- | --- |
 | GPU | GeForce RTX 3080, 20,480 MiB, compute capability 8.6, 250 W limit, `GPU-81c383ac-6537-0a43-cf95-47a50b07d46c`; no display or other process on it |
 | Driver, CUDA | 620.85.02, CUDA 13.5 |
-| Host | Ryzen 7 7800X3D, 61.9 GiB RAM, 22.7 GiB swap (not allowed for the runs), 477 GB SATA SSD, Omarchy, kernel `7.3.10-4-omarchy` |
+| Host | Ryzen 7 7800X3D, 61.9 GiB RAM, 22.7 GiB swap (not allowed for the runs), 512 GB SATA SSD, Omarchy, kernel `7.3.10-4-omarchy` |
 | Redrock | `4152f98566f7e1689e74985fc371851a558466ad`. #43 and #65 should use this commit |
 | Engine | CUDA `86` candidate from #62, built at `080c5776cc07f76c303fd57ac9978b39483270e8` with GCC 16.2.1 and nvcc 13.5.37; SHA-256 `93c482d25525ee5a8136abcbbbb0c07f0327803fb1ed9bdc41fa9dc6f417b949`. Its source, tree `a23748f3fdb7739788e4018d68b7e5989252e600`, is the same at both commits |
 | HTTP adapter | built offline at `4152f98` for the CPU with GCC 16.2.1, on the pinned llama.cpp with the #29 tokenizer patch; SHA-256 `0588c447d71cfc5775fe0f421c9daf968f9f5fa6e02fbee2eee737c77e46ae9a` |
@@ -41,16 +41,16 @@ Redrock against llama.cpp, with exactly the same prompt token IDs. llama.cpp's f
 | ---: | ---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
 | 262,144 | 260,044 read (99.2%) | first one wrong, then stopped at the memory limit | not reached | 1,816 | 143.3 s | not reached | not reached | 19.22 |
 | 204,800 | 202,747 (99.0%) | 2 of 3 | wrong | 2,550 | 80 s | 0.98 s | 106.5 | 18.77 |
-| 196,608 | 194,522 (98.9%) | 2 of 3 | wrong | 2,585 | 75 s | 0.95 s | 107.2 | 18.76 |
+| 196,608 | 194,522 (98.9%) | 2 of 3 | wrong | 2,584 | 75 s | 0.95 s | 107.2 | 18.76 |
 | **131,072** | 129,017 (98.4%) | **3 of 3** | wrong | 2,840 | 45.4 s | 0.83 s | 113.8 | 17.26 |
 | 98,304 | 96,229 (97.9%) | 3 of 3 | wrong | 2,914 | 33.0 s | 0.78 s | 117.1 | 16.59 |
 | 32,768 | 30,695 (93.7%) | 3 of 3 | wrong | 3,105 | 9.9 s | 0.70 s | 126.3 | 15.27 |
 | *llama.cpp, 131,072* | 129,017 (98.4%) | 3 of 3 | wrong | 2,818 | 45.8 s | 0.30 s | 99.1 | 17.16 |
 
 - **Longest working context: 131,072 tokens**, the same as llama.cpp. It was run twice, with the same answers. Sizes between it and 196,608 were not tested, and 65,536 and 49,152 were not needed.
-- **Above that,** one plain retrieval question fails at each size, and it is the same question that fails in llama.cpp. At 204,800 the wrong answer is identical too.
-- **The add question** fails at every size here and in llama.cpp, so under the rules it does not decide. It is the only reason the runs at 131,072 and below are marked `failed` in `attempts.json`; their `retrieval_correct` is true.
-- **262,144** used a 1,536 MiB reserve and crossed the 19 GiB limit after 151 s. Its first answer was already wrong.
+- **Above that,** one plain retrieval question fails at 196,608 and at 204,800, each time the one that fails in llama.cpp. At 204,800 the wrong answer is identical too. At 262,144 the first question failed; llama.cpp could not load that size.
+- **The add question** fails at every size where it was reached, here and in llama.cpp, so under the rules it does not decide. It is the only reason the runs at 131,072 and below are marked `failed` in `attempts.json`; their `retrieval_correct` is true.
+- **262,144** ran with a 1,536 MiB reserve and crossed the 19 GiB limit after 151 s.
 
 ## Numerical comparison
 
@@ -64,9 +64,9 @@ The same 24 sequences of 128 steps as #67, with its prompt and answer token IDs,
 | Same top token | reported | 96.7% | 96.4% | 95.9% |
 
 - **Both gates pass.** By these measures Redrock is as close to llama.cpp's CUDA run as llama.cpp's own CPU run is. The frozen T1 gate, which allows no difference at all, fails, as it does for llama.cpp's own two backends.
-- **Largest single steps** in the first run: 2.95 nats in `chat-ja`, where llama.cpp's CPU run is 2.17 away as well, and 2.17 nats in `chat-fr`, where it is only 0.09 away. All others are below 0.9.
+- **Largest single steps** in the first run: 2.95 nats in `chat-ja`, where llama.cpp's CPU run is 2.17 away as well, and 2.17 nats in `chat-fr`, where it is only 0.09 away. All others are below 0.9. The second run's largest are the same two steps, at 3.10 and 2.07, and then 1.32.
 - **The 85,888-token sequence** (`text-84k`, not gated): mean KL 0.0532 and 95.3% the same top token, in line with the 36,736-token one (0.0553; llama.cpp's own floor there is 0.0586).
-- **The engine is not bit-for-bit repeatable.** Only 4 of the 24 sequences gave identical figures twice. The mean difference between the two runs is 0.0048 nats, about a fifth of the floor, with a largest step of 0.52, and 35 of 3,072 top tokens changed. llama.cpp's CUDA run repeated exactly in #67. The cause was not established. Temperature 0 therefore does not guarantee the same answer every time.
+- **The engine is not bit-for-bit repeatable.** Only 4 of the 24 sequences gave identical figures twice. The mean difference between the two runs is 0.0048 nats, about a fifth of the floor, with a largest step of 0.52, and 35 of 3,072 top tokens changed. llama.cpp's CUDA run repeated exactly in #67, on the three sequences tried. The cause was not established. Temperature 0 therefore does not guarantee the same answer every time.
 
 Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-rtx3080/score-repeat.json).
 
@@ -76,13 +76,13 @@ Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-r
 | --- | ---: | ---: |
 | Short answer, 256 tokens | 141 to 142 tokens/s | 117.3 tokens/s |
 | First token, 40-token prompt | 0.07 s; 0.12 s for the first request | 0.11 s; 0.28 s for the first request |
-| Startup, files in memory | 1.4 s | 1.8 s |
+| Startup, files in memory | 1.4 s; 3.1 to 9.1 s when they were probably only partly there | 1.8 s |
 | Startup, files evicted from memory | 28.1 s | 30.3 s |
 | Peak GPU memory | 17.26 GiB | 17.16 GiB at 131,072 |
 | Peak private process memory, adapter and engine | 1.35 GiB | at most 1.4 GiB, any size |
 
-- **The first answer after a cold start is slow:** 8.8 tokens/s and 2.6 s to the first token, then 142 tokens/s. By then only the n-gram table is still to be read from the SSD.
-- **System memory:** the resident size reached 40 GiB at 131,072 tokens and 42.8 GiB at most, nearly all of it mapped model files that the system can drop. The largest total charged to an attempt, including file cache, was 34.0 GiB, in a cold start. Available memory never fell below 48.5 GiB.
+- **The first answer after a cold start is slow:** 8.8 tokens/s and 2.6 s to the first token, then 142 tokens/s. The earlier cold start at 8,192 tokens was slower: 7.7 tokens/s and 6.2 s. By then only the n-gram table is still to be read from the SSD.
+- **System memory:** the resident size reached 40 GiB at 131,072 tokens and 42.8 GiB at most, nearly all of it mapped model files that the system can drop. The largest total charged to an attempt, including file cache, was 34.0 GiB, in the cold start at 8,192 tokens, and 32.9 GiB in the one at 131,072. Available memory never fell below 48.4 GiB.
 - Decode speeds are the engine's own; the HTTP figures for the 256-token answers agree within 1%. Another project used the CPU at times, and each attempt records the system load.
 
 ## Limitations
@@ -94,7 +94,7 @@ Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-r
 
 ## Repeat
 
-Build the engine as in the [README](../../README.md#build-a-new-candidate). CUDA builds are not byte-for-byte reproducible, so a new build needs these checks again. [build-adapter.sh](qwen4-rtx3080/build-adapter.sh) builds the adapter offline from a checkout and a llama.cpp copy with the [#29 patch](../../UPSTREAM.md#qwen4-tokenizer-backport-issue-29). Then, for example:
+Build the engine as in the [README](../../README.md#build-a-new-candidate). CUDA builds are not byte-for-byte reproducible, so a new build needs these checks again. [build-adapter.sh](qwen4-rtx3080/build-adapter.sh) builds the adapter offline: copy it into a new folder that holds, as `source/llama.cpp`, the llama.cpp copy with the [#29 patch](../../UPSTREAM.md#qwen4-tokenizer-backport-issue-29), and pass it the checkout. Then, for example:
 
 ```sh
 python3 docs/qualification/qwen4-rtx3080/run.py functional --ctx 131072 --label functional-131072 \
@@ -102,13 +102,15 @@ python3 docs/qualification/qwen4-rtx3080/run.py functional --ctx 131072 --label 
   --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --out /path/to/new-evidence
 ```
 
-The other modes are described at the top of [run.py](qwen4-rtx3080/run.py). After the last model run it gained only `collect`, the comparison between repeats in `score`, and no change to how anything is run or judged. The full logs are on z20 in `~/.local/share/redrock/evidence-64`, with their SHA-256 values in `attempts.json`.
+The other modes are described at the top of [run.py](qwen4-rtx3080/run.py). After the last model run it gained only `collect` and more detail in `score`: the largest steps and the comparison between repeats. How anything is run or judged did not change. The full logs are on z20 in `~/.local/share/redrock/evidence-64`, with their SHA-256 values in `attempts.json`.
 
 ## Rules set before the runs
 
 **Setup under test:** the CUDA `86` engine from #62 (`qwen4-cuda86-080c577`, SHA-256 `93c482d25525ee5a8136abcbbbb0c07f0327803fb1ed9bdc41fa9dc6f417b949`), the HTTP adapter built from `4152f98566f7e1689e74985fc371851a558466ad` on the #29 tokenizer source, and #67's model files. Drafting off (`--no-draft --lookup 0 --window 1`) as in the control, FP16 KV, one request at a time, temperature 0, `--vram-reserve-mib 1536` so that the engine, which otherwise fills the card, stays under the GPU limit.
 
-**Changed after the first long run:** the reserve is 2048 MiB. With 1536 the engine reached 19.22 GiB at 262,144 tokens, above the limit. That size had already failed on a wrong retrieval answer, so it was not repeated. No rule below changed.
+**Changed after the first long run:** the reserve is 2048 MiB. With 1536 the engine reached 19.22 GiB at 262,144 tokens, above the limit. That size had already failed on a wrong retrieval answer, so it was not repeated. The very first attempt, `speed-8192-cold`, also had 1536.
+
+**Changed after the first attempt:** its second and third answers reused 39 of their 40 prompt tokens although reuse was switched off in the request. From then on, the speed runs and the long-context questions without reuse send an unrelated request first (`fresh()` in `run.py`, commit `0943bd3`). The first attempt's speeds are therefore not used above, except for its cold first answer. No rule below changed.
 
 **Limits, approved by the owner on 2026-12-22:** 19 GiB of GPU memory, 44 GiB of process memory without swap, at least 8 GiB of system memory available, 30 minutes per attempt, 4 hours in total, unattended. Every attempt is recorded, including failures.
 
