@@ -501,16 +501,20 @@ if(STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP)
     target_compile_definitions(strata_prefill PRIVATE STRATA_HIPBLASLT_AVAILABLE=1)
     target_link_libraries(strata_prefill PRIVATE roc::hipblaslt)
 
-    add_executable(tune_hipblaslt ../terminal/tools/hip/tune_hipblaslt.cpp)
-    target_link_libraries(tune_hipblaslt PRIVATE hip::host roc::hipblas roc::hipblaslt)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../terminal/tools/hip/tune_hipblaslt.cpp")   # Redrock #62: not in the imported directory
+      add_executable(tune_hipblaslt ../terminal/tools/hip/tune_hipblaslt.cpp)
+      target_link_libraries(tune_hipblaslt PRIVATE hip::host roc::hipblas roc::hipblaslt)
+    endif()
   endif()
   if(STRATA_ENABLE_HIP AND STRATA_ROCBLAS_AVAILABLE)
     # the prompt path's rocBLAS solution table (STRATA_ROCBLAS_TUNING; tools/hip/tune_rocblas makes one)
     target_compile_definitions(strata_prefill PRIVATE STRATA_ROCBLAS_AVAILABLE=1)
     target_link_libraries(strata_prefill PRIVATE roc::rocblas)
 
-    add_executable(tune_rocblas ../terminal/tools/hip/tune_rocblas.cpp)
-    target_link_libraries(tune_rocblas PRIVATE hip::host roc::rocblas)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../terminal/tools/hip/tune_rocblas.cpp")   # Redrock #62: not in the imported directory
+      add_executable(tune_rocblas ../terminal/tools/hip/tune_rocblas.cpp)
+      target_link_libraries(tune_rocblas PRIVATE hip::host roc::rocblas)
+    endif()
   endif()
 
   # the prompt path's K/V append under KV streaming, both ways (the kernel's own stores to the host copy against the
