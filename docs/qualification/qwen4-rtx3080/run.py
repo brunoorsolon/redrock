@@ -103,6 +103,14 @@ class Server(Tree, control.Server):
         self.record["requests_finished"] = len(drafts)
         require(drafts and set(drafts) == {("0", "0")}, f"drafting is not provably off: {set(drafts)}")
 
+    def fresh(self, body):
+        """A request that reads its whole prompt. The adapter ignores cache_prompt false and the engine always reuses what
+        matches, so an unrelated request goes first; only the chat template's opening may then be reused."""
+        self.chat({**READY, "max_tokens": 1})
+        result = self.chat(body)
+        require(result["engine_timings"]["cache_n"] < 16, f"{result['engine_timings']['cache_n']} prompt tokens were reused")
+        return result
+
     def deltas(self, body):
         """Every streamed delta that carries text, in order, as (field, text)."""
         with urlopen(Request(self.url + "/v1/chat/completions", json.dumps({**body, "stream": True}).encode(),
@@ -248,7 +256,7 @@ def long_context(args):
             results = server.record["with_prompt_cache" if cached else "without_prompt_cache"] = []
             for index, query in enumerate(fixtures.probe_queries(fixture, count)):
                 prompt, ids = server.render(body(texts[query["name"]]))
-                result = server.chat({**body(texts[query["name"]]), "cache_prompt": cached})
+                result = (server.chat if cached else server.fresh)({**body(texts[query["name"]]), "cache_prompt": cached})
                 same = reference and reference["without_prompt_cache"][index]["prompt_ids_sha256"] == control.ids_digest(ids)
                 result.update(name=query["name"], expected=query["answer"], prompt_sha256=control.digest(prompt), prompt_tokens=len(ids),
                               prompt_ids_sha256=control.ids_digest(ids), same_token_ids_as_control=same, correct=answer(result) == query["answer"])
@@ -272,7 +280,7 @@ def speed(args):
     with Server(args, args.label, args.ctx) as server:
         server.record["storage"] = "cold: both model files evicted from the page cache" if args.cold else "warm page cache, not controlled"
         server.ready()
-        server.record["runs"] = [server.chat({**COUNT, "max_tokens": 256}) for _ in range(3)]
+        server.record["runs"] = [server.fresh({**COUNT, "max_tokens": 256}) for _ in range(3)]
         server.finish()
 
 
