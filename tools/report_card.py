@@ -30,6 +30,8 @@ def collect(attempts, rules):
     counted, extra, voided = {}, [], []
     for attempt in sorted(attempts, key=lambda a: a["started"]):
         if "void" in attempt:
+            if not attempt["void"]:
+                raise SystemExit(f"{attempt['label']}: a void attempt needs a reason")
             voided.append(attempt)
             continue
         for entry in attempt.get("scored", []):
@@ -93,7 +95,7 @@ def render(card, attempts, rules):
     # Larger sizes may have fewer runs than the scored one, so the line below says how many there were.
     whole = [(size, min(n for _, n in answers.values())) for size, answers, *_ in rows
              if all(passes == n >= (runs if size == rules["context"] else 1) for passes, n in answers.values())]
-    meets = "yes" if minimum(counted, rules) else "no" if letter else "not known yet, runs are missing"
+    meets = "yes" if minimum(counted, rules) else "no" if letter else "not shown, runs are missing"
     missing = sum(runs - done for _, done in results.values())
     lines = [f"# {card['title']}", "",
              f"**Grade {letter}: {total:.1f} of {everything} points.**" if letter else
@@ -131,18 +133,19 @@ def render(card, attempts, rules):
             lines.append(f"- **Short prompt** at {a['context']:,} tokens of context, 256 tokens generated each time: {speeds} tokens/s.")
     coding = [a for a in attempts if "harness" in a and "scored" in a and "void" not in a]
     if coding:
-        lines += ["", "## Coding runs", "", "| Task | Seed | Result | Time | Turns / tool calls | Generated tokens | Largest context used |",
-                  "| --- | ---: | --- | ---: | ---: | ---: | ---: |"]
+        lines += ["", "## Coding runs", "", "| Task | Context | Seed | Result | Time | Turns / tool calls | Generated tokens | Largest context used |",
+                  "| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |"]
         for a in sorted(coding, key=lambda a: (AREAS["Coding"].index(a["scored"][0]["test"]), a["scored"][0]["seed"], a["started"])):
             h, e = a["harness"], a["scored"][0]
-            lines.append(f"| `{e['test']}` | {e['seed']} | {'passed' if e['passed'] else 'failed'} | {h['wall_s']} s | {h['assistant_turns']} / {h['tool_calls']} | "
+            other = "" if e["context"] == rules["context"] and counted.get((e["test"], e["context"], e["seed"])) is e else ", not counted"
+            lines.append(f"| `{e['test']}` | {e['context']:,} | {e['seed']} | {'passed' if e['passed'] else 'failed'}{other} | {h['wall_s']} s | {h['assistant_turns']} / {h['tool_calls']} | "
                          f"{h['output_tokens']:,} | {h['peak_context_tokens']:,} |")
     lines += ["", "## Everything that did not pass", ""]
     failed = [f"- `{test}` at {context:,}, seed {seed}: {why(entry, attempts)}" for (test, context, seed), entry in counted.items() if not entry["passed"]]
     # A judge's "no" is already listed above as the result of its test.
     failed += [f"- `{a['label']}` failed as a whole: {a.get('failure') or a['outcome']}" for a in attempts
-               if a["outcome"] != "passed" and "void" not in a and not a.get("failure", "").startswith("RuntimeError: task not passed")]
-    failed += [f"- `{a['label']}` does not count: {a['void']}" for a in voided]
+               if a["outcome"] != "passed" and "void" not in a and not (a.get("scored") and a.get("failure", "").startswith("RuntimeError: task not passed"))]
+    failed += [f"- `{a['label']}` does not count: {a['void']}" + "".join(f"; `{e['test']}` seed {e['seed']} {'passed' if e['passed'] else 'failed'}" for e in a.get("scored", [])) for a in voided]
     failed += [f"- `{label}` ran `{e['test']}` again or with another seed at {e['context']:,}, seed {e['seed']}: {'passed' if e['passed'] else 'failed'}, not counted" for label, e in extra]
     lines += failed or ["Nothing."]
     lines += ["", "## Engine correctness", "", card["engine_correctness"], "", "## What was tested", "", "| Item | Value |", "| --- | --- |"]

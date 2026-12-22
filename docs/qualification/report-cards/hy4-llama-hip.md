@@ -48,26 +48,26 @@ Only the scored size earns points. Cells show answers right out of runs.
 
 ## Coding runs
 
-| Task | Seed | Result | Time | Turns / tool calls | Generated tokens | Largest context used |
-| --- | ---: | --- | ---: | ---: | ---: | ---: |
-| `bugfix` | 7 | passed | 121 s | 6 / 13 | 1,950 | 4,771 |
-| `bugfix` | 8 | passed | 117 s | 6 / 13 | 1,771 | 4,589 |
-| `bugfix` | 9 | passed | 81 s | 7 / 13 | 1,210 | 3,991 |
-| `md-toc` | 7 | passed | 701 s | 9 / 8 | 12,497 | 14,469 |
-| `md-toc` | 8 | passed | 697 s | 14 / 13 | 12,251 | 14,697 |
-| `md-toc` | 9 | passed | 688 s | 12 / 11 | 11,895 | 15,382 |
-| `kvstore` | 7 | passed | 807 s | 11 / 10 | 13,962 | 16,932 |
-| `kvstore` | 8 | passed | 581 s | 14 / 13 | 9,956 | 12,976 |
-| `kvstore` | 9 | failed | 481 s | 9 / 8 | 8,551 | 10,354 |
-| `investigate` | 7 | passed | 439 s | 18 / 23 | 5,876 | 29,837 |
-| `investigate` | 8 | passed | 660 s | 15 / 19 | 9,474 | 31,680 |
-| `investigate` | 9 | passed | 373 s | 18 / 22 | 5,722 | 16,881 |
-| `trap` | 7 | passed | 670 s | 12 / 20 | 11,611 | 15,229 |
-| `trap` | 8 | passed | 387 s | 11 / 16 | 6,597 | 9,888 |
-| `trap` | 9 | passed | 409 s | 12 / 21 | 7,034 | 10,430 |
-| `long-session` | 7 | passed | 385 s | 10 / 17 | 1,742 | 78,107 |
-| `long-session` | 8 | passed | 357 s | 15 / 14 | 1,283 | 77,708 |
-| `long-session` | 9 | passed | 346 s | 6 / 12 | 1,289 | 77,440 |
+| Task | Context | Seed | Result | Time | Turns / tool calls | Generated tokens | Largest context used |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| `bugfix` | 98,304 | 7 | passed | 121 s | 6 / 13 | 1,950 | 4,771 |
+| `bugfix` | 98,304 | 8 | passed | 117 s | 6 / 13 | 1,771 | 4,589 |
+| `bugfix` | 98,304 | 9 | passed | 81 s | 7 / 13 | 1,210 | 3,991 |
+| `md-toc` | 98,304 | 7 | passed | 701 s | 9 / 8 | 12,497 | 14,469 |
+| `md-toc` | 98,304 | 8 | passed | 697 s | 14 / 13 | 12,251 | 14,697 |
+| `md-toc` | 98,304 | 9 | passed | 688 s | 12 / 11 | 11,895 | 15,382 |
+| `kvstore` | 98,304 | 7 | passed | 807 s | 11 / 10 | 13,962 | 16,932 |
+| `kvstore` | 98,304 | 8 | passed | 581 s | 14 / 13 | 9,956 | 12,976 |
+| `kvstore` | 98,304 | 9 | failed | 481 s | 9 / 8 | 8,551 | 10,354 |
+| `investigate` | 98,304 | 7 | passed | 439 s | 18 / 23 | 5,876 | 29,837 |
+| `investigate` | 98,304 | 8 | passed | 660 s | 15 / 19 | 9,474 | 31,680 |
+| `investigate` | 98,304 | 9 | passed | 373 s | 18 / 22 | 5,722 | 16,881 |
+| `trap` | 98,304 | 7 | passed | 670 s | 12 / 20 | 11,611 | 15,229 |
+| `trap` | 98,304 | 8 | passed | 387 s | 11 / 16 | 6,597 | 9,888 |
+| `trap` | 98,304 | 9 | passed | 409 s | 12 / 21 | 7,034 | 10,430 |
+| `long-session` | 98,304 | 7 | passed | 385 s | 10 / 17 | 1,742 | 78,107 |
+| `long-session` | 98,304 | 8 | passed | 357 s | 15 / 14 | 1,283 | 77,708 |
+| `long-session` | 98,304 | 9 | passed | 346 s | 6 / 12 | 1,289 | 77,440 |
 
 ## Everything that did not pass
 
@@ -94,7 +94,7 @@ This is the reference engine itself, so T1 and T2 do not apply to it. Its GPU an
 
 ## Notes
 
-- The failed `kvstore` run is a real bug in the server the model wrote. It refuses a value above 1 MiB without reading it first and closes the connection, so the client often gets a broken pipe instead of the 413 the task asks for. The judge printed that error where its result should be, which is why the entry reads "unreadable". Judged again ten times after the grading, the same server passed five times and failed five times. The other two Hy4 servers and all three Qwen4 servers read the value first and passed three times out of three. The first result counts, so it stays a failure.
+- The failed `kvstore` run is a real bug in the server the model wrote. It refuses a value above 1 MiB without reading it first and closes the connection, so the client often gets a broken pipe instead of the 413 the task asks for. The judge printed that error where its result should be, which is why the entry reads "unreadable". Judged again ten times after the grading, the same server passed five times and failed five times ([output](hy4-llama-hip/kvstore-judged-again.txt)). The other two Hy4 servers and all three Qwen4 servers read the value first and passed three times out of three. The first result counts, so it stays a failure.
 - The sizes above 98,304 tokens have one run per question, so they show that the model can do it, not how often.
 - The memory charged to an attempt, file cache included, reached the 72 GiB limit in some attempts. The kernel then drops cache, and no attempt was stopped for it. The server itself held at most 62.7 GiB.
 - Do not rank the two models by these cards. This card and the [Qwen4 card](qwen4-llama-hip.md) differ by one failed coding run in 18.

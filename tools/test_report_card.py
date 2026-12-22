@@ -46,11 +46,11 @@ class ReportCardTests(unittest.TestCase):
         text = report_card.render(CARD, [attempt(t, 7, True) for t in report_card.AREAS["Long context"]], RULES)
         self.assertIn("| 98,304 | 1 of 1, 2 missing |", text)
         self.assertIn("right:** none of the tested sizes", text)
-        self.assertIn("minimum:** not known yet", text)
+        self.assertIn("minimum:** not shown", text)
 
     def test_other_seeds_never_count(self):
         text = report_card.render(CARD, [attempt(t, s, True, 131072) for t in report_card.AREAS["Long context"] for s in (1, 2, 3)], RULES)
-        self.assertIn("minimum:** not known yet", text)
+        self.assertIn("minimum:** not shown", text)
         self.assertIn("right:** none of the tested sizes", text)
         self.assertIn("at 131,072, seed 1: passed, not counted", text)
 
@@ -68,10 +68,18 @@ class ReportCardTests(unittest.TestCase):
     def test_a_void_attempt_is_listed_and_can_be_replaced(self):
         void = attempt("trap", 7, False, void="the host lost power", started="2025-12-31T00:00:00Z", label="power")
         self.assertEqual(self.grade([void, *full()])[1:], (100, "A"))
-        self.assertIn("`power` does not count: the host lost power", report_card.render(CARD, [void, *full()], RULES))
+        self.assertIn("`power` does not count: the host lost power; `trap` seed 7 failed", report_card.render(CARD, [void, *full()], RULES))
         peaks = [attempt("retrieval-10", 7, True, peak_bytes={"device_vram": gib * report_card.GIB, "available_lowest": 0}) for gib in (30, 16)]
         peaks[0]["void"] = "the host lost power"
         self.assertEqual(report_card.contexts(report_card.collect(peaks, RULES)[0], peaks)[0][5], 16)
+        with self.assertRaises(SystemExit):
+            report_card.collect([{**void, "void": ""}], RULES)
+
+    def test_coding_runs_that_earn_nothing_say_so(self):
+        harness = {"wall_s": 1, "assistant_turns": 1, "tool_calls": 1, "output_tokens": 1, "peak_context_tokens": 1}
+        text = report_card.render(CARD, full()[3:] + [attempt("bugfix", 7, True, harness=harness), attempt("trap", 7, True, 131072, harness=harness)], RULES)
+        self.assertIn("| `bugfix` | 98,304 | 7 | passed |", text)
+        self.assertIn("| `trap` | 131,072 | 7 | passed, not counted |", text)
 
     def test_other_context_sizes_earn_nothing_but_can_meet_the_minimum(self):
         wrong = {("retrieval-use", 7), ("retrieval-use", 8)}

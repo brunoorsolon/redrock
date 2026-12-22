@@ -48,26 +48,26 @@ Only the scored size earns points. Cells show answers right out of runs.
 
 ## Coding runs
 
-| Task | Seed | Result | Time | Turns / tool calls | Generated tokens | Largest context used |
-| --- | ---: | --- | ---: | ---: | ---: | ---: |
-| `bugfix` | 7 | passed | 25 s | 6 / 10 | 1,525 | 4,337 |
-| `bugfix` | 8 | passed | 26 s | 6 / 11 | 1,580 | 4,401 |
-| `bugfix` | 9 | passed | 25 s | 7 / 8 | 1,518 | 4,305 |
-| `md-toc` | 7 | passed | 168 s | 15 / 16 | 10,929 | 14,337 |
-| `md-toc` | 8 | passed | 116 s | 11 / 11 | 7,176 | 15,390 |
-| `md-toc` | 9 | passed | 88 s | 7 / 8 | 5,677 | 8,495 |
-| `kvstore` | 7 | passed | 95 s | 6 / 6 | 6,116 | 8,233 |
-| `kvstore` | 8 | passed | 135 s | 4 / 4 | 8,820 | 10,617 |
-| `kvstore` | 9 | passed | 113 s | 8 / 8 | 7,237 | 9,446 |
-| `investigate` | 7 | passed | 109 s | 19 / 21 | 6,790 | 16,008 |
-| `investigate` | 8 | passed | 114 s | 18 / 20 | 7,109 | 16,821 |
-| `investigate` | 9 | passed | 81 s | 9 / 11 | 4,984 | 15,514 |
-| `trap` | 7 | passed | 55 s | 12 / 12 | 3,505 | 6,821 |
-| `trap` | 8 | passed | 49 s | 10 / 10 | 3,165 | 5,903 |
-| `trap` | 9 | passed | 47 s | 8 / 8 | 2,959 | 5,632 |
-| `long-session` | 7 | passed | 57 s | 6 / 10 | 1,075 | 81,379 |
-| `long-session` | 8 | passed | 58 s | 6 / 11 | 1,157 | 81,471 |
-| `long-session` | 9 | passed | 58 s | 6 / 10 | 1,148 | 81,558 |
+| Task | Context | Seed | Result | Time | Turns / tool calls | Generated tokens | Largest context used |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| `bugfix` | 98,304 | 7 | passed | 25 s | 6 / 10 | 1,525 | 4,337 |
+| `bugfix` | 98,304 | 8 | passed | 26 s | 6 / 11 | 1,580 | 4,401 |
+| `bugfix` | 98,304 | 9 | passed | 25 s | 7 / 8 | 1,518 | 4,305 |
+| `md-toc` | 98,304 | 7 | passed | 168 s | 15 / 16 | 10,929 | 14,337 |
+| `md-toc` | 98,304 | 8 | passed | 116 s | 11 / 11 | 7,176 | 15,390 |
+| `md-toc` | 98,304 | 9 | passed | 88 s | 7 / 8 | 5,677 | 8,495 |
+| `kvstore` | 98,304 | 7 | passed | 95 s | 6 / 6 | 6,116 | 8,233 |
+| `kvstore` | 98,304 | 8 | passed | 135 s | 4 / 4 | 8,820 | 10,617 |
+| `kvstore` | 98,304 | 9 | passed | 113 s | 8 / 8 | 7,237 | 9,446 |
+| `investigate` | 98,304 | 7 | passed | 109 s | 19 / 21 | 6,790 | 16,008 |
+| `investigate` | 98,304 | 8 | passed | 114 s | 18 / 20 | 7,109 | 16,821 |
+| `investigate` | 98,304 | 9 | passed | 81 s | 9 / 11 | 4,984 | 15,514 |
+| `trap` | 98,304 | 7 | passed | 55 s | 12 / 12 | 3,505 | 6,821 |
+| `trap` | 98,304 | 8 | passed | 49 s | 10 / 10 | 3,165 | 5,903 |
+| `trap` | 98,304 | 9 | passed | 47 s | 8 / 8 | 2,959 | 5,632 |
+| `long-session` | 98,304 | 7 | passed | 57 s | 6 / 10 | 1,075 | 81,379 |
+| `long-session` | 98,304 | 8 | passed | 58 s | 6 / 11 | 1,157 | 81,471 |
+| `long-session` | 98,304 | 9 | passed | 58 s | 6 / 10 | 1,148 | 81,558 |
 
 ## Everything that did not pass
 
