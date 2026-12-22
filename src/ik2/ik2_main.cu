@@ -25,6 +25,7 @@
 #include "ik2_cpu.hpp"
 #include "ik2_cpu_deep.hpp"
 #include "ik2_draft.hpp"
+#include "ik2_fatal.hpp"
 #include "ik2_kernels.cuh"
 #include "strata/artifact/gguf_reader.hpp"
 
@@ -102,33 +103,12 @@ static inline cudaError_t cudaMemAdvise_compat(const void* devPtr, size_t count,
 namespace {
 
 namespace k = ik2::k;
+using ik2::die;
 #ifdef STRATA_USE_HIP
 constexpr int kExpertMmaDefault = 0;   // AMD: direct row dots avoid the CUDA-fragment shuffle emulation.
 #else
 constexpr int kExpertMmaDefault = 1;
 #endif
-
-#define CU(x)                                                                                              \
-    do {                                                                                                   \
-        cudaError_t e_ = (x);                                                                              \
-        if (e_ != cudaSuccess) {                                                                           \
-            std::fprintf(stderr, "strata-ik2: %s: %s (%s:%d)\n", #x, cudaGetErrorString(e_), __FILE__, __LINE__); \
-            std::exit(1);                                                                                  \
-        }                                                                                                  \
-    } while (0)
-#define CB(x)                                                                                              \
-    do {                                                                                                   \
-        cublasStatus_t e_ = (x);                                                                           \
-        if (e_ != CUBLAS_STATUS_SUCCESS) {                                                                 \
-            std::fprintf(stderr, "strata-ik2: %s: cuBLAS status %d (line %d)\n", #x, (int) e_, __LINE__);    \
-            std::exit(1);                                                                                  \
-        }                                                                                                  \
-    } while (0)
-
-[[noreturn]] void die(const std::string& m) {
-    std::fprintf(stderr, "strata-ik2: %s\n", m.c_str());
-    std::exit(1);
-}
 
 std::string fmt_gib(size_t b) {
     char m[32];
