@@ -2,12 +2,12 @@
 
 Status: **working control, but unqualified for coding by the frozen rule: no context size passes.** Unmodified upstream llama.cpp runs a 118 GiB Hy4-Flash file on the Radeon AI PRO R9700, with the experts in system memory and the Engram table read from disk by row. All three coding tasks, the tool call, recovery after a cancelled request and prompt reuse work. The long-context fixture fails at every size: at 761,856 tokens one prompt takes longer than the approved hour, and at the four standard sizes its last question (retrieve three seals and add three numbers, with reasoning off) is wrong each time. This is the reference for [#42](https://github.com/brunoorsolon/redrock/issues/42). It says nothing about Redrock's own engine.
 
-Measured on 2026-12-22. All 80 attempts, including the 12 that did not pass, are in [attempts.json](hy4-hip-control/attempts.json).
+Measured on 2026-12-22. All 81 attempts, including the 12 that did not pass, are in [attempts.json](hy4-hip-control/attempts.json).
 
 ## What #42 needs to know
 
 - **What the verdict means.** The rule asks its long-context questions with reasoning off, while the models are used with reasoning on. The Qwen4 controls fail the same question ([HIP](qwen4-hip-control.md), [CUDA](qwen4-cuda-control.md)), and Qwen4 answered it correctly with reasoning on in an ungraded CUDA run. Hy4 was not tried that way here. [#76](https://github.com/brunoorsolon/redrock/issues/76) replaces the yes/no verdict with a graded report. This record stays under version 1 of the protocol.
-- **Hy4 does not fail exactly like Qwen4.** It also returns wrong seals, not only wrong sums, and it misses one single-record question at 131,072 tokens.
+- **Hy4 fails in other places than Qwen4.** Both get the combined question wrong at every size where it was asked, usually with wrong seals and not only a wrong sum. In the single-record questions, Qwen4 on HIP is right up to 131,072 tokens and misses some at larger sizes. Hy4 misses one at 131,072 and is right at 98,304, 196,608 and 262,144.
 - **Use `reasoning_effort: high` for the coding tasks.** The template refuses the protocol's `medium`. The owner [chose `high`](https://github.com/brunoorsolon/redrock/issues/32#issuecomment-7946201015), the template's default, before the runs.
 - **Send `no_think` to turn reasoning off.** The template accepts only `high` and `no_think`. The pinned server drops the protocol's `none`, and the template then falls back to `high`: reasoning would be on without any error. The runner sends `no_think` wherever the protocol says `none`, and each record says so.
 - **Use the same grading image**, ID `b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340`.
@@ -21,7 +21,7 @@ Measured on 2026-12-22. All 80 attempts, including the 12 that did not pass, are
 | llama.cpp | the [#26 build](llama-reference.md), tag `b13520`, commit `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9`. `verify` passed before and after the runs with no build difference and no host library drift, so its record also identifies the ROCm libraries |
 | Model | `Hy4-flash-220B-A12B-v1.0-Q2_K_XL.gguf`, 127,163,830,848 bytes, SHA-256 `d01500e26d1684afb05fd6a88b7ce08fed48529a6fa784df03c21215b89a498f`, checked after the download |
 | Source and license | `Serveurperso/Hy4-flash-GGUF` at `464fd7168644641a12baba1bba812bb30ae959e4`; Tencent Hy License v1.0 |
-| Tokenizer and template | embedded in the file; 120,832 token IDs; template SHA-256 `7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a` as the server reports it |
+| Tokenizer and template | embedded in the file; 120,832 token IDs; template SHA-256 `7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a` as the server reports it, which is not the hash of the raw string in the file |
 | Placement | all layers on the GPU, routed experts in pinned system memory (`--cpu-moe --load-mode none`) with a cache of them on the GPU (`--moe-cache-mib`), Engram table read by row from the mapped file, FP16 KV, one slot |
 | Drafting | off (`--spec-type none`). The file has no multi-token-prediction block |
 | Sampling | temperature 0 and reasoning off; the coding tasks use temperature 0.6, top-k 20, top-p 0.95, seed 7 and `high` |
@@ -32,11 +32,12 @@ The owner [authorized the input, the use of the card and the limits](https://git
 
 The [feasibility record](../HY4_HIP_FEASIBILITY.md) proposes an SQ-64 `.strata` pack with a separate Engram-Q8 shard for Redrock. This control cannot read those, so #42 compares two different quantizations of the same model.
 
-| Part | This control | Size |
-| --- | --- | ---: |
-| Routed experts | Q3_K (down) and Q2_K (gate and up), with an importance matrix | 50.09 GiB |
-| Engram table | Q8_0 | 62.70 GiB |
-| Everything else | mostly Q6_K | 5.6 GiB |
+| Part | This control: one GGUF file | Proposed Redrock input: two `.strata` files |
+| --- | --- | --- |
+| Routed experts | Q3_K (down) and Q2_K (gate and up) for every expert, with an importance matrix; 50.09 GiB | a mix chosen per expert: 10,496 with S2_K gate/up and S3_K down, 7,216 all S3_K, 3,280 all S4_K |
+| Engram table | Q8_0; 62.70 GiB | int8 with an FP32 scale per row; 67,584,905,216 bytes |
+| Everything else | mostly Q6_K; 5.6 GiB | in the trunk file, 62,030,467,072 bytes with the experts |
+| SHA-256 | `d01500e2…a498f`, as above, checked here | trunk `b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2`, Engram `ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1`; the publisher's values, neither file was downloaded |
 
 Do not attribute a difference in answers, speed or memory between the two to the engine alone. The numerical T1 and T2 comparisons need the same weights on both sides, so they do not apply between this file and the pack.
 
@@ -46,21 +47,24 @@ The feasibility record expected at least 12.5 GiB of the weights not to fit in m
 
 ## Context
 
-The largest size that loads within 28 GiB, in steps of 8,192, is 802,816 tokens; 811,008 crossed the limit. An attempt there was stopped after 151,566 prompt tokens, because the speeds measured so far projected 59.6 minutes for the prompt alone. The ladder's first size was then set to 761,856, the largest projected to finish with 5% of the time to spare. That projection was too optimistic: the prompt reached 95% when the hour was up, and would have needed about 63 minutes.
+The largest size that loads within 28 GiB, in steps of 8,192, is 802,816 tokens; 811,008 crossed the limit. An attempt there was stopped after 157,710 prompt tokens, because the speeds measured so far projected 59.6 minutes for the prompt alone. The ladder's first size was then set to 761,856, the largest projected to finish with 5% of the time to spare. That projection was too optimistic: the prompt reached 95% when the hour was up, and at its last speed the prompt alone would have needed about 64 minutes.
+
+**What this leaves open:** sizes between 262,144 and 761,856 were not tried, because the protocol goes from the first size straight to the standard ones. So the largest size that finishes a prompt within the hour is not known. It would not change the verdict for the sizes tried, but one of the untried sizes could in principle have passed.
 
 | Context | Longest prompt | Retrieval | Retrieve and add | Prompt tokens/s, engine | First token, HTTP | First token with prompt reused, HTTP | Decode tokens/s, engine / HTTP | Expert cache, GiB | Peak GPU GiB |
 | ---: | ---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 761,856 | 759,808 (99.7%) | no answer | not asked | 202 at 95% | over 60 min | – | – | 1 | 27.96 |
 | 262,144 | 260,093 (99.2%) | 3 of 3 | wrong | 299 | 14.5 min | 0.77 s | 8.1 / 8.1 | 10 | 25.63 |
 | 196,608 | 194,544 (99.0%) | 3 of 3 | wrong | 319 | 10.2 min | 0.51 s | 9.7 / 9.7 | 12 | 24.84 |
-| 131,072 | 129,006 (98.4%) | 2 of 3 | wrong | 335 | 6.4 min | 0.52 s | 12.5 / 12.5 | 14 | 24.93 |
+| 131,072 | 129,006 (98.4%) | 2 of 3 | wrong | 334 | 6.4 min | 0.52 s | 12.5 / 12.5 | 14 | 24.93 |
 | 98,304 | 96,217 (97.9%) | 3 of 3 | wrong | 338 | 4.7 min | 0.43 s | 14.6 / 14.6 | 16 | 25.98 |
 
 - **After the failure at 761,856,** the other three questions were not asked there, since each needs the same time. The micro-batch was 1,024 at that size and 2,048 at the standard ones.
 - **Kind of error:** the wrong seals in the combined question belong to other records. At 262,144 the middle one comes from entry 170 instead of 3,196, and at 98,304 the same wrong seal appears twice. The sum is wrong each time as well.
 - **Prompt reuse:** the questions were asked again in order with `cache_prompt` on, and 1 to 56 tokens were processed per question. At 98,304, 196,608 and 262,144 every question got the same verdict as with a fresh prompt. At 131,072 the 90% question was right with a fresh prompt and wrong with reuse. The column gives the median of the three retrieval questions.
 - **Separate replays:** at 196,608 and 262,144 the reuse and decode figures come from their own attempts, `long-196608-replay` and `long-262144-replay`: the first question with a fresh prompt, then all four with reuse.
-- **Speed against micro-batch:** with a fresh prompt at 98,304, a micro-batch of 512 gave 213 tokens/s, 1,024 gave 291, and 2,048 to 8,192 gave 314 to 328. The GPU was 99% busy, and a second pass over text whose Engram rows were already in memory was no faster, so disk reads are not what limits it.
+- **Other use of the card:** the desktop held about 1.1 GiB of GPU memory instead of 0.26 GiB before three attempts: the one at 761,856 and the first two at 262,144. The peaks in those two rows include it; the other 262,144 attempts peaked at 24.7 GiB.
+- **Speed against micro-batch,** from the tuning runs at 98,304: 512 gave 213 tokens/s, 1,024 gave 291, and 2,048 to 8,192 gave 314 to 328. Prompt lengths (6,111 to 24,437 tokens) and expert caches (11 to 16 GiB) differed between them, so this chose a setting and is not a clean comparison. The GPU was 99% busy, and a second pass over text whose Engram rows were already in memory was no faster, so disk reads are not what limits it.
 
 ## Coding and tools
 
@@ -79,7 +83,7 @@ The unchanged acceptance harness ran each task with the server at 761,856 tokens
 
 - **Short prompt** at 98,304 tokens: 256 tokens at 21.6, 22.3 and 22.4 tokens/s, by both engine and HTTP timing.
 - **Engine only** (`llama-bench`, three repetitions, random tokens): prompts of 512, 4,096 and 16,384 tokens at 216, 315 and 303 tokens/s. Decode ran at 14.2 tokens/s. `llama-bench` has no expert cache on the GPU, so its decode computes the experts on the CPU; do not compare that figure with the server's.
-- **Startup** at 98,304: 17.2 s with the file evicted from the page cache, with 61.4 GB read. That is no slower than the other starts (13 to 21 s): every start copies the experts into pinned memory.
+- **Startup** at 98,304: 17.2 s with the file evicted from the page cache first, with 61.4 GB read. The other starts, at all sizes, took 12.3 to 20.7 s. None of them is a clean warm comparison: the page cache was not controlled, and every start copies the experts into pinned memory.
 - **System memory:** up to 67.5 GiB resident in the server, of which about 50 GiB are the pinned experts and the rest mostly mapped Engram rows. The total charged to an attempt, file cache included, reached the 72 GiB limit in some attempts; the kernel then drops cache, and no attempt was killed for it. Available system memory never fell below 47.8 GiB.
 - **Temperature:** at most 87 °C at the GPU hotspot and 72 °C at its memory, logged from 10:53 UTC, after the sizing and tuning runs.
 
@@ -94,7 +98,7 @@ Speeds come from single runs unless a count is given. Peaks are sampled every 50
 | Mean KL, top 20 plus rest (the T2 noise floor) | 0.0145 nats; from 0.0015 to 0.0745 per sequence |
 | Same top token | 97.4% |
 | Different top token where HIP's lead is at least 0.5 nats | 18 of 2,476 positions, in 11 sequences; largest lead 1.53 nats |
-| HIP repeated (three sequences) | bit for bit identical |
+| HIP repeated (three sequences, one of them twice) | bit for bit identical |
 
 - **No CPU run for the three long texts** (16,384, 36,864 and 86,016 tokens). The owner [dropped them](https://github.com/brunoorsolon/redrock/issues/32#issuecomment-7957201790) on 2026-12-22, because Redrock's proposed input has other weights and cannot use this yardstick. So HIP's agreement with the CPU is unproven at long prompts for this file. Their HIP outputs are there.
 - **Placement:** the HIP runs kept the experts in system memory with a 12 GiB cache on the GPU, like the server. The CPU runs used no GPU.
@@ -121,4 +125,4 @@ python3 docs/qualification/hy4-hip-control/control.py long --ctx 98304 --ubatch 
   --model /path/to/Hy4-flash-220B-A12B-v1.0-Q2_K_XL.gguf --out /path/to/new-evidence
 ```
 
-The exit status is nonzero when an attempt fails or gives a wrong answer; its JSON record and log stay either way. `control.py references` takes the same commands as the Qwen4 control's [references.py](qwen4-hip-control/references.py) and needs the logits helper [built as described there](qwen4-hip-control.md#repeat), with SHA-256 `6af2e27249589e67da56eda2e942cc76180e12a8a84849d14988ed2e1a564c23` here.
+The exit status is nonzero when an attempt fails or gives a wrong answer; its JSON record and log stay either way. `control.py references` takes the same commands as the Qwen4 control's [references.py](qwen4-hip-control/references.py) and needs the logits helper [built as described there](qwen4-hip-control.md#repeat), plus `-DSTRATA_DUMP_MOE_CACHE`. Here its SHA-256 is `6af2e27249589e67da56eda2e942cc76180e12a8a84849d14988ed2e1a564c23`.

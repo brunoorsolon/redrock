@@ -88,13 +88,16 @@ int main(int argc, char** argv) {
     llama_backend_init();
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = ngl;
+    bool host_experts = false;
+#ifdef STRATA_DUMP_MOE_CACHE  // only for a llama.cpp that has this cache; Redrock's pinned one does not
     // STRATA_DUMP_MOE_CACHE_MIB: with GPU layers, keep the routed experts in pinned host memory and compute them on the GPU
     // through llama.cpp's MoE cache of this size, as llama-server does with -cmoe -lm none --moe-cache-mib (Hy4-Flash)
     const char* mc = std::getenv("STRATA_DUMP_MOE_CACHE_MIB");
-    const bool host_experts = mc && ngl > 0;
+    host_experts = mc && ngl > 0;
     const llama_model_tensor_buft_override experts[] = {
         {"\\.ffn_(up|down|gate|gate_up)_(ch|)exps", ggml_backend_cpu_buffer_type()}, {nullptr, nullptr}};
     if (host_experts) { mp.tensor_buft_overrides = experts; mp.load_mode = LLAMA_LOAD_MODE_NONE; }
+#endif
     llama_model* mdl = llama_model_load_from_file(model.c_str(), mp);
     if (!mdl) { std::fprintf(stderr, "cannot load %s\n", model.c_str()); return 1; }
     const llama_vocab* vocab = llama_model_get_vocab(mdl);
@@ -127,7 +130,9 @@ int main(int argc, char** argv) {
     // is 4). Each output element is computed whole by one thread in ggml-cpu, so the count does not change the bits.
     const char* th = std::getenv("STRATA_DUMP_THREADS");
     cp.n_threads = cp.n_threads_batch = th ? std::atoi(th) : (int) std::max(1u, std::thread::hardware_concurrency());
+#ifdef STRATA_DUMP_MOE_CACHE
     if (host_experts) { cp.moe_cache_size = (size_t) std::atoi(mc) << 20; cp.swa_full = false; }
+#endif
     // The callback splits the graph at every layer output, so set it only when the layers are wanted.
     if (!host_experts || !dump_layers.empty()) { cp.cb_eval = on_tensor; cp.cb_eval_user_data = &cap; }
     llama_context* ctx = llama_init_from_model(mdl, cp);

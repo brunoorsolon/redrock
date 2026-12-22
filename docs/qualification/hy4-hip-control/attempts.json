@@ -1387,7 +1387,7 @@
   },
   "failure_stage": "run",
   "failure": "URLError: <urlopen error [Errno 111] Connection refused>",
-  "note": "Stopped by the operator after 151,566 prompt tokens: the measured speeds projected 59.6 minutes for the prompt alone, against the limit of 60 for the attempt."
+  "note": "Stopped by the operator after 157,710 prompt tokens: the measured speeds projected 59.6 minutes for the prompt alone, against the limit of 60 for the attempt."
  },
  {
   "label": "tool-761856",
@@ -7622,6 +7622,66 @@
    "device_vram_after": 277659648,
    "available_at_start": 118525489152,
    "available_lowest": 62134046720
+  }
+ },
+ {
+  "label": "reference-chat-code-gpu-rebuilt",
+  "command": [
+   "~/.local/share/redrock/evidence-32/bin/llama-dump",
+   "--model",
+   "/mnt/storage/ai/redrock-hy4/Hy4-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-32/inputs/chat-code.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-32/chat-code.gpu-rebuilt.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-32/inputs/chat-code.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-22T16:17:36Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 30064771072,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 3600
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8,
+   "STRATA_DUMP_MOE_CACHE_MIB": "12288"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "host_load_at_start": 3.587890625,
+  "full_logits_sha256": "8e8158153b13303a4b0b041319a2b44af555f7b7eae5606ab22ac3087d570e47",
+  "host_load_at_end": 3.24755859375,
+  "seconds": 30.479,
+  "process_started": true,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 20000133120,
+   "device_gtt": 18907136,
+   "cgroup_memory": 77309411328,
+   "process_rss": 54765498368,
+   "process_rss_anon": 395792384,
+   "disk_read": 45996036096,
+   "device_vram_before": 277659648,
+   "device_vram_after": 277659648,
+   "available_at_start": 117702176768,
+   "available_lowest": 63034298368
   }
  }
 ]
