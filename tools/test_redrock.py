@@ -52,6 +52,8 @@ if args == ['--version']:
 elif '-S' in args:
     build = pathlib.Path(args[args.index('-B') + 1])
     build.mkdir(parents=True)
+    ggml = pathlib.Path(__file__).with_name('configured-ggml')
+    (build / 'CMakeCache.txt').write_text('ggml_SOURCE_DIR:STATIC=' + ggml.read_text() + '\\n' if ggml.exists() else '')
     (build / 'flags.json').write_text(json.dumps(args))
     (build / 'configure-environment.json').write_text(json.dumps(dict(os.environ)))
     source = pathlib.Path(args[args.index('-S') + 1])
@@ -64,6 +66,8 @@ else:
     binary.mkdir()
     for target in args[args.index('--target') + 1:]:
         name = 'libstrata_kq.so' if target == 'strata_kq' else target
+        if 'polystrata-qwen4' in json.loads((build / 'flags.json').read_text())[1]:
+            name += '-qwen4'
         (binary / name).write_bytes(('fixture payload: ' + target).encode())
 ''')
         tool.chmod(0o755)
@@ -105,6 +109,7 @@ else:
         flags = json.loads((self.args.candidate / "build/flags.json").read_text())
         self.assertIn("-DCMAKE_CUDA_ARCHITECTURES=86", flags)
         self.assertIn("-DSTRATA_ENABLE_HIP=OFF", flags)
+        self.assertIn(f"-DSTRATA_GGML_DIR={self.root / redrock.DEPENDENCY}", flags)
         self.assertIn("-DFETCHCONTENT_FULLY_DISCONNECTED=ON", flags)
         self.assertIn("-DGGML_CPU_KLEIDIAI=OFF", flags)
 
@@ -145,6 +150,67 @@ else:
         self.assertEqual(record["engine"], "strata-ik2")
         self.assertEqual(set(record["sha256"]), {"strata-ik2"})
         self.assertEqual(record["hardware_qualification"], "unqualified")
+
+    def import_qwen4_engine(self):
+        tree = self.root / "third_party/polystrata-qwen4"
+        ggml = tree / "third_party/strata-ggml"
+        (ggml / "ggml").mkdir(parents=True)
+        (ggml / "ggml/CMakeLists.txt").write_text("fixture ggml\n")
+        (ggml / "LICENSE").write_text("Bundled ggml license\n")
+        (tree / "LICENSE").write_text("Imported engine license\n")
+        lock = {"llama_cpp": {"commit": self.pin}, redrock.IMPORTED_ENGINE: {
+            "commit": "c" * 40, "path": "third_party/polystrata-qwen4", "tree": "tree-at-import",
+            "bundled_ggml": {"url": "fixture", "commit": "b" * 40, "path": "third_party/polystrata-qwen4/third_party/strata-ggml"}}}
+        (self.root / "redrock.lock.json").write_text(json.dumps(lock))
+        self.commit(self.root)
+        self.args.engine = "strata-poly-qwen4"
+        return tree, ggml
+
+    def test_qwen4_engine_builds_the_imported_tree_with_its_own_ggml(self):
+        tree, ggml = self.import_qwen4_engine()
+        for backend, arch, configured in (("hip", "gfx1201", False), ("cuda", "86", True)):
+            with self.subTest(backend=backend):
+                self.args.backend, self.args.arch = backend, arch
+                self.args.candidate = self.base / backend
+                if configured:
+                    (self.bin / "configured-ggml").write_text(str(ggml / "ggml"))
+                redrock.build_candidate(self.args)
+                runtime = self.args.candidate / "runtime"
+                self.assertEqual({p.name: p.read_bytes() for p in (runtime / "bin").iterdir()},
+                                 {"strata-poly-qwen4": b"fixture payload: strata-poly"})
+                flags = json.loads((self.args.candidate / "build/flags.json").read_text())
+                self.assertEqual(flags[flags.index("-S") + 1], str(tree))
+                self.assertEqual([f for f in flags if f.startswith("-DSTRATA_GGML_DIR=")], [f"-DSTRATA_GGML_DIR={ggml}"])
+                self.assertIn("-DFETCHCONTENT_FULLY_DISCONNECTED=ON", flags)
+                metadata = runtime / "share/redrock"
+                record = json.loads((metadata / "build.json").read_text())
+                self.assertEqual(set(record["sha256"]), {"strata-poly-qwen4"})
+                # The directory's own tree, not the lock's identity of the original import.
+                self.assertEqual(record["engine_source"], {
+                    "path": "third_party/polystrata-qwen4", "lock_entry": "polystrata_qwen4",
+                    "tree": self.git(self.root, "rev-parse", "HEAD:third_party/polystrata-qwen4").strip()})
+                self.assertEqual(record["bundled_ggml"], {
+                    "url": "fixture", "commit": "b" * 40, "path": "third_party/polystrata-qwen4/third_party/strata-ggml",
+                    "tree": self.git(self.root, "rev-parse", "HEAD:third_party/polystrata-qwen4/third_party/strata-ggml").strip(),
+                    "configured": configured})
+                self.assertEqual((metadata / "licenses/third_party/polystrata-qwen4/third_party/strata-ggml/LICENSE").read_text(),
+                                 "Bundled ggml license\n")
+                self.assertFalse((self.args.candidate / "INCOMPLETE").exists())
+
+    def test_qwen4_engine_configured_with_another_ggml_stays_incomplete(self):
+        self.import_qwen4_engine()
+        (self.bin / "configured-ggml").write_text(str(self.root / redrock.DEPENDENCY / "ggml"))
+        with self.assertRaisesRegex(RuntimeError, "another ggml"), contextlib.redirect_stderr(io.StringIO()):
+            redrock.build_candidate(self.args)
+        self.assertTrue((self.args.candidate / "INCOMPLETE").exists())
+        self.assertFalse((self.args.candidate / "runtime/share/redrock/build.json").exists())
+
+    def test_qwen4_engine_rejects_unadopted_architecture_before_creating_candidate(self):
+        self.import_qwen4_engine()
+        self.args.arch = "gfx1101"
+        with self.assertRaisesRegex(RuntimeError, "gfx1201 or CUDA 86"):
+            redrock.build_candidate(self.args)
+        self.assertFalse(self.args.candidate.exists())
 
     def test_independent_engine_recipe_uses_shared_candidate_orchestration(self):
         guide = self.root / "docs/FIXTURE.md"

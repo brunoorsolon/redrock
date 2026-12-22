@@ -15,6 +15,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCY = Path("third_party/llama.cpp")
 PATCHED_SOURCE = "llama_cpp_qwen4"
+IMPORTED_ENGINE = "polystrata_qwen4"
 TARGETS = {"hip": ("gfx1201", "gfx1101"), "cuda": ("86",)}
 
 
@@ -26,6 +27,8 @@ class Recipe:
     defines: tuple = ()
     documents: tuple = ()
     document_dirs: tuple = ()
+    ggml: Path = None  # None: the pinned llama.cpp dependency
+    imported: str = None  # lock entry of an engine tree with its own CMake project and ggml
 
 
 def run(args, cwd=ROOT, env=None):
@@ -183,7 +186,17 @@ def strata_ik2_recipe(args):
                           document_dirs=("docs/qualification/inkling-mini-hip",))
 
 
-RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe}
+def strata_poly_qwen4_recipe(args):
+    require((args.backend, args.arch) in {("hip", "gfx1201"), ("cuda", "86")},
+            "strata-poly-qwen4 candidates require HIP gfx1201 or CUDA 86.")
+    entry = pins()[IMPORTED_ENGINE]
+    # The tree's CMake target is strata-poly; its output file is strata-poly-qwen4. It has no k-quant sidecar.
+    return Recipe(source=ROOT / entry["path"], targets=("strata-poly",), outputs=(args.engine,),
+                  ggml=ROOT / entry["bundled_ggml"]["path"], imported=IMPORTED_ENGINE)
+
+
+RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe,
+           "strata-poly-qwen4": strata_poly_qwen4_recipe}
 
 
 def configure_args(args, build, compilers):
@@ -193,7 +206,7 @@ def configure_args(args, build, compilers):
         "CMAKE_CXX_COMPILER": compilers["cxx"],
         "CMAKE_RUNTIME_OUTPUT_DIRECTORY": str(build / "bin"),
         "CMAKE_LIBRARY_OUTPUT_DIRECTORY": str(build / "bin"),
-        "CMAKE_SKIP_RPATH": "ON", "STRATA_GGML_DIR": str(ROOT / DEPENDENCY),
+        "CMAKE_SKIP_RPATH": "ON", "STRATA_GGML_DIR": str(recipe.ggml or ROOT / DEPENDENCY),
         "STRATA_PORTABLE": "ON", "STRATA_NATIVE_EXPERTS": "ON",
         "STRATA_FRONTEND": "OFF", "STRATA_BUILD_TESTS": "OFF",
         "STRATA_BUILD_DSV41": "OFF",
@@ -219,6 +232,24 @@ def configure_args(args, build, compilers):
     flags.update(defines)
     flags.update(rest)
     return [f"-D{k}={v}" for k, v in flags.items()]
+
+
+def imported_source_record(recipe, build, lock):
+    """Name an imported engine tree and its bundled ggml by their Git trees at HEAD, and say if CMake configured that ggml."""
+    entry = lock[recipe.imported]
+    ggml = entry["bundled_ggml"]
+    # CMake caches each project's source directory, so this is what was configured rather than what was asked for.
+    prefix = "ggml_SOURCE_DIR:STATIC="
+    configured = [line[len(prefix):] for line in (build / "CMakeCache.txt").read_text().splitlines()
+                  if line.startswith(prefix)]
+    require(all(Path(path) == recipe.ggml / "ggml" for path in configured),
+            f"Build configured another ggml than {ggml['path']}: {', '.join(configured)}")
+    return {
+        "engine_source": {"path": entry["path"], "tree": run(["git", "rev-parse", f"HEAD:{entry['path']}"]).strip(),
+                          "lock_entry": recipe.imported},
+        "bundled_ggml": dict(ggml, tree=run(["git", "rev-parse", f"HEAD:{ggml['path']}"]).strip(),
+                             configured=bool(configured)),
+    }
 
 
 def licenses(destination):
@@ -282,6 +313,8 @@ def build_candidate(args):
                           compiler_versions={k: run([v, "--version"], env=environment) for k, v in compilers.items()},
                           cmake_flags=flags, build_environment=environment, hardware_qualification="unqualified",
                           runtime_prerequisites="Linux/glibc, libstdc++, and the matching CUDA or ROCm toolkit and driver; see README.md")
+        if recipe.imported:
+            record.update(imported_source_record(recipe, build, provenance["sources"]))
         record["sha256"] = {name: hashlib.sha256((binary / name).read_bytes()).hexdigest() for name in recipe.outputs}
         (metadata / "build.json").write_text(json.dumps(record, indent=2) + "\n")
         require(identity() == provenance, "Source identity changed before candidate completion.")

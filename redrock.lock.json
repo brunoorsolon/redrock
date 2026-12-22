@@ -17,11 +17,21 @@
     "commit": "84445bc744e9b513debde956de1e2bc61546efed",
     "path": "third_party/polystrata-qwen4",
     "tree": "e8848e35ac5d6c5ebb00bc4b1aecb6a53c52551d",
+    "bundled_ggml": {
+      "url": "https://github.com/ggml-org/llama.cpp",
+      "commit": "3cf03257f219afbe7334045ff7c6a06ac68c627d",
+      "path": "third_party/polystrata-qwen4/third_party/strata-ggml"
+    },
     "redrock_changes": [
       {
         "path": "third_party/polystrata-qwen4/src/poly/main.cpp",
         "issue": 63,
         "scope": "A fatal error or QUIT ends --serve while stdin stays open; see UPSTREAM.md"
+      },
+      {
+        "path": "third_party/polystrata-qwen4/cmake/strata_gpu_engine.cmake",
+        "issue": 62,
+        "scope": "Skip the HIP tuning programs whose source is outside the imported directory; see UPSTREAM.md"
       }
     ]
   },
