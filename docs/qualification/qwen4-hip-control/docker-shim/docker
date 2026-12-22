@@ -1,0 +1,19 @@
+#!/bin/bash
+# The frozen acceptance scripts call docker; this host has rootless Podman. Each run keeps the caller's uid (the image's
+# "node"), and host.docker.internal reaches the model server on the host's loopback instead of a LAN address.
+# Every container starts from the image ID in GRADING_IMAGE instead of the scripts' mutable tag, and is added to GRADING_LOG.
+[ "$1" = run ] || exec /usr/bin/podman "$@"
+shift; args=(); pinned=
+for a in "$@"; do
+  case $a in
+    bridge) a=pasta:--map-host-loopback,169.254.1.2 ;;
+    --add-host=host.docker.internal:host-gateway) a=--add-host=host.docker.internal:169.254.1.2 ;;
+    us2-acceptance:0.85.1) a=$GRADING_IMAGE; pinned=1 ;;
+  esac
+  args+=("$a")
+done
+id=$(/usr/bin/podman image inspect --format '{{.Id}}' "$GRADING_IMAGE")
+# A tag or a short ID in GRADING_IMAGE differs from the full ID it resolves to.
+[ "$pinned" ] && [ -n "$id" ] && [ "$id" = "$GRADING_IMAGE" ] || { echo "docker shim: not the full ID of the grading image" >&2; exit 125; }
+echo "$(date -u +%FT%TZ) $id ${args[*]@Q}" >> "$GRADING_LOG" || exit 125
+exec /usr/bin/podman run --pull never --userns keep-id --security-opt label=disable "${args[@]}"

@@ -1,0 +1,72 @@
+[
+ {
+  "attempt": "coding-bugfix",
+  "role": "agent",
+  "time": "2026-12-22T00:13:05.522430595+01:00",
+  "podman_pid": 3118483,
+  "container": "00bb04c49cb60ea2f0c5a18fd89f744d14eb69c30979b862cdb36cea25482aa6",
+  "resolved_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "image_event_time": "2026-12-22T00:13:05.50911337+01:00",
+  "command": "/usr/bin/podman run --pull never --userns keep-id --security-opt label=disable -d --name us2-qwen4-bugfix-3118452 --add-host=host.docker.internal:169.254.1.2 --network pasta:--map-host-loopback,169.254.1.2 -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e HOME=/home/node -v ~/.local/share/redrock/evidence-31/coding/coding-bugfix/runs/20261221T2313Z-qwen4-bugfix/pi-config:/pi-config -v ~/.local/share/redrock/evidence-31/coding/coding-bugfix/runs/20261221T2313Z-qwen4-bugfix/work:/work -w /work --memory 2g --cpus 2 --entrypoint /bin/bash us2-acceptance:0.85.1 -c \"pi -p --mode json --no-extensions --no-skills --no-context-files --no-session --provider 'UnbiasedStrata 2' --model 'qwen4' --thinking high \\\"\\$(cat /pi-config/prompt.md)\\\"\""
+ },
+ {
+  "attempt": "coding-bugfix",
+  "role": "judge",
+  "time": "2026-12-22T00:13:31.815665548+01:00",
+  "podman_pid": 3119326,
+  "container": "ab381408a97f1841c5e70888b7a46570da07bc6bed79a21ed7a7c39c6980e52f",
+  "resolved_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "image_event_time": "2026-12-22T00:13:31.809019461+01:00",
+  "command": "/usr/bin/podman run --pull never --userns keep-id --security-opt label=disable --rm --entrypoint python3 -e WORK=/work -v ~/.local/share/redrock/evidence-31/coding/coding-bugfix/runs/20261221T2313Z-qwen4-bugfix/work:/work -v ~/.local/share/redrock/evidence-31/coding/coding-bugfix/tasks/bugfix:/task:ro -w /work us2-acceptance:0.85.1 -m pytest -q -p no:cacheprovider tests /task/hidden/test_hidden.py"
+ },
+ {
+  "attempt": "coding-md-toc",
+  "role": "agent",
+  "time": "2026-12-22T00:13:38.194612744+01:00",
+  "podman_pid": 3119633,
+  "container": "2b02258098786df9f98d73fc4ad59850fef087666d2a1e16cb21ec6a53cfe495",
+  "resolved_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "image_event_time": "2026-12-22T00:13:38.181025109+01:00",
+  "command": "/usr/bin/podman run --pull never --userns keep-id --security-opt label=disable -d --name us2-qwen4-md-toc-3119615 --add-host=host.docker.internal:169.254.1.2 --network pasta:--map-host-loopback,169.254.1.2 -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e HOME=/home/node -v ~/.local/share/redrock/evidence-31/coding/coding-md-toc/runs/20261221T2313Z-qwen4-md-toc/pi-config:/pi-config -v ~/.local/share/redrock/evidence-31/coding/coding-md-toc/runs/20261221T2313Z-qwen4-md-toc/work:/work -w /work --memory 2g --cpus 2 --entrypoint /bin/bash us2-acceptance:0.85.1 -c \"pi -p --mode json --no-extensions --no-skills --no-context-files --no-session --provider 'UnbiasedStrata 2' --model 'qwen4' --thinking high \\\"\\$(cat /pi-config/prompt.md)\\\"\""
+ },
+ {
+  "attempt": "coding-md-toc",
+  "role": "judge",
+  "time": "2026-12-22T00:16:27.232155635+01:00",
+  "podman_pid": 3122601,
+  "container": "b715fcb19c0fe5ca427f167077df9a360a181851d49a613b071261cbf6efec72",
+  "resolved_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "image_event_time": "2026-12-22T00:16:27.225273447+01:00",
+  "command": "/usr/bin/podman run --pull never --userns keep-id --security-opt label=disable --rm --entrypoint python3 -e WORK=/work -v ~/.local/share/redrock/evidence-31/coding/coding-md-toc/runs/20261221T2313Z-qwen4-md-toc/work:/work -v ~/.local/share/redrock/evidence-31/coding/coding-md-toc/tasks/md-toc:/task:ro -w /work us2-acceptance:0.85.1 -m pytest -q -p no:cacheprovider /task/hidden/test_hidden.py"
+ },
+ {
+  "attempt": "coding-md-toc",
+  "role": "judge",
+  "time": "2026-12-22T00:16:27.454229564+01:00",
+  "podman_pid": 3122684,
+  "container": "43bd6766c5ab9f50b952e3495dbaf8c1d6630b00720d880e31749a5158bd1c2f",
+  "resolved_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "image_event_time": "2026-12-22T00:16:27.447578576+01:00",
+  "command": "/usr/bin/podman run --pull never --userns keep-id --security-opt label=disable --rm --entrypoint python3 -e WORK=/work -v ~/.local/share/redrock/evidence-31/coding/coding-md-toc/runs/20261221T2313Z-qwen4-md-toc/work:/work -v ~/.local/share/redrock/evidence-31/coding/coding-md-toc/tasks/md-toc:/task:ro -w /work us2-acceptance:0.85.1 -m pytest -q -p no:cacheprovider test_mdtoc.py"
+ },
+ {
+  "attempt": "coding-kvstore",
+  "role": "agent",
+  "time": "2026-12-22T00:16:41.297604045+01:00",
+  "podman_pid": 3123040,
+  "container": "865e43f092812196fbacebd03badc6fbed338ce32e7164c6a3239b8a8b01d798",
+  "resolved_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "image_event_time": "2026-12-22T00:16:41.284050279+01:00",
+  "command": "/usr/bin/podman run --pull never --userns keep-id --security-opt label=disable -d --name us2-qwen4-kvstore-3123022 --add-host=host.docker.internal:169.254.1.2 --network pasta:--map-host-loopback,169.254.1.2 -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e HOME=/home/node -v ~/.local/share/redrock/evidence-31/coding/coding-kvstore/runs/20261221T2316Z-qwen4-kvstore/pi-config:/pi-config -v ~/.local/share/redrock/evidence-31/coding/coding-kvstore/runs/20261221T2316Z-qwen4-kvstore/work:/work -w /work --memory 2g --cpus 2 --entrypoint /bin/bash us2-acceptance:0.85.1 -c \"pi -p --mode json --no-extensions --no-skills --no-context-files --no-session --provider 'UnbiasedStrata 2' --model 'qwen4' --thinking high \\\"\\$(cat /pi-config/prompt.md)\\\"\""
+ },
+ {
+  "attempt": "coding-kvstore",
+  "role": "judge",
+  "time": "2026-12-22T00:18:24.423663998+01:00",
+  "podman_pid": 3124969,
+  "container": "da2058118894a964f2d54e20ac780edfe29fd4033b251d359648c6c56c1656a0",
+  "resolved_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "image_event_time": "2026-12-22T00:18:24.417557993+01:00",
+  "command": "/usr/bin/podman run --pull never --userns keep-id --security-opt label=disable --rm --entrypoint python3 -e WORK=/work -v ~/.local/share/redrock/evidence-31/coding/coding-kvstore/runs/20261221T2316Z-qwen4-kvstore/work:/work -v ~/.local/share/redrock/evidence-31/coding/coding-kvstore/tasks/kvstore:/task:ro -w /work us2-acceptance:0.85.1 /task/blackbox.py /work"
+ }
+]
