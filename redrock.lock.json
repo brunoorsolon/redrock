@@ -6,6 +6,12 @@
     "reviewed_through": "9f75192287c2abf88c77da3b4b6f54ccee01db83",
     "imported_commits": []
   },
+  "polystrata_qwen4": {
+    "url": "https://github.com/robertkarl/UnbiasedStrata",
+    "commit": "84445bc744e9b513debde956de1e2bc61546efed",
+    "path": "third_party/polystrata-qwen4",
+    "tree": "e8848e35ac5d6c5ebb00bc4b1aecb6a53c52551d"
+  },
   "llama_cpp": {
     "url": "https://github.com/robertkarl/llama.cpp.git",
     "commit": "db1f382bb25f9cc481893105dbead09c86a52f01"
