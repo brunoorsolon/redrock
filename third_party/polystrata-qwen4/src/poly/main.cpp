@@ -1308,6 +1308,25 @@ int serve(Session& ss) {
     }
     if (!ss.pin_dir.empty()) load_pin_dir(ss);
     engine.trim();
+#ifdef _WIN32
+    _setmode(_fileno(stdin), _O_BINARY);
+#endif
+    static Lines lines;   // its thread may still be in a read when this function returns
+#ifdef __GLIBC__
+    // Redrock: from here on every exit() ends the process at once, a return from main() and the GPU kernels' own checks
+    // among them. exit() would go on to wait for stdin's lock, which the reader thread holds until the server writes or
+    // closes the input, and to a teardown that can hang on a card that failed (strata/core/device_error_exit.hpp).
+    const auto leave = [](int code, void*) {
+        std::fflush(stdout);
+        std::fflush(stderr);
+        std::_Exit(code);
+    };
+    if (on_exit(leave, nullptr) != 0) {   // not READY without it
+        std::fprintf(stderr, "strata-poly: cannot register the exit handler; the engine ends\n");
+        std::printf("ERR cannot register the exit handler\n");
+        leave(1, nullptr);
+    }
+#endif
     std::printf("INFO context=%d expert_slots=%d expert_cache_mib=%lld pool_workers=%d conversation_cache_mib=%lld "
                 "conversation_cache_slots=%d conversation_cache_min_free_mib=%lld reserve_mib=%d vram_free_mib=%lld vram_elastic=1 "
                 "batch_slots=%d co_read=%d sessions=1 vision_shm=1 bin_tok=1 logit_bias=1 pinned_tokens=%lld pinned_slots=%zu engine=" STRATA_VERSION "\n",
@@ -1322,20 +1341,6 @@ int serve(Session& ss) {
     std::fprintf(stderr, "strata-poly: ready for requests (context %d); an engine that waits for one uses no CPU\n",
                  engine.max_context());
 
-#ifdef _WIN32
-    _setmode(_fileno(stdin), _O_BINARY);
-#endif
-    static Lines lines;   // its thread may still be in a read when this function returns
-#ifdef __GLIBC__
-    // Redrock: from here on every exit() ends the process at once, a return from main() and the GPU kernels' own checks
-    // among them. exit() would go on to wait for stdin's lock, which the reader thread holds until the server writes or
-    // closes the input, and to a teardown that can hang on a card that failed (strata/core/device_error_exit.hpp).
-    on_exit([](int code, void*) {
-        std::fflush(stdout);
-        std::fflush(stderr);
-        std::_Exit(code);
-    }, nullptr);
-#endif
     Pictures pictures;    // the engine reads the last request's until the next one's are set
     // the experts' use (--expert-profile): as if it was last saved long ago, so that the first answer saves it
     Clock::time_point saved = Clock::now() - std::chrono::milliseconds((long long) kProfileSaveMs);
