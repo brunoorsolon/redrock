@@ -64,7 +64,10 @@ def dump(args):
         if args.only and name not in args.only:
             continue
         label = f"reference-{name}-{args.backend}{args.suffix}"
-        if (args.out / f"{label}.json").exists():
+        done = args.out / f"{label}.json"
+        if done.exists():
+            if json.loads(done.read_text())["outcome"] != "passed":
+                run.Attempt.unsuccessful.append(label)
             continue
         prompt = path.read_text().strip().split(",")
         full = args.out / f"{name}.{args.backend}{args.suffix}.full"
@@ -195,6 +198,7 @@ def main():
         run.add_common(command)
     args = parser.parse_args()
     args.action(args)
+    sys.exit(1 if run.Attempt.unsuccessful else 0)
 
 
 if __name__ == "__main__":

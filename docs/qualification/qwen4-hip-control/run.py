@@ -2,7 +2,8 @@
 """Bounded, offline runs of the pinned llama.cpp/HIP control on the R9700 (#31). Never downloads anything.
 
 Every attempt is one process tree in its own systemd scope, with a read-only root and only the AMD device nodes. It
-leaves <out>/<label>.json and <label>.log, also when it fails or is refused before its process starts.
+leaves <out>/<label>.json and <label>.log, also when it fails or is refused before its process starts. The exit status is
+nonzero unless every attempt passed.
 Adapted from the CUDA control's runner (#67).
 """
 import argparse
@@ -59,6 +60,8 @@ class Refused(RuntimeError):
 
 
 class Attempt:
+    unsuccessful = []  # labels, for the exit status: __exit__ records an error instead of raising it
+
     def __init__(self, args, label, command, env=None, gpu=True, seconds=ATTEMPT_SECONDS):
         self.args, self.label, self.seconds = args, label, seconds
         args.out.mkdir(parents=True, exist_ok=True)
@@ -110,6 +113,8 @@ class Attempt:
         return self
 
     def save(self):
+        if self.record["outcome"] != "passed":
+            self.unsuccessful.append(self.label)
         (self.args.out / f"{self.label}.json").write_text(json.dumps(self.record, indent=2) + "\n")
         print(self.label, self.record["outcome"], self.record.get("failure", "")[:600], flush=True)
 
@@ -376,6 +381,8 @@ def long_context(args):
             for query in fixtures.probe_queries(fixture, count):
                 if args.only and query["name"] not in args.only:
                     continue
+                if args.replay and not cached and results:
+                    break
                 prompt, ids = server.render(body(texts[query["name"]]))
                 result = server.chat({**body(texts[query["name"]]), "cache_prompt": cached})
                 result.update(name=query["name"], expected=query["answer"], prompt_sha256=digest(prompt),
@@ -392,11 +399,6 @@ def long_context(args):
             raise RuntimeError("wrong answers: " + "; ".join(wrong))
 
 
-def image_id():
-    return subprocess.run(["podman", "image", "inspect", "us2-acceptance:0.85.1", "--format", "{{.Id}}"],
-                          check=True, capture_output=True, text=True).stdout.strip()
-
-
 def coding(args):
     """One frozen coding task through the unchanged acceptance harness, which runs its agent in a rootless Podman container."""
     work = args.out / "coding" / args.label
@@ -406,22 +408,23 @@ def coding(args):
     for name, expected in {**workload["runner_files"], **workload["coding_tasks"][args.task]["files"]}.items():
         assert fixtures.sha256_file(work / Path(name).relative_to("tools/acceptance")) == expected, f"{name} is not the frozen file"
     with Server(args, args.label, args.ctx, seconds=CODING_SECONDS) as server:
-        server.record.update(task=args.task, grading_image=image_id())
-        assert server.record["grading_image"] == args.image, "a different grading image"
+        server.record.update(task=args.task, grading_image=args.image)
         server.ready()
         (work / "models.tsv").write_text(f"qwen4\t{server.port}\n")
+        containers = work / "containers.log"
         environment = {**{k: os.environ[k] for k in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")},
+                       "GRADING_IMAGE": args.image, "GRADING_LOG": str(containers),
                        "PATH": f"{Path(__file__).resolve().parent / 'docker-shim'}:/usr/bin:/bin", "TMUX_TMPDIR": str(work),
                        "THINKING": "high", "TIMEOUT_S": str(CODING_SECONDS - 120)}
         try:
             harness = subprocess.run([work / "run-task.sh", "qwen4", args.task], env=environment, capture_output=True, text=True, timeout=CODING_SECONDS)
         finally:
             subprocess.run(["tmux", "kill-server"], env=environment, capture_output=True)
+            server.record["containers"] = containers.read_text().splitlines() if containers.exists() else []
         server.record["harness_output"] = (harness.stdout + harness.stderr)[-2000:]
         run, = (work / "runs").iterdir()
         meta = server.record["harness"] = json.loads((run / "meta.json").read_text())
         server.record["harness_run"] = str(run.relative_to(args.out))
-        assert image_id() == args.image, "the grading image changed during the run"
         server.finish()
         own = meta["judge"].get("own_tests", "1 passed")
         if harness.returncode or not meta["judge"].get("pass") or " passed" not in own or "failed" in own or "error" in own:
@@ -448,12 +451,16 @@ def main():
             command.add_argument("--cold", action="store_true")
         if name == "long":
             command.add_argument("--only", nargs="*", help="run only these questions, for sizes that do not fit one attempt's time")
-            command.add_argument("--graded-only", action="store_true", help="leave out the prompt-reuse and decode timings")
+            timing = command.add_mutually_exclusive_group()
+            timing.add_argument("--graded-only", action="store_true", help="leave out the prompt-reuse and decode timings")
+            timing.add_argument("--replay", action="store_true", help="ask only the first question without prompt cache, then all of them in order "
+                                "with it, for sizes where four fresh prompts do not fit one attempt's time")
         if name == "coding":
             command.add_argument("--task", choices=("bugfix", "md-toc", "kvstore"), required=True)
             command.add_argument("--image", required=True, help="the frozen grading image ID")
     args = parser.parse_args()
     args.action(args)
+    sys.exit(1 if Attempt.unsuccessful else 0)
 
 
 def add_common(command):
