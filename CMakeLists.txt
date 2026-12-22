@@ -348,6 +348,21 @@ if(STRATA_BUILD_TESTS)
     target_link_libraries(ik2_fatal_test PRIVATE Threads::Threads)
     add_test(NAME ik2_fatal_test COMMAND ik2_fatal_test)
   endif()
+
+  # the imported Qwen4 engine's --serve ends while its stdin stays open (#63): its real main.cpp, a stand-in engine, no
+  # GPU. The Engine functions the test never calls stay unresolved.
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Threads REQUIRED)
+    set(_qwen4 third_party/polystrata-qwen4)
+    add_executable(qwen4_exit_test tests/qwen4_exit_test.cpp ${_qwen4}/src/core/conversation_file.cpp
+                                   ${_qwen4}/src/core/conversation_memory.cpp ${_qwen4}/src/poly/spill.cpp
+                                   ${_qwen4}/src/spec/draft_policy.cpp ${_qwen4}/src/spec/suffix_drafter.cpp)
+    target_include_directories(qwen4_exit_test PRIVATE ${_qwen4}/include)
+    target_compile_options(qwen4_exit_test PRIVATE -fno-pie)
+    target_link_options(qwen4_exit_test PRIVATE -no-pie LINKER:--unresolved-symbols=ignore-in-object-files)
+    target_link_libraries(qwen4_exit_test PRIVATE Threads::Threads)
+    add_test(NAME qwen4_exit_test COMMAND qwen4_exit_test)
+  endif()
 endif()
 
 # ---- strata_plan ----------------------------------------------------------
