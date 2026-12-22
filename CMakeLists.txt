@@ -340,6 +340,14 @@ if(STRATA_BUILD_TESTS)
   add_executable(host_limits_test tests/platform/host_limits_test.cpp)
   target_include_directories(host_limits_test PRIVATE include)
   add_test(NAME host_limits_test COMMAND host_limits_test)
+
+  # strata-ik2's fatal errors end the process while a thread waits on stdin (#61): no GPU
+  if(UNIX)
+    find_package(Threads REQUIRED)
+    add_executable(ik2_fatal_test tests/ik2_fatal_test.cpp)
+    target_link_libraries(ik2_fatal_test PRIVATE Threads::Threads)
+    add_test(NAME ik2_fatal_test COMMAND ik2_fatal_test)
+  endif()
 endif()
 
 # ---- strata_plan ----------------------------------------------------------

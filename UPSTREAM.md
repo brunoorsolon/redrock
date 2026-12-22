@@ -28,6 +28,10 @@ On 2026-11-26, maintained Project Maya `main` resolved to `53885cef8faf0d3b3f7e2
 
 Real-device downstream corrections preserve unit-scale FP8 signed zeros and restrict HIP fused-MoE convolution contraction to statement-local FMA, keeping original exactness assertions intact. The advertised hipBLAS pedantic compute enum returned status 7; Inkling's local shim now uses supported full FP32/default math, independently checked against CPU double sums (not XF32). No shared Qwen HIP shim, dependency pin or host runtime was changed.
 
+### Inkling fatal exit (issue #61)
+
+`src/ik2/ik2_fatal.hpp` takes the exit from UnbiasedStrata [`9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56`](https://github.com/robertkarl/UnbiasedStrata/commit/9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56): a failed GPU or BLAS call and `die()` flush stdout and stderr, then leave with `_Exit(1)`, because `std::exit` waits forever for the stdin lock that the serving thread holds. Redrock moves these paths out of `ik2_main.cu` so that `tests/ik2_fatal_test.cpp` can run them without a GPU. The [Inkling qualification](docs/INKLING_MINI_HIP.md) still covers only the binary it tested; a build with this change is not qualified. The dated range review and the lock's import list belong to #66.
+
 ### Qwen4 engine import (issue #59)
 
 On 2026-12-21 the human decided to adopt upstream's Qwen4 engine for the R9700, RTX A3000 and RTX 3080. For this engine only, that replaces #21's rule against importing a whole upstream tree. The engine reads the model's shape from the GGUF file, so Redrock's own rewrite of the Qwen4 kernels (#33, #36, #37, #38 and #39) is no longer needed.
