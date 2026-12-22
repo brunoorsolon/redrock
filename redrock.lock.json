@@ -10,7 +10,14 @@
     "url": "https://github.com/robertkarl/UnbiasedStrata",
     "commit": "84445bc744e9b513debde956de1e2bc61546efed",
     "path": "third_party/polystrata-qwen4",
-    "tree": "e8848e35ac5d6c5ebb00bc4b1aecb6a53c52551d"
+    "tree": "e8848e35ac5d6c5ebb00bc4b1aecb6a53c52551d",
+    "redrock_changes": [
+      {
+        "path": "third_party/polystrata-qwen4/src/poly/main.cpp",
+        "issue": 63,
+        "scope": "A fatal error or QUIT ends --serve while stdin stays open; see UPSTREAM.md"
+      }
+    ]
   },
   "llama_cpp": {
     "url": "https://github.com/robertkarl/llama.cpp.git",

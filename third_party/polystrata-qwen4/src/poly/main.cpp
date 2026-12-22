@@ -363,6 +363,7 @@ public:
 
     std::atomic<bool> stop{false};
     std::atomic<uint64_t> stop_seq{0};
+    std::atomic<bool> broken{false};   // Redrock: the input cannot be followed any further, a fatal error
 
 private:
     static bool read_line(std::string& out) {
@@ -416,6 +417,8 @@ private:
                         if (end != l.c_str() + sp + 5 && *end == '\0') {
                             if (n_tok > (1ULL << 21)) {
                                 std::fprintf(stderr, "strata-poly: binary token frame too large (%llu); closing\n", n_tok);
+                                broken.store(true);
+                                quit = true;   // the input did not close: not the message below
                                 break;
                             }
                             if (n_tok >= 1) {
@@ -1323,6 +1326,16 @@ int serve(Session& ss) {
     _setmode(_fileno(stdin), _O_BINARY);
 #endif
     static Lines lines;   // its thread may still be in a read when this function returns
+#ifdef __GLIBC__
+    // Redrock: from here on every exit() ends the process at once, a return from main() and the GPU kernels' own checks
+    // among them. exit() would go on to wait for stdin's lock, which the reader thread holds until the server writes or
+    // closes the input, and to a teardown that can hang on a card that failed (strata/core/device_error_exit.hpp).
+    on_exit([](int code, void*) {
+        std::fflush(stdout);
+        std::fflush(stderr);
+        std::_Exit(code);
+    }, nullptr);
+#endif
     Pictures pictures;    // the engine reads the last request's until the next one's are set
     // the experts' use (--expert-profile): as if it was last saved long ago, so that the first answer saves it
     Clock::time_point saved = Clock::now() - std::chrono::milliseconds((long long) kProfileSaveMs);
@@ -2069,7 +2082,7 @@ int serve(Session& ss) {
                          "parked in %zu MiB, %zu pushed out; %lld MiB of VRAM free at the end\n",
                  ss.reused, ss.asked, ss.asked > 0 ? 100.0 * (double) ss.reused / (double) ss.asked : 0.0,
                  ss.kept.parked(), ss.kept.parked_bytes() >> 20, ss.kept.evictions(), (long long) engine.vram_free_mib());
-    return 0;
+    return lines.broken.load() ? 1 : 0;
 }
 
 // The n most likely next tokens with their probabilities, to hold against another engine's on the same prompt.
@@ -2852,12 +2865,14 @@ int main(int argc, char** argv) {
         // with the catch below and on_terminate(), every way out the engine takes itself leaves a last line: a log
         // that stops without one is of a process that crashed or that something else ended (#195)
         if (want_serve) std::fprintf(stderr, "strata-poly: the engine ends (exit code %d)\n", rc);
+        if (want_serve && rc != 0) std::exit(rc);   // Redrock: without unloading an engine that failed
         return rc;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "strata-poly: %s\n", e.what());
         if (want_serve) {
             std::printf("ERR %s\n", e.what());
             std::fflush(stdout);
+            std::exit(1);   // Redrock: as above
         }
         return 1;
     }
