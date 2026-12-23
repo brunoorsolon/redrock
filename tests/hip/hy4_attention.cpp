@@ -317,7 +317,7 @@ int main() {
             layers[il].kv_b.fill(rng, fmt, layers[il].kv_b.rows, LATENT, 1 / std::sqrt((double)NOPE));
             model.set_kv_b(il, layers[il].kv_b);
         }
-        std::printf("     new conversation over the old one, kv_b_proj S%d\n", fmt);
+        std::printf("     two conversations from position 0, kv_b_proj S%d\n", fmt);
         again.restart();  // decode chunks across 512 (full window), 1,536 (ring wraps) and 2,048 (selection starts)
         for (int T : {505, 8, 1, 1018, 8, 505, 6, 1, 2, 4, 33}) again.chunk(T);
         again.restart();  // a prefill chunk across 2,048
