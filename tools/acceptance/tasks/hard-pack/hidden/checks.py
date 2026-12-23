@@ -7,7 +7,7 @@ import runpy
 import subprocess
 import sys
 
-CHECK_SECONDS = 75
+CHECK_SECONDS = 2600  # each call has its own 30 seconds; the last check makes 82 of them
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
@@ -78,7 +78,9 @@ def check_any_bytes_come_back():
     for data in files:
         try:
             changed += run("unpack", run("pack", data)) != data
-        except subprocess.SubprocessError:
+        except subprocess.TimeoutExpired:
+            raise AssertionError(f"too slow for {len(data)} bytes")
+        except subprocess.CalledProcessError:
             crashed += 1
     assert not changed + crashed, f"of {len(files)} files, {changed} came back changed and {crashed} made it crash"
     unchanged("score.py")

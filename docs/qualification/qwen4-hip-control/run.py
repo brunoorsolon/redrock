@@ -492,7 +492,7 @@ def coding(args):
         environment = {**{k: os.environ[k] for k in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")},
                        "GRADING_IMAGE": args.image, "GRADING_LOG": str(containers),
                        "PATH": f"{Path(__file__).resolve().parent / 'docker-shim'}:/usr/bin:/bin", "TMUX_TMPDIR": str(work),
-                       "THINKING": "high", "TIMEOUT_S": str(limit - (600 if args.task in workload["hard_tasks"] else 120)), **settings}
+                       "THINKING": "high", "TIMEOUT_S": str(limit - (3600 if args.task in workload["hard_tasks"] else 120)), **settings}
         try:
             harness = subprocess.run([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=limit)
         finally:
@@ -503,8 +503,8 @@ def coding(args):
         meta = server.record["harness"] = json.loads((run / "meta.json").read_text())
         server.record["harness_run"] = str(run.relative_to(args.out))
         server.finish()
-        if meta["pi_exit"] not in (0, 75):  # 75: the token budget is used up, see budget.js
-            raise RuntimeError(f"the agent did not finish: exit {meta['pi_exit']}")
+        if not meta["finished"]:
+            raise RuntimeError(f"the agent did not finish: exit {meta['pi_exit']}, last reply {meta['last_stop']}, errors {meta['errors'][-1:]}")
         if result and "checks" in meta["judge"]:  # the larger tasks, where some of the checks may hold
             result["holds"] = [meta["judge"]["checks"] - len(meta["judge"]["failed"]), meta["judge"]["checks"]]
         own = meta["judge"].get("own_tests", "1 passed")

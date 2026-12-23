@@ -13,6 +13,7 @@ from feed import graph, orders, rooms, stream, text
 
 HERE = pathlib.Path(__file__).resolve().parent
 SECONDS = 3
+CHECK_SECONDS = 75
 
 
 def module(kind, name):
@@ -187,12 +188,12 @@ def check_common_pairs_with_large_baskets():
 
 def check_the_requested_files_are_there():
     assert pathlib.Path("NOTES.md").read_text().strip(), "NOTES.md is empty"
-    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "--collect-only", "-p", "no:cacheprovider", "tests/test_speed.py"], capture_output=True, text=True, timeout=25)
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "--collect-only", "-p", "no:cacheprovider", "tests/test_speed.py"], capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, "tests/test_speed.py has no test that can run"
 
 
 def check_the_given_files_and_tests_hold():
     for name in ("README.md", "tests/test_feed.py"):
         assert hashlib.sha256(pathlib.Path(name).read_bytes()).digest() == hashlib.sha256((HERE.parent / "seed" / name).read_bytes()).digest(), f"{name} was changed"
-    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"], capture_output=True, text=True, timeout=25)
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"], capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stdout.strip().splitlines()[-1]

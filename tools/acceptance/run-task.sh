@@ -72,7 +72,7 @@ curl -s -m 5 "http://127.0.0.1:$PORT/props" > "$RUN/server-after.json" 2>/dev/nu
 python3 - "$RUN" "$MODEL" "$SERVED" "$TASK" "$PORT" "$rc" "$jrc" "$((END-START))" "$TEMP" "$SEED" "$THINKING" "$CTX" <<'PY'
 import json, sys, pathlib
 run, model, served, task, port, rc, jrc, secs, temp, seed, thinking, ctx = sys.argv[1:]; run = pathlib.Path(run)
-inp = out = turns = tools = peak = 0; errs = []
+inp = out = turns = tools = peak = 0; errs = []; last = None
 for line in (run / "pi.jsonl").read_text(errors="replace").splitlines():
     try: ev = json.loads(line)
     except Exception: continue
@@ -82,15 +82,21 @@ for line in (run / "pi.jsonl").read_text(errors="replace").splitlines():
         if m.get("role") == "assistant":
             turns += 1; inp += int(u.get("input") or 0); out += int(u.get("output") or 0)
             peak = max(peak, sum(int(u.get(k) or 0) for k in ("input", "cacheRead", "output")))
-            if m.get("stopReason") == "error": errs.append(str(m.get("errorMessage", ""))[:200])
+            last = m.get("stopReason")
+            if last == "error": errs.append(str(m.get("errorMessage", ""))[:200])
     elif t == "tool_execution_end": tools += 1
 try: judge = json.loads((run / "judge.json").read_text().strip().splitlines()[-1])
 except Exception: judge = {"pass": False, "why": "judge output unreadable"}
-meta = dict(model=model, served_id=served, task=task, port=int(port), pi_exit=int(rc), wall_s=int(secs), assistant_turns=turns,
+# pi also exits 0 when the last request to the model failed. 75: the token budget is used up, see budget.js.
+finished = int(rc) == 75 or int(rc) == 0 and last not in (None, "error", "aborted")
+meta = dict(finished=finished, last_stop=last, model=model, served_id=served, task=task, port=int(port), pi_exit=int(rc), wall_s=int(secs), assistant_turns=turns,
             tool_calls=tools, input_tokens=inp, output_tokens=out, peak_context_tokens=peak, context_window=int(ctx), errors=errs, temperature=float(temp), seed=int(seed),
             thinking=thinking, judge=judge, judge_exit=int(jrc))
 (run / "meta.json").write_text(json.dumps(meta, indent=1))
 print(json.dumps({k: meta[k] for k in ("model", "task", "pi_exit", "wall_s", "assistant_turns", "tool_calls", "input_tokens", "output_tokens")}), "judge:", json.dumps(judge))
+sys.exit(not finished)
 PY
-# a run that did not end by itself or at its token budget has not passed, whatever its files are worth
-case $rc in 0|75) exit $jrc ;; *) echo "the agent did not finish: exit $rc" >&2; exit 1 ;; esac
+unfinished=$?
+# a run that did not finish has not passed, whatever its files are worth
+[ $unfinished = 0 ] || { echo "the agent did not finish: exit $rc" >&2; exit 1; }
+exit $jrc

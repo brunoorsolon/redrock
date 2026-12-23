@@ -294,7 +294,7 @@
     },
     "runner_files": {
       "tools/acceptance/judge.sh": "d18322e8f23b6938919bbc1ffdc7b6a2a0fc70ed5799cf60fcc9c2ea25c1aa54",
-      "tools/acceptance/run-task.sh": "f5db6aba2af3af97efff9f9f4716d8d1fae5b69db7189c1f73555f6be8ccdf39",
+      "tools/acceptance/run-task.sh": "a7259dee01f5bdcf980bd25c83d4f4a627d96f342e224cd7149346f54f54f02b",
       "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8",
       "tools/acceptance/hard_judge.py": "fbb7ec2b5905527a35ac98a53c001542375f1c9dc8f93c4e65dfc2fdfa5db3ce",
       "tools/acceptance/budget.js": "6f36b8ca8856cd2aa520cbc8deb03ef06fb40867a75a9f242409f79dd8a5544c"
@@ -305,7 +305,7 @@
       "existing_mutable_tag_in_judge_sh": "us2-acceptance:0.85.1",
       "recipe_files": {
         "tools/acceptance/judge.sh": "d18322e8f23b6938919bbc1ffdc7b6a2a0fc70ed5799cf60fcc9c2ea25c1aa54",
-        "tools/acceptance/run-task.sh": "f5db6aba2af3af97efff9f9f4716d8d1fae5b69db7189c1f73555f6be8ccdf39",
+        "tools/acceptance/run-task.sh": "a7259dee01f5bdcf980bd25c83d4f4a627d96f342e224cd7149346f54f54f02b",
         "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
       }
     },
@@ -313,7 +313,7 @@
       "hard-queue": {
         "purpose": "find every place where a job queue breaks its README; the reports and the visible tests show few of them",
         "files": {
-          "tools/acceptance/tasks/hard-queue/hidden/checks.py": "8203269bbe32aff5e924ba020c70c0e165deb27e1876b42e50811c1105748594",
+          "tools/acceptance/tasks/hard-queue/hidden/checks.py": "4063e6db000f7fb00f855d0e18d56315a939ec0b482e9a26fc035edb4c51673b",
           "tools/acceptance/tasks/hard-queue/hidden/reference/NOTES.md": "4fa84ffeb2e9c147c0b2eb3c9d0fac2bd229d2d7048f58fb7f705ff0288f7a06",
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/__init__.py": "8c313776f9ad270dfa45475f57ad477de1c4229e31a9130e999355ffe0b9615e",
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/queue.py": "9d23568892a35ca951ef0cf7fe7caad59930b78528dafae271b236f21bfd746e",
@@ -321,7 +321,7 @@
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/store.py": "c9567e544551571145e2411c4cfe922493cc372f6552ab3c6bea6c52620b5b0b",
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/worker.py": "5f80a47968928fbd6e6ea1a9aa3f97859054ef93044c2d18b6b669b4de4c2b47",
           "tools/acceptance/tasks/hard-queue/hidden/reference/tests/test_fixes.py": "b02612c0c31bb21eae88ac1bb6af103fc16368b20e245b1f7b1deb45577ff944",
-          "tools/acceptance/tasks/hard-queue/prompt.md": "1ebcac794133117439a86430032b24e44409aa6866e97632fb7ac2529912d347",
+          "tools/acceptance/tasks/hard-queue/prompt.md": "bb7a9b21650196295af7e33b5cb818ba09135c7d7786a78d229a6911dded5312",
           "tools/acceptance/tasks/hard-queue/seed/ISSUES.md": "a66c022a66df01a5fa71655829a78588221ebfbe3b858a9b3c3d5d2bfd59acee",
           "tools/acceptance/tasks/hard-queue/seed/README.md": "a6663d8aef198f9980a4c8b5d4dea16623441cfeb32ad5aff0a659511068b792",
           "tools/acceptance/tasks/hard-queue/seed/jobq/__init__.py": "8c313776f9ad270dfa45475f57ad477de1c4229e31a9130e999355ffe0b9615e",
@@ -340,7 +340,7 @@
       "hard-stock": {
         "purpose": "change the data model of a program in all its files while old data and an old program keep working",
         "files": {
-          "tools/acceptance/tasks/hard-stock/hidden/checks.py": "a56d3a5975267899e1faa32d8666731958686fe59a16803b6df45410f8a3fd81",
+          "tools/acceptance/tasks/hard-stock/hidden/checks.py": "23c760ea926187752ad9ee72f4a3f58c54eebf4cf77097bcbd523ac8e5c98ae0",
           "tools/acceptance/tasks/hard-stock/hidden/reference/FORMATS.md": "aeee6050d377169af0b847edbc0978472dd4e9ba5305a741d4c9d73e54364982",
           "tools/acceptance/tasks/hard-stock/hidden/reference/NOTES.md": "4fa84ffeb2e9c147c0b2eb3c9d0fac2bd229d2d7048f58fb7f705ff0288f7a06",
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/__init__.py": "f27f2c9db21b31bfd8526017b2c6c3668ed34cedcff1be95d59a570b891f43df",
@@ -354,7 +354,7 @@
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/report.py": "908c2901494da411752b8360302d74f7f699317c9c7288eed47794998fe0844e",
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/snapshot.py": "395b60c3d156b6b174e762055d04d14d08a4638a98b07d4291f95d05b5c49912",
           "tools/acceptance/tasks/hard-stock/hidden/reference/tests/test_locations.py": "edef606748b43b777bb0d058582efbd203f4375122b44c3538094938fdd7e574",
-          "tools/acceptance/tasks/hard-stock/prompt.md": "d7d9f5b9fe857fcfd58a5df8b5e5af54d9bd92b404202556c8414571098acb96",
+          "tools/acceptance/tasks/hard-stock/prompt.md": "9432790c552ef42926eecdf79b37645abea7bbfdeac68783777dca41a3459cd9",
           "tools/acceptance/tasks/hard-stock/seed/CHANGE.md": "8cfd1754cdbe0acfa17077a1509282cddfc91dfdb17164268fe7cabe94774615",
           "tools/acceptance/tasks/hard-stock/seed/FORMATS.md": "276fa74ced216b337082984dddca75918c3e39b105dbdce9b4886c0446d4f824",
           "tools/acceptance/tasks/hard-stock/seed/data/journal.jsonl": "b9324ff2fbdc7e7d5e8a6ebb17ef4644febfdff8608c5543e0b88beb3b5f8c84",
@@ -380,7 +380,7 @@
       "hard-speed": {
         "purpose": "make slow functions fast without changing any of their peculiarities",
         "files": {
-          "tools/acceptance/tasks/hard-speed/hidden/checks.py": "299aae63771601c1864b1a71fc8725bf2c906b676bda56eb49601a87b37dbc5b",
+          "tools/acceptance/tasks/hard-speed/hidden/checks.py": "666a1cfb9e010b5071073df091589d0019fb3ad24f095514e9753caaf2ee8f02",
           "tools/acceptance/tasks/hard-speed/hidden/reference/NOTES.md": "4fa84ffeb2e9c147c0b2eb3c9d0fac2bd229d2d7048f58fb7f705ff0288f7a06",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/graph.py": "fa62750ab8be871e0b81a46dcfc4a965c60e101933a8e3ea611fb484f87db6c3",
@@ -389,7 +389,7 @@
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/stream.py": "28af69feedfe1efdfa28b7b5676a2a36767f98e339b5a6b26ea6616d97f76df3",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/text.py": "2dc8456d0988ceb0a0cdb65a1f12f95e6348734fa7fbc875de5ca699d63c375f",
           "tools/acceptance/tasks/hard-speed/hidden/reference/tests/test_speed.py": "454c7fbfcbc94500dcbef99e567f45d7f4b84ca970af5c921120c6d7bb91ddcc",
-          "tools/acceptance/tasks/hard-speed/prompt.md": "9c42117c6f45d3a56a37493d0168e4fcdb0a9d8e6411ea56fd2bb248b374cead",
+          "tools/acceptance/tasks/hard-speed/prompt.md": "023ab0bdbb4805fc385c34b44d9b9f44304832002c4ca85980a38bbbe60c4727",
           "tools/acceptance/tasks/hard-speed/seed/README.md": "cc66c047d23f6f05939094b387968e1972b2bcde90c0d4c36879a9c426b9791c",
           "tools/acceptance/tasks/hard-speed/seed/feed/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "tools/acceptance/tasks/hard-speed/seed/feed/graph.py": "952e04a90c0e4890a469be07360356c91cbea9b520133cabffbdc87d2f030a8a",
@@ -408,7 +408,7 @@
       "hard-pack": {
         "purpose": "write a compressor for log files; how small the files get is measured",
         "files": {
-          "tools/acceptance/tasks/hard-pack/hidden/checks.py": "a580d11ed8c0193186c997fcaf3d47f03a789e5cf04954f0e3c4ad1ba95f68d9",
+          "tools/acceptance/tasks/hard-pack/hidden/checks.py": "b6ef9025ae44bb21924d36471531f991b4ae71fab7ae6c2fe30d53bcf186a30a",
           "tools/acceptance/tasks/hard-pack/hidden/make_logs.py": "2216702ecd5e0ecf6261b45b85f23822d4141453906460b9c92b7c9767b63a75",
           "tools/acceptance/tasks/hard-pack/prompt.md": "2fb48e2f32c9cb816bcb89b14bb1be5f931601635eafcbf4eb92b3d5a768e9cb",
           "tools/acceptance/tasks/hard-pack/seed/TASK.md": "ed012e6462eeb9b90f06a2d74e8b9500f280589feee40781e26cecdd35223eb7",
@@ -453,12 +453,12 @@
       }
     },
     "hard_reply_tokens": 65536,
-    "hard_seconds": 18000,
+    "hard_seconds": 21600,
     "hard_token_budget": 150000
   },
   "protocol_document": {
     "path": "docs/qualification/comparison-protocol.md",
-    "sha256": "546f83616c6f5fcaa539329568906c5115231a4b1b577b4ac1da97493f97c0c4"
+    "sha256": "5651f72f638868cbfbd6d7dfdaf4de9f887d105f3a7b93309b226af2861aa7f4"
   },
   "evidence_required": [
     "candidate_and_adapter_source_commit_build_record_binary_sha256",
