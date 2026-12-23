@@ -129,6 +129,33 @@ ROCR_VISIBLE_DEVICES=<R9700 UUID from rocminfo> HIP_VISIBLE_DEVICES=0 /path/outs
 
 The check uses synthetic weights and needs no model file. It refuses to run unless exactly one gfx12 device is visible. It compares `linear_h` and `moe_experts` with CPU dequantization of the same bytes. `linear_h` covers S2–S6 and S8 at 3072×1536, 1536×3072 and a 200-row tail, with M from 1 to 300. That spans the GEMV, small-tile and full WMMA paths, under the default and speculative GEMV limits and FP16, 1-term and 2-term INT8 WMMA, and the gfx12 prefill route that dequantizes weights to FP16 once. `moe_experts` covers mixed (S2,S3), (S3,S3) and (S4,S4) experts, decode and every grouped tile, the one-token, FP32-input and accumulate variants, and host placement. Host-resident experts are skipped on the device and computed by `CpuExperts` from a synthetic `.strata` file. The relative-L2 limits are set by activation precision before grading: 2e-3 for FP16 and 2-term paths and 3e-2 for 1-term INT8 or Q8 activations. The retained `hy4_cpu_experts.cpp` links unchanged and selects its own AVX-512 or AVX2 kernel, so the upstream split-out `hy4_cpu_k512.cpp` is not needed for this lane.
 
+### R9700/HIP attention and cache check
+
+The retained attention, indexer and cache code (`mla_attn.hip.cpp`, `hy4_indexer.hip.h` and their callers in `hy4_graph.hip.h`) also builds for `gfx1201` without source changes. **Its result on the R9700 is still pending.** `HY4_HIP_ATTENTION_CHECK=ON` builds the check, which needs the llama.cpp submodule for `stb_image.h`:
+
+```sh
+cmake -S src/hy4flash -B /path/outside/checkout -DHY4_HIP_ATTENTION_CHECK=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build /path/outside/checkout
+/path/outside/checkout/hy4-attention-reference-test    # needs no GPU
+ROCR_VISIBLE_DEVICES=<R9700 UUID from rocminfo> HIP_VISIBLE_DEVICES=0 /path/outside/checkout/hy4-hip-attention-check
+```
+
+The check uses synthetic weights and needs no model file. It refuses to run unless exactly one gfx12 device is visible. It calls the engine's own `Runner::attention_layer` and `Runner::kv_grow_to` on one sliding-window and one sparse layer, with FP16 cache rows and the buffer sizes and aliasing of `Runner::init`. One conversation runs past 98,304 tokens in chunks of 1 to 2,048, through the 512-token window, the start of sparse selection at 2,048 tokens and the first reservation at 16,384. Then new conversations start over the old cache contents, once for each `kv_b_proj` format (S2–S6 and S8).
+
+The reference is a scalar CPU implementation that follows llama.cpp's `hy-v4-flash.cpp` at `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9`, the control's revision, and not the kernels. These limits were set before any GPU result:
+
+| Compared | Limit |
+| --- | --- |
+| New cache rows and pooled keys, per token | relative L2 2e-3 |
+| Rotated position part of a cache row | relative L2 1e-2 |
+| Layer output after `o_proj`, sampled tokens of every chunk | relative L2 1e-2 |
+| Selected keys | the same set, except pools scoring within 1% of the largest score of the threshold |
+| Earlier rows after the cache grows | identical bits |
+
+`hy4-attention-reference-test` checks the limits themselves. With FP16 storage and FP32 angles imitated on the CPU, the output differs by up to 8.1e-4, while the smallest deliberate mistake (a window one token too short) reaches 7.7e-2.
+
+The check does not cover the drafting kernels, moving the cache to host memory, or picture positions. It is an operator check: it does not qualify a model or the HTTP adapter.
+
 ## Regina CUDA runs
 
 The Qwen3.8-Flash-Next GSQ-RCO IQ3_XXS comparison used the same front end and the branch’s QFN engine on an RTX 4090, with a 131,072-token context, Q4 KV and MTP. Two 5,573-token inventory requests ran at 956 and 1,013 prompt tokens/s and 50.9 and 55.1 generated tokens/s. Both answers included the requested inventory count and over 1,100 visible answer tokens. A tool-call round trip returned the expected lookup result. The four Regina pilot tasks all earned full credit. The first two scored BBW tasks earned 3/3 and 6/6 on file-ring and file-ring-traverse.
