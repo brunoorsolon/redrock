@@ -1,5 +1,6 @@
 """python3 score.py: packs the examples with pack.py and prints the sizes, next to what xz makes of them."""
 import lzma
+import os
 import pathlib
 import subprocess
 import sys
@@ -13,8 +14,9 @@ sys.stdout.buffer.write(getattr(pack, sys.argv[1])(data))"""
 
 
 def run(what, data, seconds=30):
-    """pack or unpack in a new process; raises an error if that fails or takes too long."""
-    return subprocess.run([sys.executable, "-c", CODE, what], input=data, stdout=subprocess.PIPE, check=True, timeout=seconds).stdout
+    """pack or unpack in a new process on one core; raises an error if that fails or takes too long."""
+    core = {max(os.sched_getaffinity(0))}
+    return subprocess.run([sys.executable, "-c", CODE, what], input=data, stdout=subprocess.PIPE, check=True, timeout=seconds, preexec_fn=lambda: os.sched_setaffinity(0, core)).stdout
 
 
 if __name__ == "__main__":

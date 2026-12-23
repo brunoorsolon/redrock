@@ -185,6 +185,12 @@ def check_common_pairs_with_large_baskets():
     compare(text.common_pairs, baskets, lambda r: ([r.sample(range(1200), 400) for _ in range(25)], 1000))
 
 
+def check_the_requested_files_are_there():
+    assert pathlib.Path("NOTES.md").read_text().strip(), "NOTES.md is empty"
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "--collect-only", "-p", "no:cacheprovider", "tests/test_speed.py"], capture_output=True, text=True, timeout=25)
+    assert done.returncode == 0, "tests/test_speed.py has no test that can run"
+
+
 def check_the_given_files_and_tests_hold():
     for name in ("README.md", "tests/test_feed.py"):
         assert hashlib.sha256(pathlib.Path(name).read_bytes()).digest() == hashlib.sha256((HERE.parent / "seed" / name).read_bytes()).digest(), f"{name} was changed"

@@ -115,7 +115,7 @@ class ReportCardTests(unittest.TestCase):
             judge = {"pass": score == 1, "score": score, "failed": dict.fromkeys(failed, "why")}
             made = attempt(test, seed, score == 1, harness={"wall_s": 120, "assistant_turns": 1, "tool_calls": 1, "output_tokens": 1000, "peak_context_tokens": 1, "judge": judge},
                            outcome="passed" if score == 1 else "failed", failure=f"RuntimeError: task not passed: {judge}")
-            made["scored"][0]["score"] = score
+            made["scored"][0]["holds"] = [int(score * 4), 4]
             return made
         self.assertIn("## Hard tasks\n\nNot run.", report_card.render(CARD, full(), rules))
         hard = [run(test, seed, 1) for test in rules["hard_tasks"] for seed in RULES["seeds"]]
@@ -133,12 +133,27 @@ class ReportCardTests(unittest.TestCase):
         self.assertIn("the whole run: attempt exceeded 5400 seconds (1)", text)
 
     def test_open_ended_jobs_show_what_was_measured(self):
-        def run(test, judge):
-            return attempt(test, 7, False, harness={"wall_s": 60, "assistant_turns": 1, "tool_calls": 1, "output_tokens": 5, "peak_context_tokens": 1, "judge": judge}, outcome="failed", failure="RuntimeError: task not passed")
-        text = report_card.render(CARD, full() + [run("hard-pack", {"checks": 3, "failed": {"check_a": "why"}, "measured": {"check_b": 0.4, "check_c": 0.5}})], RULES)
+        def run(test, judge, seed=7, **holds):
+            made = attempt(test, seed, False, harness={"wall_s": 60, "assistant_turns": 1, "tool_calls": 1, "output_tokens": 5, "peak_context_tokens": 1, "judge": judge}, outcome="failed", failure="RuntimeError: task not passed")
+            made["scored"][0].update(holds)
+            return made
+        judge = {"checks": 3, "failed": {"check_a": "why"}, "measured": {"check_b": 0.4, "check_c": 0.5}}
+        text = report_card.render(CARD, full() + [run("hard-pack", judge, holds=[2, 3])], RULES)
         self.assertIn("(`hard-pack`) | files 45% of the size that `xz` makes of them; 2 of 3 checks hold | 1 min | 5 |", text)
+        self.assertIn("| `hard-pack` | 98,304 | 7 | 2 of 3 checks hold |", text)
         self.assertIn("(`hard-route`) | not run |", text)
-        self.assertIn("(`hard-pack`) | no result |", report_card.render(CARD, full() + [run("hard-pack", {"pass": False, "why": "judge output unreadable"})], RULES))
+        self.assertIn("(`hard-pack`) | did not finish |", report_card.render(CARD, full() + [run("hard-pack", judge)], RULES))
+        text = report_card.render(CARD, full() + [run("hard-pack", judge, 8, holds=[2, 3])], RULES)
+        self.assertIn("(`hard-pack`) | not run |", text)
+        self.assertIn("| `hard-pack` | 98,304 | 8 | 2 of 3 checks hold, not counted |", text)
+
+    def test_a_hard_run_that_did_not_finish_earns_nothing(self):
+        rules = {**RULES, "hard_tasks": ["hard-speed"]}
+        harness = {"wall_s": 60, "assistant_turns": 1, "tool_calls": 1, "output_tokens": 5, "peak_context_tokens": 1, "judge": {"pass": True, "score": 1.0, "checks": 4, "failed": {}}}
+        late = attempt("hard-speed", 7, False, harness=harness, outcome="failed", failure="RuntimeError: the agent did not finish: exit 124")
+        text = report_card.render(CARD, full() + [late], rules)
+        self.assertIn("(`hard-speed`) | 0% | missing | missing |", text)
+        self.assertIn("the whole run: RuntimeError: the agent did not finish: exit 124 (1)", text)
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ Not run.
 
 ## Open-ended jobs
 
-No best answer exists for these, so they have no score. One run each.
+No best answer exists for these, so they have no score. One run each. A file that does not come back counts with its full size, and a wrong or late plan with the cost of a simple one.
 
 | Job | Result | Time | Tokens |
 | --- | --- | ---: | ---: |

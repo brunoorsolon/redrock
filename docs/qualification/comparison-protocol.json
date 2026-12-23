@@ -294,9 +294,10 @@
     },
     "runner_files": {
       "tools/acceptance/judge.sh": "d18322e8f23b6938919bbc1ffdc7b6a2a0fc70ed5799cf60fcc9c2ea25c1aa54",
-      "tools/acceptance/run-task.sh": "17cdd5b99ee0915be73d09e5042774c0b670e4fbfefe3608b44ebb18a8b2a989",
+      "tools/acceptance/run-task.sh": "f5db6aba2af3af97efff9f9f4716d8d1fae5b69db7189c1f73555f6be8ccdf39",
       "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8",
-      "tools/acceptance/hard_judge.py": "d7a17e0988628626a8d15e6bcb84dbcbd1b3b3203cbb5ae4b61592d20b05c723"
+      "tools/acceptance/hard_judge.py": "fbb7ec2b5905527a35ac98a53c001542375f1c9dc8f93c4e65dfc2fdfa5db3ce",
+      "tools/acceptance/budget.js": "6f36b8ca8856cd2aa520cbc8deb03ef06fb40867a75a9f242409f79dd8a5544c"
     },
     "grading_environment": {
       "image_identity_rule": "select and freeze one immutable OCI image digest or content-addressed image ID built from tools/acceptance/Dockerfile before grading any coding task; verify and record that identical image identity for every arm and judge invocation; the mutable tag us2-acceptance:0.85.1 and recipe file hashes are not sufficient grading image identity",
@@ -304,7 +305,7 @@
       "existing_mutable_tag_in_judge_sh": "us2-acceptance:0.85.1",
       "recipe_files": {
         "tools/acceptance/judge.sh": "d18322e8f23b6938919bbc1ffdc7b6a2a0fc70ed5799cf60fcc9c2ea25c1aa54",
-        "tools/acceptance/run-task.sh": "17cdd5b99ee0915be73d09e5042774c0b670e4fbfefe3608b44ebb18a8b2a989",
+        "tools/acceptance/run-task.sh": "f5db6aba2af3af97efff9f9f4716d8d1fae5b69db7189c1f73555f6be8ccdf39",
         "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
       }
     },
@@ -312,12 +313,14 @@
       "hard-queue": {
         "purpose": "find every place where a job queue breaks its README; the reports and the visible tests show few of them",
         "files": {
-          "tools/acceptance/tasks/hard-queue/hidden/checks.py": "230283333dd0d04e82177b4ae30fa020a3af7979a41463743720a0271783ac4e",
+          "tools/acceptance/tasks/hard-queue/hidden/checks.py": "8203269bbe32aff5e924ba020c70c0e165deb27e1876b42e50811c1105748594",
+          "tools/acceptance/tasks/hard-queue/hidden/reference/NOTES.md": "4fa84ffeb2e9c147c0b2eb3c9d0fac2bd229d2d7048f58fb7f705ff0288f7a06",
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/__init__.py": "8c313776f9ad270dfa45475f57ad477de1c4229e31a9130e999355ffe0b9615e",
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/queue.py": "9d23568892a35ca951ef0cf7fe7caad59930b78528dafae271b236f21bfd746e",
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/schedule.py": "699c830fc2d42905dcc76f8d14544579b7cb7a65f179b36f8f2eaa92c3bedc07",
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/store.py": "c9567e544551571145e2411c4cfe922493cc372f6552ab3c6bea6c52620b5b0b",
           "tools/acceptance/tasks/hard-queue/hidden/reference/jobq/worker.py": "5f80a47968928fbd6e6ea1a9aa3f97859054ef93044c2d18b6b669b4de4c2b47",
+          "tools/acceptance/tasks/hard-queue/hidden/reference/tests/test_fixes.py": "b02612c0c31bb21eae88ac1bb6af103fc16368b20e245b1f7b1deb45577ff944",
           "tools/acceptance/tasks/hard-queue/prompt.md": "1ebcac794133117439a86430032b24e44409aa6866e97632fb7ac2529912d347",
           "tools/acceptance/tasks/hard-queue/seed/ISSUES.md": "a66c022a66df01a5fa71655829a78588221ebfbe3b858a9b3c3d5d2bfd59acee",
           "tools/acceptance/tasks/hard-queue/seed/README.md": "a6663d8aef198f9980a4c8b5d4dea16623441cfeb32ad5aff0a659511068b792",
@@ -337,7 +340,9 @@
       "hard-stock": {
         "purpose": "change the data model of a program in all its files while old data and an old program keep working",
         "files": {
-          "tools/acceptance/tasks/hard-stock/hidden/checks.py": "7c538052a5d95137cfa223d11ef501c4c14f66e28f3deb97be31266bb24c0e29",
+          "tools/acceptance/tasks/hard-stock/hidden/checks.py": "a56d3a5975267899e1faa32d8666731958686fe59a16803b6df45410f8a3fd81",
+          "tools/acceptance/tasks/hard-stock/hidden/reference/FORMATS.md": "aeee6050d377169af0b847edbc0978472dd4e9ba5305a741d4c9d73e54364982",
+          "tools/acceptance/tasks/hard-stock/hidden/reference/NOTES.md": "4fa84ffeb2e9c147c0b2eb3c9d0fac2bd229d2d7048f58fb7f705ff0288f7a06",
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/__init__.py": "f27f2c9db21b31bfd8526017b2c6c3668ed34cedcff1be95d59a570b891f43df",
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/__main__.py": "13a1a5b340cdcfc1902b62be90e508c7c71886000d5bf087e7854aadf09fb35e",
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/audit.py": "721fa303c84fcb207c60a04df5545a288b2664310311d66d13959afd88707943",
@@ -348,8 +353,9 @@
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/journal.py": "38616b73d459a0b7d6ee503c0ec0fa9b2a9e42df0da107c9f62a486a68d1a5a9",
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/report.py": "908c2901494da411752b8360302d74f7f699317c9c7288eed47794998fe0844e",
           "tools/acceptance/tasks/hard-stock/hidden/reference/stock/snapshot.py": "395b60c3d156b6b174e762055d04d14d08a4638a98b07d4291f95d05b5c49912",
+          "tools/acceptance/tasks/hard-stock/hidden/reference/tests/test_locations.py": "edef606748b43b777bb0d058582efbd203f4375122b44c3538094938fdd7e574",
           "tools/acceptance/tasks/hard-stock/prompt.md": "d7d9f5b9fe857fcfd58a5df8b5e5af54d9bd92b404202556c8414571098acb96",
-          "tools/acceptance/tasks/hard-stock/seed/CHANGE.md": "5aabc05e4d356d11a6e86927063c06a3de56ea5591fef88799570ddee60701a6",
+          "tools/acceptance/tasks/hard-stock/seed/CHANGE.md": "8cfd1754cdbe0acfa17077a1509282cddfc91dfdb17164268fe7cabe94774615",
           "tools/acceptance/tasks/hard-stock/seed/FORMATS.md": "276fa74ced216b337082984dddca75918c3e39b105dbdce9b4886c0446d4f824",
           "tools/acceptance/tasks/hard-stock/seed/data/journal.jsonl": "b9324ff2fbdc7e7d5e8a6ebb17ef4644febfdff8608c5543e0b88beb3b5f8c84",
           "tools/acceptance/tasks/hard-stock/seed/data/journal.jsonl.snap": "5df1689c3197874c7989e7a8eec157f2a3f54f59295efff3211f6d845dc83a3a",
@@ -374,13 +380,15 @@
       "hard-speed": {
         "purpose": "make slow functions fast without changing any of their peculiarities",
         "files": {
-          "tools/acceptance/tasks/hard-speed/hidden/checks.py": "b618d56a716facfe592f80657046228c18ed7ac0680b277618bac921a5de4bef",
+          "tools/acceptance/tasks/hard-speed/hidden/checks.py": "299aae63771601c1864b1a71fc8725bf2c906b676bda56eb49601a87b37dbc5b",
+          "tools/acceptance/tasks/hard-speed/hidden/reference/NOTES.md": "4fa84ffeb2e9c147c0b2eb3c9d0fac2bd229d2d7048f58fb7f705ff0288f7a06",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/graph.py": "fa62750ab8be871e0b81a46dcfc4a965c60e101933a8e3ea611fb484f87db6c3",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/orders.py": "cef62c49b4bbd3b719abc28af7c3fdf3d4aab82726054e68857ee0878d90d5df",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/rooms.py": "1661beaf22f3543bbd31e4fa8a77628056a5a023a53d3fccb7dd17e4cc9633ac",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/stream.py": "28af69feedfe1efdfa28b7b5676a2a36767f98e339b5a6b26ea6616d97f76df3",
           "tools/acceptance/tasks/hard-speed/hidden/reference/feed/text.py": "2dc8456d0988ceb0a0cdb65a1f12f95e6348734fa7fbc875de5ca699d63c375f",
+          "tools/acceptance/tasks/hard-speed/hidden/reference/tests/test_speed.py": "454c7fbfcbc94500dcbef99e567f45d7f4b84ca970af5c921120c6d7bb91ddcc",
           "tools/acceptance/tasks/hard-speed/prompt.md": "9c42117c6f45d3a56a37493d0168e4fcdb0a9d8e6411ea56fd2bb248b374cead",
           "tools/acceptance/tasks/hard-speed/seed/README.md": "cc66c047d23f6f05939094b387968e1972b2bcde90c0d4c36879a9c426b9791c",
           "tools/acceptance/tasks/hard-speed/seed/feed/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -400,7 +408,7 @@
       "hard-pack": {
         "purpose": "write a compressor for log files; how small the files get is measured",
         "files": {
-          "tools/acceptance/tasks/hard-pack/hidden/checks.py": "c3bc9d2b554a06d49aaba8015b00092c33abd0179b2f9665433effc6d0f14323",
+          "tools/acceptance/tasks/hard-pack/hidden/checks.py": "a580d11ed8c0193186c997fcaf3d47f03a789e5cf04954f0e3c4ad1ba95f68d9",
           "tools/acceptance/tasks/hard-pack/hidden/make_logs.py": "2216702ecd5e0ecf6261b45b85f23822d4141453906460b9c92b7c9767b63a75",
           "tools/acceptance/tasks/hard-pack/prompt.md": "2fb48e2f32c9cb816bcb89b14bb1be5f931601635eafcbf4eb92b3d5a768e9cb",
           "tools/acceptance/tasks/hard-pack/seed/TASK.md": "ed012e6462eeb9b90f06a2d74e8b9500f280589feee40781e26cecdd35223eb7",
@@ -408,7 +416,7 @@
           "tools/acceptance/tasks/hard-pack/seed/examples/access.log": "5d52bd860a15ef0fbb8e8c84e96e8617701442f6858fb3ef6aaeb2c1e3297736",
           "tools/acceptance/tasks/hard-pack/seed/examples/events.jsonl": "e3822bc8837be505b074acc3728d0912af2ccf26b052e2ff9c65b669fbb9f69c",
           "tools/acceptance/tasks/hard-pack/seed/examples/sensors.csv": "f488e8d229b7b3de13a271272821093ddc538179110e95dbb5a95d2438ea9644",
-          "tools/acceptance/tasks/hard-pack/seed/score.py": "df3a06c05a5602b80281a855bfd49041537fc825a8e602cc4727afc1d1128767"
+          "tools/acceptance/tasks/hard-pack/seed/score.py": "99a8eced8b204a7ca14a4280c4b9a624657d5293fc9d1cec83ad21ddd9cd2ec3"
         },
         "grader": {
           "task": "hard-pack",
@@ -420,7 +428,7 @@
         "purpose": "write a planner for delivery tours; how much the plans cost is measured",
         "files": {
           "tools/acceptance/tasks/hard-route/hidden/best.json": "761bd0e732c637d93b17b1959a9fd7cbad4dc8531439b012a82b80b4bd3e0503",
-          "tools/acceptance/tasks/hard-route/hidden/checks.py": "213b33bc4d9d0374100abf8efcc2576d0f06a15192b9ccf5851403f17f8ab7fa",
+          "tools/acceptance/tasks/hard-route/hidden/checks.py": "7550b9153d48e09e50c8959a79dc64e6e2c88c8313a5938bf997da19f2f17723",
           "tools/acceptance/tasks/hard-route/hidden/problems/1-70-clusters-wide-small.json": "1c47d042bb562ef53e0cefb92aff6b0e3642d7f2b12b99a720ae455cf41d67f7",
           "tools/acceptance/tasks/hard-route/hidden/problems/2-90-spread-narrow-large.json": "b7ae8f1612f3974d3c4a14b25121ebff6ae03a75dc993aca3888e31ff7d74321",
           "tools/acceptance/tasks/hard-route/hidden/problems/3-110-clusters-narrow-small.json": "dbab477613dfdc333cc8dccfc896c6866189ac13f8c31a82bebf7d0c3ef5f0dd",
@@ -435,7 +443,7 @@
           "tools/acceptance/tasks/hard-route/seed/examples/2-100-spread-narrow-small.json": "fd95c9b68708a53d6781a46e8770bec2c9c3071524e055a020a8e6e790dafc6a",
           "tools/acceptance/tasks/hard-route/seed/examples/3-150-spread-wide-large.json": "7e4fb5f5d5e27e32aac1ab219e4945ef67a194e1fbdcd30b56dd155ec2d9b3b4",
           "tools/acceptance/tasks/hard-route/seed/examples/4-250-clusters-wide-small.json": "d494fa41f2b3e6d4d82ceaf8c308ccc02caa0a2e0af5c00f6d1bbc505a92f71f",
-          "tools/acceptance/tasks/hard-route/seed/score.py": "5a2f4cc5c2211387e30ac911d1bbce59cb876c0ea92c06299c8fc441668b71a5"
+          "tools/acceptance/tasks/hard-route/seed/score.py": "9b1432d43c9c5b4c7fbde7982a7b6498811720f1cea62cb4f2441a785baa83bb"
         },
         "grader": {
           "task": "hard-route",
@@ -450,7 +458,7 @@
   },
   "protocol_document": {
     "path": "docs/qualification/comparison-protocol.md",
-    "sha256": "608a044509d6ad8615126ad36f7e55aca1946068c42ceb3c2f7066f0331ccc90"
+    "sha256": "546f83616c6f5fcaa539329568906c5115231a4b1b577b4ac1da97493f97c0c4"
   },
   "evidence_required": [
     "candidate_and_adapter_source_commit_build_record_binary_sha256",
@@ -468,5 +476,17 @@
     "all_failed_refused_cancelled_repeated_and_restart_attempts_with_reasons_and_logs",
     "report_card_with_passes_out_of_runs_missing_repeated_and_void_runs",
     "single_frozen_grading_image_digest_or_image_id_and_per_invocation_verification_across_arms"
+  ],
+  "revision": "2.1",
+  "earlier_revisions": [
+    {
+      "revision": "2.0",
+      "commit": "9923da6a45b69a0b9237dcf2357e8406be617a52",
+      "runner_files": {
+        "tools/acceptance/judge.sh": "3706ae0b06446e21d99cfa0d26532a87b6d2cfc943789f19a9e395cf6f4de009",
+        "tools/acceptance/run-task.sh": "03e12d276d86ef7a87ec3978301691b1a84e6cc22932ef4f13db95f691300630",
+        "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
+      }
+    }
   ]
 }

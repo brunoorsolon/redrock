@@ -68,7 +68,9 @@ class ComparisonProtocolTests(unittest.TestCase):
         self.assertIn("excludes", controls["timing_boundaries"]["engine_only"])
 
     def test_every_manifest_fixture_hash_matches(self):
-        entries = list(manifest_hash_entries(cf.load_manifest()))
+        manifest = cf.load_manifest()
+        del manifest["earlier_revisions"]  # files as they were at the commit named there
+        entries = list(manifest_hash_entries(manifest))
         self.assertGreater(len(entries), 10)
         for relative, expected in entries:
             path = ROOT / relative

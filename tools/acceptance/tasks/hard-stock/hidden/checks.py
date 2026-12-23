@@ -51,6 +51,14 @@ def digest(path):
     return hashlib.sha256(pathlib.Path(path).read_bytes()).digest()
 
 
+def check_the_requested_files_are_there():
+    assert pathlib.Path("NOTES.md").read_text().strip(), "NOTES.md is empty"
+    formats = pathlib.Path("FORMATS.md").read_text()
+    assert "loc" in formats.replace("location", "") and "transfer" in formats, "FORMATS.md does not describe the new events"
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "--collect-only", "-p", "no:cacheprovider", "tests/test_locations.py"], capture_output=True, text=True, timeout=25)
+    assert done.returncode == 0, "tests/test_locations.py has no test that can run"
+
+
 def check_the_given_files_and_tests_hold():
     for name in ("CHANGE.md", "tests/test_stock.py", "data/journal.jsonl", "data/journal.jsonl.snap"):
         assert digest(name) == digest(SEED / name), f"{name} was changed"
@@ -234,8 +242,14 @@ def check_both_programs_on_one_journal():
     s.is_("value", "0.56\n")
     s.do("reserve nut 2 o1")
     assert s("audit", old=True) == "ok, 7 events\n" and s("export", old=True) == s("export")
+    s.do("receive bolt 4 3 --location berlin")
+    assert s("show nut", old=True) == "nut: 8 on hand, 2 reserved, 6 available\n"
+    s("ship nut 1", old=True)
+    s.is_("show nut", "nut: 7 on hand, 2 reserved, 5 available\n")
+    s.is_("show bolt", "bolt: 4 on hand, 0 reserved, 4 available\n  berlin: 4 on hand, 0 reserved, 4 available\n")
+    s.is_("audit", "ok, 9 events\n")
     s.do("transfer nut 1 main berlin")
-    s.is_("value --location berlin", "0.07\n")
+    s.is_("value --location berlin", "0.19\n")
 
 
 def check_audit():

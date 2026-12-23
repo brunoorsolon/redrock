@@ -59,6 +59,12 @@ def together(count, action):
     return out
 
 
+def check_the_requested_files_are_there():
+    assert pathlib.Path("NOTES.md").read_text().strip(), "NOTES.md is empty"
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "--collect-only", "-p", "no:cacheprovider", "tests/test_fixes.py"], capture_output=True, text=True, timeout=25)
+    assert done.returncode == 0, "tests/test_fixes.py has no test that can run"
+
+
 def check_the_given_files_and_tests_hold():
     seed = pathlib.Path(__file__).resolve().parents[1] / "seed"
     for name in ("README.md", "ISSUES.md", "tests/test_jobq.py"):
@@ -273,7 +279,7 @@ def check_stopping_loses_no_job():
         job = claim(*args, **more)
         if job:
             stopper.start()
-            time.sleep(0.3)
+            time.sleep(0.5)
         return job
     stopper = threading.Thread(target=lambda: worker.stop(5))
     queue.claim = slow_claim
@@ -282,7 +288,7 @@ def check_stopping_loses_no_job():
     time.sleep(1)
     stopper.join(6)
     job = queue.get(id)
-    assert (job.state, job.attempt, len(ran)) in (("queued", 0, 0), ("done", 1, 1)), f"the job is {job.state} with attempt {job.attempt} and ran {len(ran)} times"
+    assert (job.state, job.attempt, len(ran)) == ("queued", 0, 0), f"the job is {job.state} with attempt {job.attempt} and ran {len(ran)} times"
 
 
 def check_stop_waits_for_the_current_job():

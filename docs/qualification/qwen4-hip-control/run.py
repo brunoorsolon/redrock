@@ -468,10 +468,12 @@ def long_context(args):
 
 def coding(args):
     """One frozen coding task through the unchanged acceptance harness, which runs its agent in a rootless Podman container."""
+    workload = fixtures.load_manifest()["workload"]
+    if args.task in workload["hard_tasks"] and args.seed is None:
+        raise SystemExit(f"{args.task} needs --seed: its limits belong to protocol version 2")
     work = args.out / "coding" / args.label
     work.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "tools/acceptance", work)
-    workload = fixtures.load_manifest()["workload"]
     for name, expected in {**workload["runner_files"], **{**workload["coding_tasks"], **workload["hard_tasks"]}[args.task]["files"]}.items():
         assert fixtures.sha256_file(work / Path(name).relative_to("tools/acceptance")) == expected, f"{name} is not the frozen file"
     settings, result, limit = {}, None, workload["hard_seconds"] if args.task in workload["hard_tasks"] else CODING_SECONDS
@@ -501,8 +503,10 @@ def coding(args):
         meta = server.record["harness"] = json.loads((run / "meta.json").read_text())
         server.record["harness_run"] = str(run.relative_to(args.out))
         server.finish()
-        if result and "score" in meta["judge"]:  # the hard tasks, where a part of the checks earns a part of the points
-            result["score"] = meta["judge"]["score"]
+        if meta["pi_exit"] not in (0, 75):  # 75: the token budget is used up, see budget.js
+            raise RuntimeError(f"the agent did not finish: exit {meta['pi_exit']}")
+        if result and "checks" in meta["judge"]:  # the larger tasks, where some of the checks may hold
+            result["holds"] = [meta["judge"]["checks"] - len(meta["judge"]["failed"]), meta["judge"]["checks"]]
         own = meta["judge"].get("own_tests", "1 passed")
         if harness.returncode or not meta["judge"].get("pass") or " passed" not in own or "failed" in own or "error" in own:
             raise RuntimeError(f"task not passed: {meta['judge']}")

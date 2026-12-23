@@ -39,7 +39,7 @@ def collect(attempts, rules):
             continue
         for entry in attempt.get("scored", []):
             key = entry["test"], entry["context"], entry["seed"]
-            if key in counted or entry["seed"] not in rules["seeds"]:
+            if key in counted or entry["seed"] not in (rules["seeds"][:1] if entry["test"] in rules["open_tasks"] else rules["seeds"]):
                 extra.append((attempt["label"], entry))
             else:
                 counted[key] = entry
@@ -71,7 +71,7 @@ def hard(counted, attempts, rules):
     runs = {test: {seed: entry for seed in seeds if (entry := counted.get((test, rules["context"], seed)))} for test in tasks}
     if not any(runs.values()):
         return ["Not run."]
-    share = lambda entry: entry.get("score", 0)
+    share = lambda entry: entry["holds"][0] / entry["holds"][1] if "holds" in entry else 0
     missing = sum(len(seeds) - len(own) for own in runs.values())
     means = [sum(map(share, own.values())) / len(seeds) for own in runs.values()]
     lines = [f"**{sum(means) / len(means):.1%} of the hidden checks hold,** as the mean of all runs." if not missing else
@@ -87,7 +87,7 @@ def hard(counted, attempts, rules):
         for attempt in attempts:
             if any(entry is e for e in attempt.get("scored", []) for entry in own.values()):
                 judge = attempt.get("harness", {}).get("judge", {})
-                for name in judge["failed"] if "score" in judge else ["the whole run: " + (attempt.get("failure") or "no result")[:200]]:
+                for name in judge["failed"] if any("holds" in e for e in attempt["scored"]) else ["the whole run: " + (attempt.get("failure") or "no result")[:200]]:
                     failed[name] = failed.get(name, 0) + 1
         ranked = sorted(failed.items(), key=lambda item: (-item[1], item[0]))
         lines.append(f"- `{test}`: " + (", ".join(f"{name.removeprefix('check_').replace('_', ' ')} ({n})" for name, n in ranked) or "none"))
@@ -101,13 +101,13 @@ OPEN = {"hard-pack": lambda mean: f"files {mean:.0%} of the size that `xz` makes
 
 def open_ended(counted, attempts, rules):
     """The section of the open-ended jobs: one run each, no score."""
-    lines = ["No best answer exists for these, so they have no score. One run each.", "", "| Job | Result | Time | Tokens |", "| --- | --- | ---: | ---: |"]
+    lines = ["No best answer exists for these, so they have no score. One run each. A file that does not come back counts with its full size, and a wrong or late plan with the cost of a simple one.", "", "| Job | Result | Time | Tokens |", "| --- | --- | ---: | ---: |"]
     for test in rules["open_tasks"]:
         entry = counted.get((test, rules["context"], rules["seeds"][0]))
         judge = next((a.get("harness", {}).get("judge", {}) for a in attempts if any(e is entry for e in a.get("scored", []))), {})
-        measured, failed = judge.get("measured", {}).values(), len(judge.get("failed", {}))
-        result = "not run" if entry is None else "no result" if "checks" not in judge else "; ".join(
-            ([OPEN[test](sum(measured) / len(measured))] if measured else []) + [f"{judge['checks'] - failed} of {judge['checks']} checks hold"])
+        measured = judge.get("measured", {}).values()
+        result = "not run" if entry is None else "did not finish" if "holds" not in entry else "; ".join(
+            ([OPEN[test](sum(measured) / len(measured))] if measured else []) + ["{} of {} checks hold".format(*entry["holds"])])
         lines.append(f"| {NAMES[test]} (`{test}`) | {result} | {effort([entry], attempts)} |")
     return lines
 
@@ -198,7 +198,7 @@ def render(card, attempts, rules):
                   "| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |"]
         for a in sorted(coding, key=lambda a: (order.index(a["scored"][0]["test"]), a["scored"][0]["seed"], a["started"])):
             h, e = a["harness"], a["scored"][0]
-            result = f"{e['score']:.0%}" if "score" in e else "passed" if e["passed"] else "failed"
+            result = "{} of {} checks hold".format(*e["holds"]) if "holds" in e else "passed" if e["passed"] else "failed"
             other = "" if e["context"] == rules["context"] and counted.get((e["test"], e["context"], e["seed"])) is e else ", not counted"
             lines.append(f"| `{e['test']}` | {e['context']:,} | {e['seed']} | {result}{other} | {h['wall_s']} s | {h['assistant_turns']} / {h['tool_calls']} | "
                          f"{h['output_tokens']:,} | {h['peak_context_tokens']:,} |")

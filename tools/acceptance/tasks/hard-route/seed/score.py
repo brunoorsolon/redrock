@@ -3,6 +3,7 @@ import copy
 import json
 import math
 import multiprocessing
+import os
 import pathlib
 import time
 
@@ -49,6 +50,7 @@ def simple(problem):
 
 
 def _work(problem, pipe):
+    os.sched_setaffinity(0, {max(os.sched_getaffinity(0))})  # one core
     import route
     start = time.monotonic()
     tours = route.plan(problem)

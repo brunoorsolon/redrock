@@ -41,11 +41,13 @@ NAME="us2-$(echo "$MODEL-$TASK${TAG:+-$TAG}" | tr -c 'a-zA-Z0-9-\n' '-' | cut -c
 echo "run dir $RUN"; echo "model $SERVED on 127.0.0.1:$PORT, container $NAME, temp $TEMP seed $SEED thinking $THINKING"
 START=$(date +%s); date -u +%FT%TZ > "$RUN/started"
 cp "$HERE/tasks/$TASK/prompt.md" "$RUN/pi-config/prompt.md"
+# TOKEN_BUDGET: what all replies together may use, see budget.js; no limit by default
+BUDGET=; [ -n "${TOKEN_BUDGET:-}" ] && { cp "$HERE/budget.js" "$RUN/pi-config/budget.js" || exit 4; BUDGET="-e /pi-config/budget.js"; }
 # the container: pi, print mode, JSON events on stdout, prompt on stdin, tools on, no host extensions/skills/context files
 docker run -d --name "$NAME" --add-host=host.docker.internal:host-gateway --network bridge \
-  -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e HOME=/home/node -v "$RUN/pi-config":/pi-config -v "$RUN/work":/work -w /work \
+  -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e TOKEN_BUDGET="${TOKEN_BUDGET:-}" -e HOME=/home/node -v "$RUN/pi-config":/pi-config -v "$RUN/work":/work -w /work \
   --memory 2g --cpus 2 --entrypoint /bin/bash $IMG -c \
-  "pi -p --mode json --no-extensions --no-skills --no-context-files $SESSION --provider 'UnbiasedStrata 2' --model '$SERVED' --thinking $THINKING \"\$(cat /pi-config/prompt.md)\"" > "$RUN/container-id" 2> "$RUN/docker-run.err" || { cat "$RUN/docker-run.err" >&2; exit 4; }
+  "pi -p --mode json --no-extensions $BUDGET --no-skills --no-context-files $SESSION --provider 'UnbiasedStrata 2' --model '$SERVED' --thinking $THINKING \"\$(cat /pi-config/prompt.md)\"" > "$RUN/container-id" 2> "$RUN/docker-run.err" || { cat "$RUN/docker-run.err" >&2; exit 4; }
 # tmux window to watch it (session created on first use)
 if command -v tmux > /dev/null; then
   tmux has-session -t $TMUX_SESSION 2> /dev/null || tmux new-session -d -s $TMUX_SESSION -n hub "echo 'us2 acceptance runs; one window per run'; bash"
@@ -59,20 +61,6 @@ TOOL_CAP_S=${TOOL_CAP_S:-300}
       [ -n "$pid" ] && { docker exec "$NAME" kill -9 "$pid" 2>/dev/null; echo "$(date -u +%FT%TZ) watchdog killed pid $pid ($comm) after ${et}s" >> "$RUN/harness-notes.txt"; }
     done; sleep 30; done ) &
 WATCHDOG=$!
-# TOKEN_BUDGET: the agent is stopped after the turn in which its replies, reasoning included, reach this many tokens
-if [ -n "${TOKEN_BUDGET:-}" ]; then
-  ( docker logs -f "$NAME" 2> /dev/null | python3 -c '
-import json, sys
-used = 0
-for line in sys.stdin:
-    if line.startswith("{\"type\":\"message_end\""):
-        message = json.loads(line)["message"]
-        used += (message.get("usage") or {}).get("output") or 0 if message["role"] == "assistant" else 0
-    elif line.startswith("{\"type\":\"turn_end\"") and used >= int(sys.argv[1]):
-        print(used)
-        break
-' "$TOKEN_BUDGET" > "$RUN/token-budget-reached"; [ -s "$RUN/token-budget-reached" ] && docker kill "$NAME" > /dev/null 2>&1 ) &
-fi
 # wait, with a wall-clock cap
 rc=$(timeout "$TIMEOUT_S" docker wait "$NAME" 2>/dev/null); [ -n "$rc" ] || { docker kill "$NAME" > /dev/null 2>&1; rc=124; echo "TIMEOUT after ${TIMEOUT_S}s" >&2; }
 END=$(date +%s); kill $WATCHDOG 2>/dev/null
@@ -104,4 +92,5 @@ meta = dict(model=model, served_id=served, task=task, port=int(port), pi_exit=in
 (run / "meta.json").write_text(json.dumps(meta, indent=1))
 print(json.dumps({k: meta[k] for k in ("model", "task", "pi_exit", "wall_s", "assistant_turns", "tool_calls", "input_tokens", "output_tokens")}), "judge:", json.dumps(judge))
 PY
-exit $jrc
+# a run that did not end by itself or at its token budget has not passed, whatever its files are worth
+case $rc in 0|75) exit $jrc ;; *) echo "the agent did not finish: exit $rc" >&2; exit 1 ;; esac

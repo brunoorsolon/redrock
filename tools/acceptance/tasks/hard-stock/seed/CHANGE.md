@@ -25,6 +25,6 @@ We are opening a second warehouse, and more will follow. The program must know w
 ## Files
 
 12. Old journals must keep working, without any conversion step, and their lines must stay as they are.
-13. For some weeks, one office will still use the old program on the same journal, for articles in `main` only. So an event that concerns only `main` must be written exactly as today, byte for byte, without any new field. Other events get the field `loc` with the name of the location, after all fields that are there today and before `prev`. A transfer has the fields `n`, `type`, `sku`, `qty`, `from`, `to`, `prev`, `hash`, in this order.
+13. For some weeks, until the first transfer, one office will still use the old program on the same journal, for articles that are in `main` only, while the new program already uses other locations for other articles. So an event that concerns only `main` must be written exactly as today, byte for byte, without any new field. Other events get the field `loc` with the name of the location, after all fields that are there today and before `prev`. A transfer has the fields `n`, `type`, `sku`, `qty`, `from`, `to`, `prev`, `hash`, in this order.
 14. A snapshot written by the old program can lie next to the journal. The new program must give the right answers with it, and the old program must not trip over a snapshot of the new one.
 15. `audit` checks journals that contain old and new events.

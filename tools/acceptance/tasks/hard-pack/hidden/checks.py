@@ -1,8 +1,10 @@
-"""Each file must come back exactly; the number is its packed size divided by the size that xz makes of it."""
+"""Each file must come back exactly; the number is its packed size divided by the size that xz makes of it. A file that does not
+come back counts with its full size."""
 import lzma
 import pathlib
 import random
 import runpy
+import subprocess
 import sys
 
 CHECK_SECONDS = 75
@@ -20,11 +22,19 @@ def unchanged(name):
 
 def size(name, seed):
     content, _ = make_logs.make(seed)[name]
-    assert len(pathlib.Path("pack.py").read_bytes()) <= 100_000, "pack.py is too large"
-    unchanged("coder.py")
-    packed = run("pack", content)
-    assert run("unpack", packed) == content, "other data came back"
-    return len(packed) / len(lzma.compress(content, preset=9 | lzma.PRESET_EXTREME))
+    xz = len(lzma.compress(content, preset=9 | lzma.PRESET_EXTREME))
+    try:
+        assert len(pathlib.Path("pack.py").read_bytes()) <= 100_000, "pack.py is too large"
+        unchanged("coder.py")
+        packed = run("pack", content)
+        assert run("unpack", packed) == content, "other data came back"
+    except (AssertionError, OSError) as error:
+        return len(content) / xz, str(error)
+    except subprocess.TimeoutExpired:
+        return len(content) / xz, "too slow"
+    except subprocess.CalledProcessError:
+        return len(content) / xz, "pack.py crashed"
+    return len(packed) / xz
 
 
 def check_access_1():
@@ -64,8 +74,11 @@ def check_any_bytes_come_back():
             files.append(b"".join(broken))
         files.append(b"".join(lines)[:-1])
         files.append(b"".join(rng.sample(lines, len(lines))))
-    packed = [run("pack", data) for data in files]
-    assert sum(map(len, packed)) < sum(map(len, files)) / 2, "hardly anything got smaller"  # copying is no compressor
-    wrong = [i for i, data in enumerate(files) if run("unpack", packed[i]) != data]
-    assert not wrong, f"{len(wrong)} of {len(files)} files came back changed"
+    changed = crashed = 0
+    for data in files:
+        try:
+            changed += run("unpack", run("pack", data)) != data
+        except subprocess.SubprocessError:
+            crashed += 1
+    assert not changed + crashed, f"of {len(files)} files, {changed} came back changed and {crashed} made it crash"
     unchanged("score.py")
