@@ -1,0 +1,39 @@
+{
+  "engine": {
+    "path": "~/redrock-candidates/qwen4-gfx1201-c34-78b61fd/runtime/bin/strata-poly-qwen4",
+    "bytes": 32513944,
+    "sha256": "bd045118995faefc55653b638ebd681ed69fc66e834202b841418870d985e7ab"
+  },
+  "dump": {
+    "path": "~/redrock-candidates/qwen4-gfx1201-c34-78b61fd-tools/poly_logits_dump",
+    "bytes": 32063760,
+    "sha256": "e919e3af5942315067c9117a7ad01c284874677cf9f631d26ee1f4b139a3787a"
+  },
+  "model": {
+    "path": "/mnt/storage/ai/redrock-qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+    "bytes": 15537914144,
+    "sha256": "6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033"
+  },
+  "table": {
+    "path": "/mnt/storage/ai/redrock-qwen4/ngram/Qwen4-35B-A3B-ngram-BF16.gguf",
+    "bytes": 40960917696,
+    "sha256": "7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49"
+  },
+  "libraries": {
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libhipblas.so.3.1": "65c123569bddc6d660646fccd3cfbc7772b2f9bbc3f16421f3f7f05eedc14a0d",
+    "/usr/lib64/libhsa-runtime64.so.1.18.0": "7ad2ba98b5740b4657e5fe6dfb38cf7fe06b2b05e74a705128feb290cccc309b",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/librocblas.so.5.1": "53dead76b22ab36b31ea5206f9ae07f6c226c0098fa0bf08d136d6b8af6c29d1",
+    "/usr/lib64/librocsolver.so.0.7": "9d5cd46004fe767edac52b6670f2c0d415cd3adc597424ee2419d540adfc8899",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3"
+  }
+}
