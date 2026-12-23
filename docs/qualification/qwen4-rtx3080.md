@@ -125,3 +125,29 @@ The other modes are described at the top of [run.py](qwen4-rtx3080/run.py). Sinc
 **Longest working context.** Sizes are tried from the largest down: 262,144, 204,800, 196,608, 131,072, 98,304, 65,536, 49,152, 32,768. A size works if it loads within the limits and all three retrieval questions of the frozen fixture are right, without and with prompt reuse, with the longest prompt filling at least 90% of it. The fixture's fourth question, which also adds three numbers, is reported but does not decide: #67 showed that this model gets it wrong at every size in llama.cpp too. There is no 96K minimum on this card.
 
 **Qualified** means, for this exact setup: the HTTP checks (streamed text, separated reasoning, a tool call and its continuation, output and context limits, cancellation and a clean next request, stop and restart) all pass at the longest working context, and both numerical gates pass. Anything else is not qualified. The protocol's coding tasks are outside this ticket, so the result does not claim coding quality.
+
+## Rules for the repeat after the memory change (#81)
+
+Written on 2026-12-23, before any of these runs. The [first runs](qwen4-rtx3080/repeat.json) of #81 suggested that bad memory reads make Qwen4's output vary, without confirming it. Since then the owner set the system memory to 5600 and tested it. The question is whether the output now repeats.
+
+**Same as before:** the engine, `llama-dump`, model and n-gram table at the paths recorded in `repeat.json`, the default settings and the limits. The SHA-256 values of the engine, model and table were checked again and match the [setup](#setup). **Not the same:** the memory setting, a restart, and the kernel, which went from `7.3.10-4-omarchy` to `7.3.10-5-omarchy`. These runs cannot tell those three apart.
+
+**Runs,** into the new folder `evidence-81-ram5600`:
+
+| Runs | Number | Before the change |
+| --- | ---: | --- |
+| Engine, `chat-code` | 12 | 9 different outputs in 12 |
+| Engine, `chat-data` | 12 | 11 in 12 |
+| Engine, `chat-trivia` | 12 | 6 in 10 |
+| Unmodified llama.cpp, `chat-trivia` | 20 | 16 in 20 |
+| `memory-check/ram.c`, first 14 GiB of the model file, 8 threads | 40 passes | 94 block reads differed from the first pass |
+
+**What counts as the same output:** for the engine, every printed digit of the 20 most likely tokens at all 128 steps; for llama.cpp, every bit of all logits at all 128 steps. One differing run is enough to call a prompt varying. The result is read only once all 36 engine and 20 llama.cpp runs have passed. A failed run is kept and reported, and replaced by one more run of the same prompt.
+
+**How the result is read:**
+
+1. **Every prompt gives 1 output, llama.cpp too, and `ram.c` finds 0 differences:** this strongly supports the old memory setting as the cause. It is evidence from before and after the change, with the number of repeats given, not proof that the output can never vary.
+2. **llama.cpp repeats but the engine varies on any prompt:** the engine is a suspect again. `STRATA_GDN_MMA=0`, `--no-graphs` and `--prompt-batch 1` are then tested one at a time, within the remaining GPU time.
+3. **Anything else,** so llama.cpp still varies or `ram.c` still finds differences: the machine is not sound yet. Stop and report to the owner.
+
+Whether the new outputs equal the most common ones from before is reported too, but does not decide.
