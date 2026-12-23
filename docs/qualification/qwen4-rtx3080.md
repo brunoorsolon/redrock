@@ -74,7 +74,7 @@ Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-r
 
 **In these tests, it does now.** On 2026-12-23, three short prompts with fixed answer tokens gave the same output in all 12 engine runs each, and one of them did in all 20 llama.cpp runs. The day before, the same tests varied. Between the two, the owner set the system memory to 5600, the machine was restarted and the kernel was updated. The [rules](#rules-for-the-repeat-after-the-memory-change-81) were committed in `7920d0a` before the new runs.
 
-**Leading explanation, not proven:** reads on this host did not always return the same bytes, so processes could load slightly different weights. No run recorded which weights a process had really loaded. The result is the first case of the rules, which call it strong support for the old memory setting as the cause. This record claims less, because the controls below do not isolate that setting.
+**Leading explanation, not proven:** reads on this host did not always return the same bytes, so processes could load slightly different weights. No run recorded which weights a process had really loaded. The result is the first case of the rules, which call it strong support for the old memory setting as the cause. The owner reports that the kernel update and a restart alone did not fix it, which leaves the memory frequency as the most likely cause.
 
 | Repeats, one new process each | 2026-12-22 | 2026-12-23 |
 | --- | ---: | ---: |
@@ -98,7 +98,8 @@ What the controls rule out, and what they do not:
 - **Redrock's engine is not needed for the variation:** unmodified llama.cpp varied too.
 - **Three settings did not remove it:** `CUDA_LAUNCH_BLOCKING=1`, `--no-graphs` and `--prompt-batch 1`, each in 8 runs of two prompts. That does not exclude every contribution from the engine or the card. `STRATA_GDN_MMA=0` was not tested; the rules asked for it only if the engine still varied.
 - **The card's own checks found no errors** in 16,170 GiB of memory reads and 540 passes of arithmetic, at up to 1,830 MHz. The engine ran at up to 1,980 MHz.
-- **Not isolated:** the memory setting, the restart and the kernel update, because all three came between the two sets of runs. Going back to a state that returns wrong bytes would put the owner's files at risk, so it was not tried.
+- **The kernel update and a restart are unlikely causes.** The owner checked after those two, before changing the memory frequency, and reports that they did not fix it. The output of that check is not part of this record. The kernel log agrees as far as it goes: it has mismatches from earlier boots of `7.3.10-5`.
+- **The memory frequency is most likely, but was not switched on its own.** The repeats above were run only before all three changes and after them. Going back to a state that returns wrong bytes would put the owner's files at risk, so it was not tried. The owner decided on 2026-12-23 to keep the memory at 5600 unless evidence shows that it is not the cause.
 - **Not known:** how often reads failed at other times. llama.cpp repeated exactly in #67, on 2026-12-21, but once each and on other sequences than the one used here.
 - **Not tested:** other prompts, long prompts, freely chosen answers, the HTTP adapter, prompt reuse and drafting. This is not a general promise that temperature 0 repeats.
 
