@@ -14,9 +14,10 @@ Redrock imports the real [UnbiasedStrata](https://github.com/robertkarl/Unbiased
 | --- | --- | --- |
 | Radeon AI PRO R9700 | HIP, `gfx1201` | Exact [1.0.0 Qwen baseline](releases/1.0.0.md) and separately qualified [Inkling Mini single-request/8192 configuration](docs/INKLING_MINI_HIP.md) |
 | Radeon RX 7700 XT | HIP, `gfx1101` | Unqualified; independent build and model checks required |
-| NVIDIA RTX A3000 | CUDA, `86` | Unqualified; confirm the actual device's compute capability before building |
+| NVIDIA RTX 3080, 20 GB | CUDA, `86`, `strata-poly-qwen4` | [Qwen4-35B-A3B IQ3_XXS qualified at 131,072 context](docs/qualification/qwen4-rtx3080.md): one request at a time, temperature 0, drafting off. No coding-quality claim; other engines and settings are unqualified |
+| NVIDIA RTX A3000 | CUDA, `86` | Unqualified; the RTX 3080 result does not carry over. Confirm the actual device's compute capability before building |
 
-The entry point accepts only these Linux x86-64 targets, one backend and one architecture per candidate. It builds `strata` (the Flash-Next pack-based engine), `strata-poly` (the GGUF-based engine), the explicitly selected `strata-ik2` Inkling 2 Mini HIP engine on `gfx1201` only, or the [imported Qwen4 engine](UPSTREAM.md#qwen4-engine-build-issue-62) `strata-poly-qwen4` on `gfx1201` or `86`, which is unqualified on every card. [Inkling reconstruction, immutable inputs and completed bounded qualification](docs/INKLING_MINI_HIP.md) are separate from the stable Qwen configuration; fresh builds still start unqualified. Other inherited engines, tests and tools remain in source but are not part of this bootstrap package. Mixed-vendor multi-GPU execution is outside this milestone.
+The entry point accepts only these Linux x86-64 targets, one backend and one architecture per candidate. It builds `strata` (the Flash-Next pack-based engine), `strata-poly` (the GGUF-based engine), the explicitly selected `strata-ik2` Inkling 2 Mini HIP engine on `gfx1201` only, or the [imported Qwen4 engine](UPSTREAM.md#qwen4-engine-build-issue-62) `strata-poly-qwen4` on `gfx1201` or `86`, which is qualified only for the RTX 3080 configuration above. [Inkling reconstruction, immutable inputs and completed bounded qualification](docs/INKLING_MINI_HIP.md) are separate from the stable Qwen configuration; fresh builds still start unqualified. Other inherited engines, tests and tools remain in source but are not part of this bootstrap package. Mixed-vendor multi-GPU execution is outside this milestone.
 
 ## Releases and updates
 
@@ -42,7 +43,7 @@ The initial engine baseline is `9f75192287c2abf88c77da3b4b6f54ccee01db83`; llama
 
 ## Build a new candidate
 
-These are candidate-build commands, not instructions to install host packages or to recreate a qualified release automatically. R9700 compilation is demonstrated at the recorded tested inputs; other targets remain unverified. Choose existing compiler paths appropriate to the provisioned toolkit. Create the parent directory outside the checkout; the candidate directory itself must not exist.
+These are candidate-build commands, not instructions to install host packages or to recreate a qualified release automatically. R9700 compilation is demonstrated at the recorded tested inputs, and so is CUDA `86` for the Qwen4 engine; other targets remain unverified. Choose existing compiler paths appropriate to the provisioned toolkit. Create the parent directory outside the checkout; the candidate directory itself must not exist.
 
 ```sh
 mkdir -p "$HOME/redrock-candidates"
