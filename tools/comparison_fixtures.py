@@ -92,14 +92,14 @@ def rendered_prompts(fixture: dict, record_count: int) -> dict[str, str]:
             for query in probe_queries(fixture, record_count)}
 
 
-def fit_record_count(fixture: dict, rung_tokens: int, prompt_tokens) -> tuple[int, int]:
+def fit_record_count(fixture: dict, rung_tokens: int, prompt_tokens, reserve: int | None = None) -> tuple[int, int]:
     """Choose the longest leading record prefix that fits the rung and meets minimum occupancy.
 
     prompt_tokens(record_count) returns the maximum actual tokenized rendered-prompt length
-    across all frozen requests for that prefix.
+    across all frozen requests for that prefix. reserve is the room left for the answer; the fixture's own by default.
     """
     builder = fixture["input_builder"]
-    reserve = builder["output_reserve_tokens"]
+    reserve = builder["output_reserve_tokens"] if reserve is None else reserve
     limit = rung_tokens - reserve
     low, high = builder["min_records"], builder["max_records"]
     if prompt_tokens(low) > limit:
