@@ -140,7 +140,7 @@ cmake --build /path/outside/checkout
 ROCR_VISIBLE_DEVICES=<R9700 UUID from rocminfo> HIP_VISIBLE_DEVICES=0 /path/outside/checkout/hy4-hip-attention-check
 ```
 
-The check uses synthetic weights and needs no model file. It refuses to run unless exactly one gfx12 device is visible. It calls the engine's own `Runner::attention_layer` and `Runner::kv_grow_to` on one sliding-window and one sparse layer, with FP16 cache rows and the buffer sizes and aliasing of `Runner::init`. One conversation runs past 98,304 tokens in chunks of 1 to 2,048 and makes the cache grow from its first 16,384 positions. Then shorter conversations at the planned chunk size of 1,024 start over the old cache contents, for each `kv_b_proj` format (S2–S6 and S8). Their chunks cross the full 512-token window, the wrap of the ring and the start of sparse selection at 2,048 tokens.
+The check uses synthetic weights and needs no model file. It refuses to run unless exactly one gfx12 device is visible. It calls the engine's own `Runner::attention_layer` and `Runner::kv_grow_to` on one sliding-window and one sparse layer, with FP16 cache rows and the buffer sizes and aliasing of `Runner::init`. One conversation runs past 98,304 tokens in chunks of 1 to 2,048 and makes the cache grow from its first 16,384 positions. Then shorter conversations at the planned chunk size of 1,024 start over the old cache contents, for each `kv_b_proj` format (S2–S6 and S8). Their chunks cross the full 512-token window, the wrap of the ring and the start of sparse selection at 2,048 tokens. If the cache does not grow as needed, the check stops with exit code 1 before anything else touches it, because the kernels write by position without a bounds check.
 
 The reference is a scalar CPU implementation that follows llama.cpp's `hy-v4-flash.cpp` at `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9`, the control's revision, and not the kernels. These limits were set before any GPU result:
 
@@ -148,23 +148,27 @@ The reference is a scalar CPU implementation that follows llama.cpp's `hy-v4-fla
 | --- | --- |
 | New cache rows and pooled keys without their rotated part, every token | relative L2 2e-3 |
 | Rotated position part of both | relative L2 2e-2 |
+| Layer input: the four residual streams mixed and normalized, every token | relative L2 2e-3 |
 | Layer output after `o_proj`, sampled tokens of every chunk | relative L2 1e-2 |
+| What the layer adds to the residual streams, which the next layer reads, same tokens | relative L2 1e-2 |
 | Selected keys, sampled tokens | the same set, except pools scoring within 1% of the largest score of the threshold |
 | Earlier rows after the cache grows | identical bits |
 
-`hy4-attention-reference-test` checks the limits themselves. It imitates FP16 storage and FP32 angles on the CPU, near the start and beyond position 98,304, and requires every limit to be at least twice the difference this causes. The output differs by up to 1.5e-3, while the smallest deliberate mistake (one pool too few) reaches 3.0e-2.
+`hy4-attention-reference-test` checks the limits themselves. It imitates FP16 storage and FP32 angles on the CPU, near the start and beyond position 98,304, and requires every limit to be at least twice the difference this causes. The output differs by up to 1.3e-3, while the smallest of 13 deliberate mistakes (one pool too few) reaches 4.4e-2.
 
-Two runs on 2026-12-23, on Linux 7.3.9 and built from commit `e3d8d88`, passed all 3,204 checks each. The second had `HY4_POISON=1`, which fills new device buffers with invalid values so that reads of uninitialised memory show up. Both gave the same figures. The largest differences were:
+Two runs on 2026-12-23, on Linux 7.3.9 and built from commit `9ffda9e`, passed all 3,862 checks each. The second had `HY4_POISON=1`, which fills new device buffers with invalid values so that reads of uninitialised memory show up. Both gave the same figures. The largest differences were:
 
 | Compared | Limit | Sliding window | Sparse |
 | --- | --- | --- | --- |
+| Layer input | 2e-3 | 2.3e-4 | 2.2e-4 |
 | Cache rows without their rotated part | 2e-3 | 4.4e-4 | 4.4e-4 |
-| Rotated part of the cache rows | 2e-2 | 3.6e-3 | 1.6e-3 |
-| Pooled keys without their rotated part | 2e-3 | – | 9.4e-4 |
-| Rotated part of the pooled keys | 2e-2 | – | 1.5e-3 |
-| Layer output | 1e-2 | 3.1e-3 | 2.2e-3 |
+| Rotated part of the cache rows | 2e-2 | 4.0e-3 | 1.9e-3 |
+| Pooled keys without their rotated part | 2e-3 | – | 1.0e-3 |
+| Rotated part of the pooled keys | 2e-2 | – | 1.7e-3 |
+| Layer output after `o_proj` | 1e-2 | 2.7e-3 | 2.6e-3 |
+| Added to the residual streams | 1e-2 | 2.4e-3 | 1.9e-3 |
 
-The selected keys matched the reference, and earlier rows stayed identical through all six cache growths, up to 114,688 positions. The runs took 38 and 45 seconds and at most 1.9 GiB of device memory, desktop included.
+The selected keys matched the reference, and earlier rows stayed identical through all six cache growths, up to 114,688 positions. The runs took 41 and 42 seconds and at most 1.9 GiB of device memory, desktop included. Two sabotaged builds were caught: one that never grows the cache stopped before the first launch that needed the growth, and one whose layer never writes its result failed every comparison of what it adds, and nothing else.
 
 The check does not cover the drafting kernels, moving the cache to host memory, or picture positions. It is an operator check: it does not qualify a model or the HTTP adapter.
 
