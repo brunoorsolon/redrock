@@ -38,6 +38,8 @@ def others(gpu):
 
 def repeat(args):
     env = dict(pair.split("=", 1) for pair in args.env)
+    # --gpu alone chooses the card: the check for other work and the memory limit watch that one.
+    require("CUDA_VISIBLE_DEVICES" not in env, "--env cannot set CUDA_VISIBLE_DEVICES; use --gpu")
     extra = shlex.split(args.engine_args)
     for i in range(args.times):  # the sequences take turns, so that a passing condition does not hit only one of them
         for name in args.names:
