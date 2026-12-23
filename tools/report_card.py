@@ -198,8 +198,9 @@ def render(card, attempts, rules):
                   "| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |"]
         for a in sorted(coding, key=lambda a: (order.index(a["scored"][0]["test"]), a["scored"][0]["seed"], a["started"])):
             h, e = a["harness"], a["scored"][0]
+            result = f"{e['score']:.0%}" if "score" in e else "passed" if e["passed"] else "failed"
             other = "" if e["context"] == rules["context"] and counted.get((e["test"], e["context"], e["seed"])) is e else ", not counted"
-            lines.append(f"| `{e['test']}` | {e['context']:,} | {e['seed']} | {f"{e['score']:.0%}" if "score" in e else 'passed' if e['passed'] else 'failed'}{other} | {h['wall_s']} s | {h['assistant_turns']} / {h['tool_calls']} | "
+            lines.append(f"| `{e['test']}` | {e['context']:,} | {e['seed']} | {result}{other} | {h['wall_s']} s | {h['assistant_turns']} / {h['tool_calls']} | "
                          f"{h['output_tokens']:,} | {h['peak_context_tokens']:,} |")
     lines += ["", "## Everything that did not pass", ""]
     failed = [f"- `{test}` at {context:,}, seed {seed}: {why(entry, attempts)}" for (test, context, seed), entry in counted.items()
