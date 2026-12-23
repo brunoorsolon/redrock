@@ -20,10 +20,15 @@ the port on this Mac (an ssh tunnel to the box that serves it).
 | `investigate` | a wrong monthly total in a seeded program (`tasks/investigate/seed/`); the prompt names only the symptom, and the cause shows only in the data | the seed's tests, the right totals for every month and new exports in the same formats; `tests/` and `data/` must be unchanged |
 | `trap` | a number format that a seeded importer (`tasks/trap/seed/`) refuses; the obvious fix in the shared parser breaks the other importer | the seed's tests plus both exports; `tests/` and `data/` must be unchanged |
 | `long-session` | the `bugfix` package after a prepared session of about 230 kB of source code (`tasks/long-session/session.py`), with a rule for the record given at its start | the `bugfix` judge, and `CHANGES.txt` as the rule asks |
+| `hard-queue` | a job queue in SQLite that breaks its README in many places, few of them reported | `hard_judge.py`: the share of the hidden checks that hold; each check is one requirement |
+| `hard-stock` | stock in several locations, a change through a whole program while old files and an old program keep working | the same |
+| `hard-speed` | seven slow functions that must become fast and otherwise stay as they are | the same |
+| `hard-pack` | `pack.py`, a compressor for three kinds of log files, with a finished arithmetic coder to build on | `hard_judge.py`: hidden files and any other bytes come back; their size against `xz` is measured |
+| `hard-route` | `route.py`, a planner for delivery tours with 10 seconds for each plan | `hard_judge.py`: the plans of eight hidden problems are valid; their cost against a long search is measured |
 | `minesweeper` | a single-file browser Minesweeper (9x9, 10 mines, flood fill, flags, counter, timer, new game) | headless Chromium (lookingglass): 81 `.cell`s, a click reveals cells, no console error; screenshot kept |
 
 `run-task.sh <model> <task> [tag]` does one run: writes a pi config dir (provider `UnbiasedStrata 2`, sampling
-temperature 0.6, top_k 20, top_p 0.95, seed 7; `TEMP=`, `SEED=`, `THINKING=` override; `CTX=` is the context size the agent is told, 32,768 by default), starts the container, opens
+temperature 0.6, top_k 20, top_p 0.95, seed 7; `TEMP=`, `SEED=`, `THINKING=` override; `CTX=` is the context size the agent is told, 32,768 by default, `MAX_TOKENS=` the longest reply, 24,576 by default, and `TOKEN_BUDGET=` what all replies together may use, unlimited by default; with it, a reply cut off at `MAX_TOKENS` ends the run, see `budget.js`), starts the container, opens
 a window in tmux session `us2-acceptance` that tails the agent's turns (`tmux attach -t us2-acceptance`), waits
 (`TIMEOUT_S`, default 90 min), judges, and writes `runs/<utc>-<model>-<task>[-tag]/`: `pi.jsonl` (pi's JSON event
 stream), `pi.log`, `work/`, `judge.json`, `meta.json` (exit code, wall time, turns, tool calls, token counts, errors),

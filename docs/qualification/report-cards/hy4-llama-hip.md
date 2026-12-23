@@ -29,6 +29,21 @@ All at 98,304 tokens of context, with reasoning on.
 | Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 3 of 3 | 5.0 of 5 |
 | **Tools and recovery** | | | **10.0 of 10** |
 
+Mean time and tokens of a coding run: 8 min, 6,926 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
+
+## Hard tasks
+
+Not run.
+
+## Open-ended jobs
+
+No best answer exists for these, so they have no score. One run each. A file that does not come back counts with its full size, and a wrong or late plan with the cost of a simple one.
+
+| Job | Result | Time | Tokens |
+| --- | --- | ---: | ---: |
+| Write a compressor for log files (`hard-pack`) | not run | – | – |
+| Write a planner for delivery tours (`hard-route`) | not run | – | – |
+
 ## Context sizes
 
 Only the scored size earns points. Cells show answers right out of runs.

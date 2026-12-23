@@ -8,19 +8,19 @@ MODEL=${1:?model id (models.tsv column 1)}; TASK=${2:?task dir under tasks/}; TA
 HERE=$(cd "$(dirname "$0")" && pwd); IMG=us2-acceptance:0.85.1; TMUX_SESSION=us2-acceptance
 PORT=$(awk -F'\t' -v m="$MODEL" '$1==m {print $2}' "$HERE/models.tsv"); [ -n "$PORT" ] || { echo "no port for $MODEL in models.tsv" >&2; exit 2; }
 [ -f "$HERE/tasks/$TASK/prompt.md" ] || { echo "no tasks/$TASK/prompt.md" >&2; exit 2; }
-TEMP=${TEMP:-0.6}; TOPK=${TOPK:-20}; TOPP=${TOPP:-0.95}; SEED=${SEED:-7}; THINKING=${THINKING:-medium}; TIMEOUT_S=${TIMEOUT_S:-5400}; CTX=${CTX:-32768}
+TEMP=${TEMP:-0.6}; TOPK=${TOPK:-20}; TOPP=${TOPP:-0.95}; SEED=${SEED:-7}; THINKING=${THINKING:-medium}; TIMEOUT_S=${TIMEOUT_S:-5400}; CTX=${CTX:-32768}; MAX_TOKENS=${MAX_TOKENS:-24576}
 RUN="$HERE/runs/$(date -u +%Y%m%dT%H%MZ)-$MODEL-$TASK${TAG:+-$TAG}"; mkdir -p "$RUN/work" "$RUN/pi-config/agent"
 # Served model id: the alias the server announces (first id in /v1/models).
 SERVED=$(curl -s -m 5 "http://127.0.0.1:$PORT/v1/models" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"][0]["id"])' 2>/dev/null)
 [ -n "$SERVED" ] || { echo "no server on 127.0.0.1:$PORT" >&2; exit 3; }
 curl -s -m 5 "http://127.0.0.1:$PORT/props" > "$RUN/server-before.json" 2>/dev/null || true
 # pi config dir (PI_CODING_AGENT_DIR): provider -> the fork server through Docker's host alias.
-python3 - "$RUN/pi-config/agent" "$SERVED" "$PORT" "$TEMP" "$TOPK" "$TOPP" "$SEED" "$CTX" "$HERE/tasks/$TASK/session.py" <<'PY'
+python3 - "$RUN/pi-config/agent" "$SERVED" "$PORT" "$TEMP" "$TOPK" "$TOPP" "$SEED" "$CTX" "$HERE/tasks/$TASK/session.py" "$MAX_TOKENS" <<'PY'
 import json, sys, pathlib
-d, served, port, temp, topk, topp, seed, ctx, session = sys.argv[1:]; d = pathlib.Path(d)
+d, served, port, temp, topk, topp, seed, ctx, session, most = sys.argv[1:]; d = pathlib.Path(d)
 (d / "models.json").write_text(json.dumps({"providers": {"UnbiasedStrata 2": {
     "baseUrl": f"http://host.docker.internal:{port}/v1", "api": "openai-completions", "apiKey": "local",
-    "models": [{"id": served, "name": served, "reasoning": True, "input": ["text"], "contextWindow": int(ctx), "maxTokens": 24576,
+    "models": [{"id": served, "name": served, "reasoning": True, "input": ["text"], "contextWindow": int(ctx), "maxTokens": int(most),
                 "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
                 "samplingParams": {"temperature": float(temp), "top_k": int(topk), "top_p": float(topp), "min_p": 0, "presence_penalty": 0, "repeat_penalty": 1, "seed": int(seed)},
                 "compat": {"supportsStore": False, "supportsDeveloperRole": False, "supportsReasoningEffort": True, "maxTokensField": "max_tokens", "requiresReasoningContentOnAssistantMessages": True}}]}}}, indent=1))
@@ -41,11 +41,13 @@ NAME="us2-$(echo "$MODEL-$TASK${TAG:+-$TAG}" | tr -c 'a-zA-Z0-9-\n' '-' | cut -c
 echo "run dir $RUN"; echo "model $SERVED on 127.0.0.1:$PORT, container $NAME, temp $TEMP seed $SEED thinking $THINKING"
 START=$(date +%s); date -u +%FT%TZ > "$RUN/started"
 cp "$HERE/tasks/$TASK/prompt.md" "$RUN/pi-config/prompt.md"
+# TOKEN_BUDGET: what all replies together may use, see budget.js; no limit by default. With it, a reply cut off at MAX_TOKENS ends the run.
+BUDGET=; [ -n "${TOKEN_BUDGET:-}" ] && { cp "$HERE/budget.js" "$RUN/pi-config/budget.js" || exit 4; BUDGET="-e /pi-config/budget.js"; }
 # the container: pi, print mode, JSON events on stdout, prompt on stdin, tools on, no host extensions/skills/context files
 docker run -d --name "$NAME" --add-host=host.docker.internal:host-gateway --network bridge \
-  -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e HOME=/home/node -v "$RUN/pi-config":/pi-config -v "$RUN/work":/work -w /work \
+  -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e TOKEN_BUDGET="${TOKEN_BUDGET:-}" -e MAX_TOKENS="$MAX_TOKENS" -e HOME=/home/node -v "$RUN/pi-config":/pi-config -v "$RUN/work":/work -w /work \
   --memory 2g --cpus 2 --entrypoint /bin/bash $IMG -c \
-  "pi -p --mode json --no-extensions --no-skills --no-context-files $SESSION --provider 'UnbiasedStrata 2' --model '$SERVED' --thinking $THINKING \"\$(cat /pi-config/prompt.md)\"" > "$RUN/container-id" 2> "$RUN/docker-run.err" || { cat "$RUN/docker-run.err" >&2; exit 4; }
+  "pi -p --mode json --no-extensions $BUDGET --no-skills --no-context-files $SESSION --provider 'UnbiasedStrata 2' --model '$SERVED' --thinking $THINKING \"\$(cat /pi-config/prompt.md)\"" > "$RUN/container-id" 2> "$RUN/docker-run.err" || { cat "$RUN/docker-run.err" >&2; exit 4; }
 # tmux window to watch it (session created on first use)
 if command -v tmux > /dev/null; then
   tmux has-session -t $TMUX_SESSION 2> /dev/null || tmux new-session -d -s $TMUX_SESSION -n hub "echo 'us2 acceptance runs; one window per run'; bash"
@@ -70,7 +72,7 @@ curl -s -m 5 "http://127.0.0.1:$PORT/props" > "$RUN/server-after.json" 2>/dev/nu
 python3 - "$RUN" "$MODEL" "$SERVED" "$TASK" "$PORT" "$rc" "$jrc" "$((END-START))" "$TEMP" "$SEED" "$THINKING" "$CTX" <<'PY'
 import json, sys, pathlib
 run, model, served, task, port, rc, jrc, secs, temp, seed, thinking, ctx = sys.argv[1:]; run = pathlib.Path(run)
-inp = out = turns = tools = peak = 0; errs = []
+inp = out = turns = tools = peak = 0; errs = []; last = None
 for line in (run / "pi.jsonl").read_text(errors="replace").splitlines():
     try: ev = json.loads(line)
     except Exception: continue
@@ -80,14 +82,21 @@ for line in (run / "pi.jsonl").read_text(errors="replace").splitlines():
         if m.get("role") == "assistant":
             turns += 1; inp += int(u.get("input") or 0); out += int(u.get("output") or 0)
             peak = max(peak, sum(int(u.get(k) or 0) for k in ("input", "cacheRead", "output")))
-            if m.get("stopReason") == "error": errs.append(str(m.get("errorMessage", ""))[:200])
+            last = m.get("stopReason")
+            if last == "error": errs.append(str(m.get("errorMessage", ""))[:200])
     elif t == "tool_execution_end": tools += 1
 try: judge = json.loads((run / "judge.json").read_text().strip().splitlines()[-1])
 except Exception: judge = {"pass": False, "why": "judge output unreadable"}
-meta = dict(model=model, served_id=served, task=task, port=int(port), pi_exit=int(rc), wall_s=int(secs), assistant_turns=turns,
+# pi also exits 0 when the last request to the model failed. 75: a token limit is reached, see budget.js.
+finished = int(rc) == 75 or int(rc) == 0 and last not in (None, "error", "aborted")
+meta = dict(finished=finished, last_stop=last, model=model, served_id=served, task=task, port=int(port), pi_exit=int(rc), wall_s=int(secs), assistant_turns=turns,
             tool_calls=tools, input_tokens=inp, output_tokens=out, peak_context_tokens=peak, context_window=int(ctx), errors=errs, temperature=float(temp), seed=int(seed),
             thinking=thinking, judge=judge, judge_exit=int(jrc))
 (run / "meta.json").write_text(json.dumps(meta, indent=1))
 print(json.dumps({k: meta[k] for k in ("model", "task", "pi_exit", "wall_s", "assistant_turns", "tool_calls", "input_tokens", "output_tokens")}), "judge:", json.dumps(judge))
+sys.exit(not finished)
 PY
+unfinished=$?
+# a run that did not finish has not passed, whatever its files are worth
+[ $unfinished = 0 ] || { echo "the agent did not finish: exit $rc" >&2; exit 1; }
 exit $jrc

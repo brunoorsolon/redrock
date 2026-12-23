@@ -1,0 +1,14 @@
+{"n": 1, "type": "receive", "sku": "bolt-m4", "qty": 50, "cost": 12, "prev": "", "hash": "4cf1e32805feac4f06e23d18d5f055839f4d880354fe163d9017dc3d1cc92ea1"}
+{"n": 2, "type": "receive", "sku": "nut-m4", "qty": 200, "cost": 3, "prev": "4cf1e32805feac4f06e23d18d5f055839f4d880354fe163d9017dc3d1cc92ea1", "hash": "cc00ce4541531ee585b2bb961d5f7ab7fcf8404a6bafe6a1a845eadf00386e53"}
+{"n": 3, "type": "receive", "sku": "bolt-m4", "qty": 80, "cost": 15, "prev": "cc00ce4541531ee585b2bb961d5f7ab7fcf8404a6bafe6a1a845eadf00386e53", "hash": "c52a8fb4d52b444966b5b3cb7639c4d790aab4b70ed13b1480947d7f7c991338"}
+{"n": 4, "type": "reserve", "sku": "bolt-m4", "qty": 30, "order": "o-101", "prev": "c52a8fb4d52b444966b5b3cb7639c4d790aab4b70ed13b1480947d7f7c991338", "hash": "5c41700a616324f0fcc566c691d1535294891f12e8d1ecba55017aea273d9764"}
+{"n": 5, "type": "ship", "sku": "bolt-m4", "qty": 10, "order": "o-101", "prev": "5c41700a616324f0fcc566c691d1535294891f12e8d1ecba55017aea273d9764", "hash": "2245ec62357b12d38d31d1c97a4c4e1916e2f1875f4c26afeee68098cd6a45e7"}
+{"n": 6, "type": "ship", "sku": "nut-m4", "qty": 40, "prev": "2245ec62357b12d38d31d1c97a4c4e1916e2f1875f4c26afeee68098cd6a45e7", "hash": "d2d3b6056b4aaa66c2106015bbc6072af59279a7d6424b61f7ab62a290c42704"}
+{"n": 7, "type": "receive", "sku": "washer", "qty": 500, "cost": 1, "prev": "d2d3b6056b4aaa66c2106015bbc6072af59279a7d6424b61f7ab62a290c42704", "hash": "fa9131579759dc282ab9f68a73a7b2e6b2719b3f74977566ff9fa39836f461a5"}
+{"n": 8, "type": "count", "sku": "washer", "qty": 480, "prev": "fa9131579759dc282ab9f68a73a7b2e6b2719b3f74977566ff9fa39836f461a5", "hash": "7a3bd1ae22d4d4f6ef0b256dd34d8283fc1a4545eef80b075f3fb17823502c12"}
+{"n": 9, "type": "ship", "sku": "washer", "qty": 100, "prev": "7a3bd1ae22d4d4f6ef0b256dd34d8283fc1a4545eef80b075f3fb17823502c12", "hash": "1d612d2f62a29e61700aa1cd23c86465396e1c84e006f3b649f5e9bba73a71bc"}
+{"n": 10, "type": "undo", "undoes": 9, "prev": "1d612d2f62a29e61700aa1cd23c86465396e1c84e006f3b649f5e9bba73a71bc", "hash": "97d05d2fb8d77e27a989d121839584898c2c3ee043953b3ca14d67bf2a8be5e0"}
+{"n": 11, "type": "receive", "sku": "bolt-m4", "qty": 5, "cost": 20, "prev": "97d05d2fb8d77e27a989d121839584898c2c3ee043953b3ca14d67bf2a8be5e0", "hash": "6d2bfe2ff836cc6f52b905eba540a91d0cdd6ce811d80eda0439ff66718e8316"}
+{"n": 12, "type": "ship", "sku": "bolt-m4", "qty": 30, "prev": "6d2bfe2ff836cc6f52b905eba540a91d0cdd6ce811d80eda0439ff66718e8316", "hash": "e6620951eb3aac6597cc9371d043f79ad8887242efa5931cc8191e1842c6003e"}
+{"n": 13, "type": "reserve", "sku": "nut-m4", "qty": 25, "order": "o-102", "prev": "e6620951eb3aac6597cc9371d043f79ad8887242efa5931cc8191e1842c6003e", "hash": "bed8af22fcf25cef46d2ef22dcf4f55acf306d7d4ee76a828e36796d98edef78"}
+{"n": 14, "type": "receive", "sku": "nut-m4", "qty": 100, "cost": 4, "prev": "bed8af22fcf25cef46d2ef22dcf4f55acf306d7d4ee76a828e36796d98edef78", "hash": "790aee30447ee4bfc8614488c2f164c296821777dd753cabbf0047db9ac70b34"}

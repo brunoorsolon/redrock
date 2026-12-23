@@ -43,5 +43,7 @@ case $TASK in
     lg screenshot "$WORK/../judge-screenshot.png" > /dev/null 2>&1
     pass=false; [ "${cells:-0}" -ge 81 ] && [ "${revealed:-0}" -ge 1 ] && [ "${errlines:-1}" -eq 0 ] && pass=true
     echo "{\"pass\": $pass, \"cells\": ${cells:-0}, \"revealed_after_click\": ${revealed:-0}, \"console_errors\": ${errlines:-1}}"; [ $pass = true ] ;;
+  hard-*) # one point for each hidden check that holds; see hard_judge.py
+    docker run --rm --entrypoint python3 -v "$WORK":/work -v "$HERE":/acceptance:ro -w /work $IMG /acceptance/hard_judge.py "/acceptance/tasks/$TASK/hidden/checks.py" ;;
   *) echo '{"pass": false, "why": "unknown task"}'; exit 1 ;;
 esac

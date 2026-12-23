@@ -16,4 +16,5 @@ id=$(/usr/bin/podman image inspect --format '{{.Id}}' "$GRADING_IMAGE")
 # A tag or a short ID in GRADING_IMAGE differs from the full ID it resolves to.
 [ "$pinned" ] && [ -n "$id" ] && [ "$id" = "$GRADING_IMAGE" ] || { echo "docker shim: not the full ID of the grading image" >&2; exit 125; }
 echo "$(date -u +%FT%TZ) $id ${args[*]@Q}" >> "$GRADING_LOG" || exit 125
-exec /usr/bin/podman run --pull never --userns keep-id --security-opt label=disable "${args[@]}"
+# The agent's events are read from the container's log, so a size limit set on this host must not cut off their start.
+exec /usr/bin/podman run --pull never --userns keep-id --security-opt label=disable --log-opt max-size=8g "${args[@]}"
