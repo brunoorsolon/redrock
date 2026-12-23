@@ -1,6 +1,6 @@
 # Qwen4 on the RTX 3080 through Redrock (issue #64)
 
-Status: **qualified at 131,072 tokens, for the exact setup below.** Redrock's Qwen4 engine runs the pinned model entirely on the 20 GB GeForce RTX 3080 in z20, apart from the n-gram table, which is mapped from disk. Every HTTP check passed, both numerical gates passed in two complete runs, and all three retrieval questions were right with a prompt filling 98.4% of the context. This covers one request at a time, temperature 0 and drafting off. It says nothing about coding quality, other settings or other cards.
+Status: **qualified at 131,072 tokens, for the exact setup below.** Redrock's Qwen4 engine runs the pinned model entirely on the 20 GB GeForce RTX 3080 in z20, apart from the n-gram table, which is mapped from disk. Every HTTP check passed, both numerical gates passed in two complete runs, and all three retrieval questions were right with a prompt filling 98.4% of the context. This covers one request at a time, temperature 0 and drafting off. It says nothing about coding quality, other settings or other cards. The figures were measured on a day when reads of the model file on this host were [not reliable](#does-the-output-repeat-81).
 
 Measured on 2026-12-22, unattended. The owner approved the limits and unattended runs as evidence that day, in the working session. The [rules](#rules-set-before-the-runs) were committed in `96bafb0` and [posted on #64](https://github.com/brunoorsolon/redrock/issues/64#issuecomment-7958969044) before the first model run. All 61 attempts, including the 7 marked failed, are in [attempts.json](qwen4-rtx3080/attempts.json); they used 33 minutes of the 4 hours allowed.
 
@@ -66,9 +66,53 @@ The same 24 sequences of 128 steps as #67, with its prompt and answer token IDs,
 - **Both gates pass.** By these measures Redrock is as close to llama.cpp's CUDA run as llama.cpp's own CPU run is. The frozen T1 gate, which allows no difference at all, fails, as it does for llama.cpp's own two backends.
 - **Largest single steps** in the first run: 2.95 nats in `chat-ja`, where llama.cpp's CPU run is 2.17 away as well, and 2.17 nats in `chat-fr`, where it is only 0.09 away. All others are below 0.9. The second run's largest are the same two steps, at 3.10 and 2.07, and then 1.32.
 - **The 85,888-token sequence** (`text-84k`, not gated): mean KL 0.0532 and 95.3% the same top token, in line with the 36,736-token one (0.0553; llama.cpp's own floor there is 0.0586).
-- **The engine is not bit-for-bit repeatable.** Only 4 of the 24 sequences gave identical figures twice. The mean difference between the two runs is 0.0048 nats, about a fifth of the floor, with a largest step of 0.52, and 35 of 3,072 top tokens changed. llama.cpp's CUDA run repeated exactly in #67, on the three sequences tried. The cause was not established. Temperature 0 therefore does not guarantee the same answer every time.
+- **The two runs do not match each other.** Only 4 of the 24 sequences gave identical figures twice. The mean difference between the two runs is 0.0048 nats, about a fifth of the floor, with a largest step of 0.52, and 35 of 3,072 top tokens changed. #81 found that reads of the model file on this host were not reliable that day, which is the leading explanation. See [Does the output repeat?](#does-the-output-repeat-81). The figures above have not been measured again.
 
 Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-rtx3080/score-repeat.json).
+
+## Does the output repeat? (#81)
+
+**In these tests, it does now.** On 2026-12-23, three short prompts with fixed answer tokens gave the same output in all 12 engine runs each, and one of them did in all 20 llama.cpp runs. The day before, the same tests varied. Between the two, the owner set the system memory to 5600, the machine was restarted and the kernel was updated. The [rules](#rules-for-the-repeat-after-the-memory-change-81) were committed in `7920d0a` before the new runs.
+
+**Leading explanation, not proven:** reads on this host did not always return the same bytes, so processes could load slightly different weights. No run recorded which weights a process had really loaded. The result is the first case of the rules, which call it strong support for the old memory setting as the cause. The owner reports that the kernel update and a restart alone did not fix it, which leaves the memory frequency as the most likely cause.
+
+| Repeats, one new process each | 2026-12-22 | 2026-12-23 |
+| --- | ---: | ---: |
+| Engine, `chat-code` | 9 different outputs in 12 runs | **1 in 12** |
+| Engine, `chat-data` | 11 in 12 | **1 in 12** |
+| Engine, `chat-trivia` | 6 in 10 | **1 in 12** |
+| Unmodified llama.cpp, `chat-trivia` | 16 in 20 | **1 in 20** |
+| Model file read 40 times by the CPU alone, first 14 GiB | 94 block reads differed from the first pass | **0** |
+
+What was observed:
+
+- **Why these prompts:** in #64, `chat-trivia` differed from the first step, `chat-code` from step 49, and `chat-data` was identical in both runs. `chat-data` varied here as well, so its match in #64 did not show that it repeats.
+- **The new output is the old most common one,** digit for digit, for all three prompts, and bit for bit in llama.cpp.
+- **The variation arose in both parts, reading the prompt and generating.** With default settings, some runs parted at the first output step and others only later, up to step 56. Eight more runs of `chat-trivia` recorded a checksum after every layer (`dump` in `repeat.json`). Four agreed to the end. Three of the others parted while the 45-token prompt was read, at positions 4, 4 and 26, and one during generation, at position 47, each in a different layer.
+- **Inside one engine process nothing varied:** the same prompt gave identical layer checksums 12 times out of 12.
+- **The CPU alone read changing bytes** on 2026-12-22, without the engine or the card. The 94 are not 94 separate faults: two blocks differed in every pass that was listed, probably because their first read was the wrong one. Copying the same 14 GiB to the card 15 times ([`load.cu`](qwen4-rtx3080/memory-check/load.cu)) gave 42 differing blocks, also that day; this was not run again.
+- **Btrfs reported read-checksum mismatches.** In the saved kernel log excerpt, the model file has them at five places on 2026-12-22, two of them during #64. Its SHA-256 was right on 2026-12-23. Across all files, mismatches appear under kernels `7.3.10-1`, `7.3.10-4` and earlier boots of `7.3.10-5`; some places failed repeatedly, others once. The excerpt has no new ones between the start at 10:00 on 2026-12-23 and 11:55, when it was saved. The log does not say whether memory, the disk, the kernel or something else was at fault.
+
+What the controls rule out, and what they do not:
+
+- **Redrock's engine is not needed for the variation:** unmodified llama.cpp varied too.
+- **Three settings did not remove it:** `CUDA_LAUNCH_BLOCKING=1`, `--no-graphs` and `--prompt-batch 1`, each in 8 runs of two prompts. That does not exclude every contribution from the engine or the card. `STRATA_GDN_MMA=0` was not tested; the rules asked for it only if the engine still varied.
+- **The card's own checks found no errors** in 16,170 GiB of memory reads and 540 passes of arithmetic, at up to 1,830 MHz. The engine ran at up to 1,980 MHz.
+- **The kernel update and a restart are unlikely causes.** The owner checked after those two, before changing the memory frequency, and reports that they did not fix it. The output of that check is not part of this record. The kernel log agrees as far as it goes: it has mismatches from earlier boots of `7.3.10-5`.
+- **The memory frequency is most likely, but was not switched on its own.** The repeats above were run only before all three changes and after them. Going back to a state that returns wrong bytes would put the owner's files at risk, so it was not tried. The owner decided on 2026-12-23 to keep the memory at 5600 unless evidence shows that it is not the cause.
+- **Not known:** how often reads failed at other times. llama.cpp repeated exactly in #67, on 2026-12-21, but once each and on other sequences than the one used here.
+- **Not tested:** other prompts, long prompts, freely chosen answers, the HTTP adapter, prompt reuse and drafting. This is not a general promise that temperature 0 repeats.
+
+**Recommendation: accept the engine as it is, and document this.** The default settings repeated in these tests, so there is no fix or special setting to recommend. Median speeds hardly changed: for the three prompts, 210 to 232 prompt tokens/s before and 208 to 229 after, and 125 against 124 to 125 decode tokens/s. If the output varies on some machine, first check that the model file reads back the same every time: compare its SHA-256, and run [`ram.c`](qwen4-rtx3080/memory-check/ram.c) as below. It takes less than a minute here and needs no GPU. Exit code 0 means that no read differed in this check, not that the memory is sound.
+
+```sh
+gcc -O3 -march=native -o ram docs/qualification/qwen4-rtx3080/memory-check/ram.c -lpthread
+./ram /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf 14 40 8
+```
+
+**What it means for #64 and #67.** The first #64 run of the three prompts equals the new output, and so does #67's CUDA reference for `chat-trivia`, the only one of its references checked. For the other figures it is not known whether they were affected. #87 repeats the numerical comparison.
+
+The attempts are in [repeat.json](qwen4-rtx3080/repeat.json) (before: 113, 638 s of GPU time, 2 failed: one through a fault in the runner, one cut off by a command timeout; the single `clocks` run only recorded the card's clock rate) and [repeat-ram5600.json](qwen4-rtx3080/repeat-ram5600.json) (after: 56, 271 s, none failed), both made with [repeat.py](qwen4-rtx3080/repeat.py). The seconds leave out the single-process and card checks. The memory, card and single-process checks are in [memory-check/](qwen4-rtx3080/memory-check/). The recorded `ram.c` runs used its version in `fb17c18`, which did not yet refuse incomplete checks; both were complete. The raw logs are on z20 in `~/.local/share/redrock/evidence-81`, `evidence-81-serve` (single process, SHA-256 `44f2bce016348984195558abbcc02cca48de692f5fddc5100337965863c8223f`) and `evidence-81-ram5600` (`ram.txt`, SHA-256 `62c812ce309e9223457f4c46595a0a5e9f1815efa809fa094c269f6b7ec084e9`; `btrfs.txt`, the checksum errors from the kernel log, SHA-256 `28d099bdd46661ddb77971e502445ce411d324b3034a9ec49ed529e04c7ed033`). The printed output of the card checks and of the CPU check before the change was not kept as files; their results are only recorded here.
 
 ## Speed and memory
 
@@ -124,3 +168,29 @@ The other modes are described at the top of [run.py](qwen4-rtx3080/run.py). Sinc
 **Longest working context.** Sizes are tried from the largest down: 262,144, 204,800, 196,608, 131,072, 98,304, 65,536, 49,152, 32,768. A size works if it loads within the limits and all three retrieval questions of the frozen fixture are right, without and with prompt reuse, with the longest prompt filling at least 90% of it. The fixture's fourth question, which also adds three numbers, is reported but does not decide: #67 showed that this model gets it wrong at every size in llama.cpp too. There is no 96K minimum on this card.
 
 **Qualified** means, for this exact setup: the HTTP checks (streamed text, separated reasoning, a tool call and its continuation, output and context limits, cancellation and a clean next request, stop and restart) all pass at the longest working context, and both numerical gates pass. Anything else is not qualified. The protocol's coding tasks are outside this ticket, so the result does not claim coding quality.
+
+## Rules for the repeat after the memory change (#81)
+
+Written on 2026-12-23, before any of these runs; the result is [above](#does-the-output-repeat-81). The [first runs](qwen4-rtx3080/repeat.json) of #81 suggested that bad memory reads make Qwen4's output vary, without confirming it. Since then the owner set the system memory to 5600 and tested it. The question is whether the output now repeats.
+
+**Same as before:** the engine, `llama-dump`, model and n-gram table at the paths recorded in `repeat.json`, the default settings and the limits. The SHA-256 values of the engine, model and table were checked again and match the [setup](#setup). **Not the same:** the memory setting, a restart, and the kernel, which went from `7.3.10-4-omarchy` to `7.3.10-5-omarchy`. These runs cannot tell those three apart.
+
+**Runs,** into the new folder `evidence-81-ram5600`:
+
+| Runs | Number | Before the change |
+| --- | ---: | --- |
+| Engine, `chat-code` | 12 | 9 different outputs in 12 |
+| Engine, `chat-data` | 12 | 11 in 12 |
+| Engine, `chat-trivia` | 12 | 6 in 10 |
+| Unmodified llama.cpp, `chat-trivia` | 20 | 16 in 20 |
+| `memory-check/ram.c`, first 14 GiB of the model file, 8 threads | 40 passes | 94 block reads differed from the first pass |
+
+**What counts as the same output:** for the engine, every printed digit of the 20 most likely tokens at all 128 steps; for llama.cpp, every bit of all logits at all 128 steps. One differing run is enough to call a prompt varying. The result is read only once all 36 engine and 20 llama.cpp runs have passed. A failed run is kept and reported, and replaced by one more run of the same prompt.
+
+**How the result is read:**
+
+1. **Every prompt gives 1 output, llama.cpp too, and `ram.c` finds 0 differences:** this strongly supports the old memory setting as the cause. It is evidence from before and after the change, with the number of repeats given, not proof that the output can never vary.
+2. **llama.cpp repeats but the engine varies on any prompt:** the engine is a suspect again. `STRATA_GDN_MMA=0`, `--no-graphs` and `--prompt-batch 1` are then tested one at a time, within the remaining GPU time.
+3. **Anything else,** so llama.cpp still varies or `ram.c` still finds differences: the machine is not sound yet. Stop and report to the owner.
+
+Whether the new outputs equal the most common ones from before is reported too, but does not decide.
