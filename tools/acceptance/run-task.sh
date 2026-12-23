@@ -41,11 +41,11 @@ NAME="us2-$(echo "$MODEL-$TASK${TAG:+-$TAG}" | tr -c 'a-zA-Z0-9-\n' '-' | cut -c
 echo "run dir $RUN"; echo "model $SERVED on 127.0.0.1:$PORT, container $NAME, temp $TEMP seed $SEED thinking $THINKING"
 START=$(date +%s); date -u +%FT%TZ > "$RUN/started"
 cp "$HERE/tasks/$TASK/prompt.md" "$RUN/pi-config/prompt.md"
-# TOKEN_BUDGET: what all replies together may use, see budget.js; no limit by default
+# TOKEN_BUDGET: what all replies together may use, see budget.js; no limit by default. With it, a reply cut off at MAX_TOKENS ends the run.
 BUDGET=; [ -n "${TOKEN_BUDGET:-}" ] && { cp "$HERE/budget.js" "$RUN/pi-config/budget.js" || exit 4; BUDGET="-e /pi-config/budget.js"; }
 # the container: pi, print mode, JSON events on stdout, prompt on stdin, tools on, no host extensions/skills/context files
 docker run -d --name "$NAME" --add-host=host.docker.internal:host-gateway --network bridge \
-  -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e TOKEN_BUDGET="${TOKEN_BUDGET:-}" -e HOME=/home/node -v "$RUN/pi-config":/pi-config -v "$RUN/work":/work -w /work \
+  -e PI_CODING_AGENT_DIR=/pi-config/agent -e PI_OFFLINE=1 -e TOKEN_BUDGET="${TOKEN_BUDGET:-}" -e MAX_TOKENS="$MAX_TOKENS" -e HOME=/home/node -v "$RUN/pi-config":/pi-config -v "$RUN/work":/work -w /work \
   --memory 2g --cpus 2 --entrypoint /bin/bash $IMG -c \
   "pi -p --mode json --no-extensions $BUDGET --no-skills --no-context-files $SESSION --provider 'UnbiasedStrata 2' --model '$SERVED' --thinking $THINKING \"\$(cat /pi-config/prompt.md)\"" > "$RUN/container-id" 2> "$RUN/docker-run.err" || { cat "$RUN/docker-run.err" >&2; exit 4; }
 # tmux window to watch it (session created on first use)
@@ -87,7 +87,7 @@ for line in (run / "pi.jsonl").read_text(errors="replace").splitlines():
     elif t == "tool_execution_end": tools += 1
 try: judge = json.loads((run / "judge.json").read_text().strip().splitlines()[-1])
 except Exception: judge = {"pass": False, "why": "judge output unreadable"}
-# pi also exits 0 when the last request to the model failed. 75: the token budget is used up, see budget.js.
+# pi also exits 0 when the last request to the model failed. 75: a token limit is reached, see budget.js.
 finished = int(rc) == 75 or int(rc) == 0 and last not in (None, "error", "aborted")
 meta = dict(finished=finished, last_stop=last, model=model, served_id=served, task=task, port=int(port), pi_exit=int(rc), wall_s=int(secs), assistant_turns=turns,
             tool_calls=tools, input_tokens=inp, output_tokens=out, peak_context_tokens=peak, context_window=int(ctx), errors=errs, temperature=float(temp), seed=int(seed),

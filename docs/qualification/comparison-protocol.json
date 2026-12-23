@@ -294,10 +294,10 @@
     },
     "runner_files": {
       "tools/acceptance/judge.sh": "d18322e8f23b6938919bbc1ffdc7b6a2a0fc70ed5799cf60fcc9c2ea25c1aa54",
-      "tools/acceptance/run-task.sh": "a7259dee01f5bdcf980bd25c83d4f4a627d96f342e224cd7149346f54f54f02b",
+      "tools/acceptance/run-task.sh": "5d8404782ddcba402cee6163deeb14459f2e3fb0061be472ababc7a1bea70886",
       "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8",
       "tools/acceptance/hard_judge.py": "fbb7ec2b5905527a35ac98a53c001542375f1c9dc8f93c4e65dfc2fdfa5db3ce",
-      "tools/acceptance/budget.js": "6f36b8ca8856cd2aa520cbc8deb03ef06fb40867a75a9f242409f79dd8a5544c"
+      "tools/acceptance/budget.js": "a0ca7d2f1a863e36426833410565ffa192833c705227598713281ddfa7b50361"
     },
     "grading_environment": {
       "image_identity_rule": "select and freeze one immutable OCI image digest or content-addressed image ID built from tools/acceptance/Dockerfile before grading any coding task; verify and record that identical image identity for every arm and judge invocation; the mutable tag us2-acceptance:0.85.1 and recipe file hashes are not sufficient grading image identity",
@@ -305,7 +305,7 @@
       "existing_mutable_tag_in_judge_sh": "us2-acceptance:0.85.1",
       "recipe_files": {
         "tools/acceptance/judge.sh": "d18322e8f23b6938919bbc1ffdc7b6a2a0fc70ed5799cf60fcc9c2ea25c1aa54",
-        "tools/acceptance/run-task.sh": "a7259dee01f5bdcf980bd25c83d4f4a627d96f342e224cd7149346f54f54f02b",
+        "tools/acceptance/run-task.sh": "5d8404782ddcba402cee6163deeb14459f2e3fb0061be472ababc7a1bea70886",
         "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
       }
     },
@@ -458,7 +458,7 @@
   },
   "protocol_document": {
     "path": "docs/qualification/comparison-protocol.md",
-    "sha256": "5651f72f638868cbfbd6d7dfdaf4de9f887d105f3a7b93309b226af2861aa7f4"
+    "sha256": "e1917b2be79a7c942ff022becb67e255c17e865ff07ba24f32e5db486248b8c2"
   },
   "evidence_required": [
     "candidate_and_adapter_source_commit_build_record_binary_sha256",

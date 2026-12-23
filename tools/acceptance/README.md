@@ -28,7 +28,7 @@ the port on this Mac (an ssh tunnel to the box that serves it).
 | `minesweeper` | a single-file browser Minesweeper (9x9, 10 mines, flood fill, flags, counter, timer, new game) | headless Chromium (lookingglass): 81 `.cell`s, a click reveals cells, no console error; screenshot kept |
 
 `run-task.sh <model> <task> [tag]` does one run: writes a pi config dir (provider `UnbiasedStrata 2`, sampling
-temperature 0.6, top_k 20, top_p 0.95, seed 7; `TEMP=`, `SEED=`, `THINKING=` override; `CTX=` is the context size the agent is told, 32,768 by default, `MAX_TOKENS=` the longest reply, 24,576 by default, and `TOKEN_BUDGET=` what all replies together may use, unlimited by default, see `budget.js`), starts the container, opens
+temperature 0.6, top_k 20, top_p 0.95, seed 7; `TEMP=`, `SEED=`, `THINKING=` override; `CTX=` is the context size the agent is told, 32,768 by default, `MAX_TOKENS=` the longest reply, 24,576 by default, and `TOKEN_BUDGET=` what all replies together may use, unlimited by default; with it, a reply cut off at `MAX_TOKENS` ends the run, see `budget.js`), starts the container, opens
 a window in tmux session `us2-acceptance` that tails the agent's turns (`tmux attach -t us2-acceptance`), waits
 (`TIMEOUT_S`, default 90 min), judges, and writes `runs/<utc>-<model>-<task>[-tag]/`: `pi.jsonl` (pi's JSON event
 stream), `pi.log`, `work/`, `judge.json`, `meta.json` (exit code, wall time, turns, tool calls, token counts, errors),
