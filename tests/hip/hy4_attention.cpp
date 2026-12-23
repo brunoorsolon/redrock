@@ -6,7 +6,8 @@
 //   - the 512-token window and its ring, and the start of sparse selection at 2,048 tokens, each crossed by a decode and a prefill chunk;
 //   - growth from the first 16,384 positions to beyond 98,304, with every earlier row compared bit for bit;
 //   - new conversations from position 0 over the old contents, for every kv_b_proj format and with the smaller planned chunk of 1,024.
-// Checked per chunk: the new cache rows and pooled keys, the selected keys, and the layer output after o_proj.
+// Checked per chunk: the layer's input, the new cache rows and pooled keys, the selected keys, the layer output after o_proj, and
+// what the layer adds to the state `x` that the next layer reads. A cache that does not grow ends the run at once.
 // Not covered: drafting (tree) kernels, the move of the cache to host memory, and picture positions.
 // Synthetic weights only; no model file. Run with exactly one R9700 visible (ROCR_VISIBLE_DEVICES).
 #include "hy4_attention_reference.h"
@@ -69,17 +70,16 @@ struct Model {
 
     static std::string layer(int il) { return "model.layers." + std::to_string(il); }
 
-    Model(const std::vector<Weights>& layers, std::mt19937& rng) {
+    explicit Model(const std::vector<Weights>& layers) {
         g.man.c.n_layers = (int)layers.size();
         for (size_t il = 0; il < layers.size(); ++il) {
             const Weights& w = layers[il];
             g.man.c.is_swa.push_back(!w.sparse);
             const std::string hc = layer((int)il) + ".hc_attn_layer.hc_pre.", a = layer((int)il) + ".self_attn.", x = a + "compressed_indexer.";
-            const float s = 1 / std::sqrt(4.f * HIDDEN);
-            add(hc + "hc_fn", random_vector(rng, (size_t)8 * 4 * HIDDEN, -s, s));
-            add(hc + "hc_scale", std::vector<float>{1.f, 1.f});
-            add(hc + "hc_base", random_vector(rng, 8, -1.f, 1.f));
-            add(layer((int)il) + ".input_layernorm.weight", random_vector(rng, HIDDEN, 0.5f, 1.5f));
+            add(hc + "hc_fn", w.mix);
+            add(hc + "hc_scale", w.mix_scale);
+            add(hc + "hc_base", w.mix_base);
+            add(layer((int)il) + ".input_layernorm.weight", w.in_norm);
             add(a + "q_a_proj.weight", w.q_a);
             add(a + "q_a_layernorm.weight", w.q_a_norm);
             add(a + "q_b_proj.weight", w.q_b);
@@ -89,7 +89,7 @@ struct Model {
             add(a + "learnable_sink_param", w.sinks);
             add(a + "linear_gate.weight", w.gate);
             add(a + "o_proj.weight", w.o);
-            add(a + "post_proj_norm.weight", random_vector(rng, HIDDEN, 0.5f, 1.5f));
+            add(a + "post_proj_norm.weight", w.post_norm);
             if (!w.sparse) continue;
             add(x + "token_key_projection.weight", w.idx_k);
             add(x + "token_key_norm.weight", w.idx_k_norm);
@@ -188,7 +188,7 @@ struct Conversation {
     // forward_chunk grows the cache before a chunk; every row already written must survive unchanged
     void grow(int T) {
         const int need = pos + T + 16, before = r.kv_alloc_pos;
-        if (r.kv_is_host || need <= before) return;
+        if (need <= before) return;
         const auto held = [&](int il) {
             std::vector<__half> v = read(r.kcache[il], (size_t)pos * ROW);
             for (const std::vector<__half>& more : {read(r.ivg[il], (size_t)pos * 2 * IDX), read(r.pooled[il], (size_t)(pos / POOL) * IDX)}) v.insert(v.end(), more.begin(), more.end());
@@ -198,7 +198,10 @@ struct Conversation {
         for (size_t il = 0; il < ref.size(); ++il)
             if (ref[il].L.sparse) old[il] = held((int)il);
         r.kv_grow_to(need);
-        require(!r.kv_is_host && r.kv_alloc_pos >= need, "sparse", pos, T, "the cache did not grow in GPU memory");
+        if (r.kv_is_host || r.kv_alloc_pos < need) {  // the next kernels write by position without a bounds check
+            std::printf("FAIL sparse %6d +%-4d the cache did not grow in GPU memory: %d positions of %d; stopped\n", pos, T, r.kv_alloc_pos, need);
+            std::exit(1);
+        }
         for (size_t il = 0; il < ref.size(); ++il) {
             if (!ref[il].L.sparse) continue;
             const std::vector<__half> now = held((int)il);
@@ -234,7 +237,16 @@ struct Conversation {
         CHECK(hipGetLastError());
         CHECK(hipStreamSynchronize(r.st));
         const std::vector<float> cur = read_half(r.cur_h, (size_t)T * HIDDEN), out = read(r.F1, (size_t)T * HIDDEN);
+        const std::vector<float> after = read(r.x, (size_t)T * STATE);
         R.append(cur.data(), T);
+
+        std::vector<Reference::Input> in(T);
+        std::vector<double> in_err(T);
+        parallel_for(T, [&](int t) {
+            in[t] = R.input(&x[(size_t)t * STATE]);
+            in_err[t] = rel_l2(&cur[(size_t)t * HIDDEN], in[t].cur.data(), HIDDEN);
+        });
+        grade(name, pos, T, "input", *std::max_element(in_err.begin(), in_err.end()), TOL_ROW);
 
         double latent = 0, place = 0, pool = 0, pool_place = 0;
         std::vector<float> rows;
@@ -262,7 +274,7 @@ struct Conversation {
         std::vector<int32_t> keys, nkeys;
         require(r.last_use_list == (sparse && pos + T > TOP_K), name, pos, T, "sparse selection started at the wrong length");
         if (r.last_use_list) keys = read(r.keys, (size_t)T * r.index_topk), nkeys = read(r.nkeys, T);
-        std::vector<double> err(sample.size());
+        std::vector<double> err(sample.size()), added_err(sample.size());
         std::vector<std::string> judged(sample.size());
         parallel_for((int)sample.size(), [&](int i) {
             const int t = sample[i], p = pos + t;
@@ -274,11 +286,18 @@ struct Conversation {
                 k.assign(&keys[(size_t)t * r.index_topk], &keys[(size_t)t * r.index_topk] + nkeys[t]);
                 judged[i] = R.judge_selection(c, p, k);
             }
-            err[i] = judged[i].empty() ? rel_l2(&out[(size_t)t * HIDDEN], R.output(c, p, k).data(), HIDDEN) : INFINITY;
+            err[i] = added_err[i] = INFINITY;
+            if (!judged[i].empty()) return;
+            const std::vector<double> want = R.output(c, p, k);
+            err[i] = rel_l2(&out[(size_t)t * HIDDEN], want.data(), HIDDEN);
+            std::vector<double> added(STATE);
+            for (int j = 0; j < STATE; ++j) added[j] = (double)after[(size_t)t * STATE + j] - x[(size_t)t * STATE + j];
+            added_err[i] = rel_l2(added.data(), R.update(want, in[t].post).data(), STATE);
         });
         for (size_t i = 0; i < sample.size(); ++i)
             require(judged[i].empty(), name, pos, T, "the selection at position " + std::to_string(pos + sample[i]) + " " + judged[i]);
         grade(name, pos, T, "output", *std::max_element(err.begin(), err.end()), TOL_OUT);
+        grade(name, pos, T, "added", *std::max_element(added_err.begin(), added_err.end()), TOL_OUT);
     }
 };
 
@@ -297,7 +316,7 @@ int main() {
     layers.reserve(2);
     layers.emplace_back(rng, false, FMT_S4, FMT_S5);
     layers.emplace_back(rng, true, FMT_S4, FMT_S5);
-    Model model(layers, rng);
+    Model model(layers);
     Runner r(model.g, 7 * 16384, 2048);
     allocate(r);
     Conversation talk(r, layers);

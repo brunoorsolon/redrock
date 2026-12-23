@@ -1,5 +1,5 @@
 // Scalar CPU reference of one Hy4-Flash attention layer (issue #35), for tests/hip/hy4_attention.cpp.
-// The arithmetic follows llama.cpp's implementation (src/models/hy-v4-flash.cpp build_attention and build_pool_select at
+// The arithmetic follows llama.cpp's implementation (src/models/hy-v4-flash.cpp build_hc_pre, build_attention, build_pool_select and build_hc_post at
 // 37ef73b56d010c3ea5de411e6bd9b02542ca9cb9, the control of issue #32), not the kernels under test. It keeps every past
 // token, so it has no ring, no reservation and no chunks: those exist only in the engine.
 // Weights come from S_K wire bytes through strata::quant::sk::dequant_sk_row. Accumulation is in double.
@@ -20,13 +20,14 @@ namespace hy4ref {
 
 constexpr int HIDDEN = 3072, Q_LORA = 1024, LATENT = 512, ROPE = 64, ROW = LATENT + ROPE, NOPE = 192, HEAD = 256;
 constexpr int WINDOW = 512, POOL = 4, TOP_K = 2048, IDX_HEADS = 16, IDX = 128;
-constexpr double EPS = 1e-5f;
+constexpr int STREAMS = 4, STATE = STREAMS * HIDDEN;  // a token's state between layers: four residual streams
+constexpr double EPS = 1e-5f, GATE_EPS = 1e-6f, GATE_SCALE = 2;  // from the model file's metadata
 
 // Limits, fixed before any GPU result. hy4_attention_reference_test.cpp imitates the engine's FP16 storage and FP32 angles
 // (Rounding::device), near the start and beyond position 98,304, and requires at least 2x room below each limit.
 constexpr double TOL_ROW = 2e-3;     // the part of cache rows and pooled keys that is not rotated, relative L2 per token
 constexpr double TOL_PLACE = 2e-2;   // their rotated part: an FP32 angle loses precision as the position grows
-constexpr double TOL_OUT = 1e-2;     // layer output after o_proj, relative L2 per token
+constexpr double TOL_OUT = 1e-2;     // layer output after o_proj, and what the layer adds to the state the next one reads, relative L2 per token
 constexpr double TOL_SCORE = 1e-2;   // a pool may be picked instead of another only this close to the threshold, relative to the largest score
 
 template <class F>
@@ -103,6 +104,7 @@ struct Weights {
     int heads;
     double theta;
     Matrix q_a, q_b, kv_a, kv_b, gate, o;
+    std::vector<float> mix, mix_base, mix_scale{0.8f, 1.25f}, in_norm, post_norm;  // read and write gates of the streams, norms around the layer
     std::vector<float> q_a_norm, kv_a_norm, sinks;
     Matrix idx_k, idx_v, idx_g, idx_q, idx_w;  // sparse layers only
     std::vector<float> idx_k_norm, idx_ape, idx_pool_norm;
@@ -115,6 +117,10 @@ struct Weights {
         kv_b.fill(rng, kv_b_fmt, heads * (NOPE + HEAD), LATENT, 1 / std::sqrt((double)NOPE));
         gate.fill(rng, fmt, heads * HEAD, HIDDEN, 1 / std::sqrt((double)HIDDEN));
         o.fill(rng, fmt, HIDDEN, heads * HEAD, 1 / std::sqrt((double)heads * HEAD));
+        mix = random_vector(rng, (size_t)2 * STREAMS * STATE, -1 / std::sqrt((float)STATE), 1 / std::sqrt((float)STATE));
+        mix_base = random_vector(rng, 2 * STREAMS, -1.f, 1.f);
+        in_norm = random_vector(rng, HIDDEN, 0.5f, 1.5f);
+        post_norm = random_vector(rng, HIDDEN, 0.5f, 1.5f);
         q_a_norm = random_vector(rng, Q_LORA, 0.5f, 1.5f);
         kv_a_norm = random_vector(rng, LATENT, 0.5f, 1.5f);
         sinks = random_vector(rng, heads, 6.f, 10.f);
@@ -135,7 +141,7 @@ enum class Rounding { exact, device };
 // Deliberate mistakes for the self-test: each must exceed the limits.
 struct Mistake {
     int window = 0, top_pools = 0, query_pos = 0, pool_pos = 0, lost_below = 0;
-    bool no_sink = false, no_own_pool = false, no_ape = false, no_gate = false, wrong_scale = false;
+    bool no_sink = false, no_own_pool = false, no_ape = false, no_gate = false, wrong_scale = false, no_post_norm = false, swapped_gates = false;
 };
 
 struct Reference {
@@ -174,6 +180,34 @@ struct Reference {
         iv.resize((size_t)n * IDX * L.sparse);
         ig.resize(iv.size());
         pools.resize((size_t)(n / POOL) * IDX * L.sparse);
+    }
+
+    // what the layer reads from a token's state x [4][3072] after input_layernorm, and how much of its output each stream gets
+    struct Input {
+        std::vector<double> cur;
+        double post[STREAMS];
+    };
+    Input input(const float* x) const {
+        const double inv = 1 / std::sqrt(dot(x, x, STATE) / STATE + EPS);
+        double gate[2 * STREAMS];
+        for (int i = 0; i < 2 * STREAMS; ++i)
+            gate[i] = 1 / (1 + std::exp(-(dot(&L.mix[(size_t)i * STATE], x, STATE) * inv * L.mix_scale[i / STREAMS] + L.mix_base[i])));
+        Input in{std::vector<double>(HIDDEN), {}};
+        for (int s = 0; s < STREAMS; ++s) {
+            for (int i = 0; i < HIDDEN; ++i) in.cur[i] += (gate[s] + GATE_EPS) * x[s * HIDDEN + i];
+            in.post[s] = GATE_SCALE * gate[bad.swapped_gates ? s : STREAMS + s] + GATE_EPS;
+        }
+        rms_norm(in.cur.data(), L.in_norm.data(), HIDDEN);
+        for (double& v : in.cur) v = r(v);
+        return in;
+    }
+
+    // what the layer adds to the token's state, from its output after o_proj
+    std::vector<double> update(std::vector<double> out, const double* post) const {
+        if (!bad.no_post_norm) rms_norm(out.data(), L.post_norm.data(), HIDDEN);
+        std::vector<double> u(STATE);
+        for (int i = 0; i < STATE; ++i) u[i] = out[i % HIDDEN] * post[i / HIDDEN];
+        return u;
     }
 
     // cur: [T][3072] activations after input_layernorm, at positions n .. n + T - 1
