@@ -22,7 +22,10 @@ NAMES = {"bugfix": "Fix three bugs", "md-toc": "Write a command-line tool", "kvs
          "long-session": "Fix bugs late in a long session, following an early rule",
          "retrieval-10": "Find a record near the start", "retrieval-50": "Find a record in the middle",
          "retrieval-90": "Find a record near the end", "retrieval-use": "Find three records and add three numbers",
-         "tool": "Call a tool and use its result", "recovery": "Answer correctly after a cancelled request"}
+         "tool": "Call a tool and use its result", "recovery": "Answer correctly after a cancelled request",
+         "hard-queue": "Find every place where a job queue breaks its README", "hard-stock": "Change a data model in a whole program while old files keep working",
+         "hard-speed": "Make slow functions fast without changing what they do",
+         "hard-pack": "Write a compressor for log files", "hard-route": "Write a planner for delivery tours"}
 
 
 def collect(attempts, rules):
@@ -54,6 +57,59 @@ def grade(counted, rules):
         return results, points, None
     # Rounding first keeps three thirds of 6 points from adding up to just less than a limit.
     return results, points, next(letter for letter, least in rules["grades"] if round(sum(points.values()), 6) >= least)
+
+
+def effort(entries, attempts):
+    """Mean time and tokens of the coding runs behind these entries."""
+    used = [a["harness"] for a in attempts if "harness" in a and any(entry is e for e in a.get("scored", []) for entry in entries)]
+    return f"{sum(h['wall_s'] for h in used) / len(used) / 60:.0f} min | {sum(h['output_tokens'] for h in used) / len(used):,.0f}" if used else "– | –"
+
+
+def hard(counted, attempts, rules):
+    """The section of the hard tasks: a score of its own, from the share of hidden checks that hold in each run."""
+    seeds, tasks = rules["seeds"], rules["hard_tasks"]
+    runs = {test: {seed: entry for seed in seeds if (entry := counted.get((test, rules["context"], seed)))} for test in tasks}
+    if not any(runs.values()):
+        return ["Not run."]
+    share = lambda entry: entry.get("score", 0)
+    missing = sum(len(seeds) - len(own) for own in runs.values())
+    means = [sum(map(share, own.values())) / len(seeds) for own in runs.values()]
+    lines = [f"**{sum(means) / len(means):.1%} of the hidden checks hold,** as the mean of all runs." if not missing else
+             f"**No score yet: {missing} of {len(seeds) * len(tasks)} runs are missing.**", "",
+             "This score is separate from the grade above. Each task has many hidden checks, and a run earns the share of them that hold.", "",
+             "| Task | " + " | ".join(f"Seed {seed}" for seed in seeds) + " | Mean time | Mean tokens |", "| --- |" + " ---: |" * (len(seeds) + 2)]
+    for test, own in runs.items():
+        cells = " | ".join(f"{share(own[seed]):.0%}" if seed in own else "missing" for seed in seeds)
+        lines.append(f"| {NAMES[test]} (`{test}`) | {cells} | {effort(own.values(), attempts)} |")
+    lines += ["", "Checks that did not hold, with the number of runs:", ""]
+    for test, own in runs.items():
+        failed = {}
+        for attempt in attempts:
+            if any(entry is e for e in attempt.get("scored", []) for entry in own.values()):
+                judge = attempt.get("harness", {}).get("judge", {})
+                for name in judge["failed"] if "score" in judge else ["the whole run: " + (attempt.get("failure") or "no result")[:200]]:
+                    failed[name] = failed.get(name, 0) + 1
+        ranked = sorted(failed.items(), key=lambda item: (-item[1], item[0]))
+        lines.append(f"- `{test}`: " + (", ".join(f"{name.removeprefix('check_').replace('_', ' ')} ({n})" for name, n in ranked) or "none"))
+    return lines
+
+
+# What the mean of the measured numbers says about an open-ended job.
+OPEN = {"hard-pack": lambda mean: f"files {mean:.0%} of the size that `xz` makes of them",
+        "hard-route": lambda mean: f"tours cost {mean:.2f} times the best known plans"}
+
+
+def open_ended(counted, attempts, rules):
+    """The section of the open-ended jobs: one run each, no score."""
+    lines = ["No best answer exists for these, so they have no score. One run each.", "", "| Job | Result | Time | Tokens |", "| --- | --- | ---: | ---: |"]
+    for test in rules["open_tasks"]:
+        entry = counted.get((test, rules["context"], rules["seeds"][0]))
+        judge = next((a.get("harness", {}).get("judge", {}) for a in attempts if any(e is entry for e in a.get("scored", []))), {})
+        measured, failed = judge.get("measured", {}).values(), len(judge.get("failed", {}))
+        result = "not run" if entry is None else "no result" if "checks" not in judge else "; ".join(
+            ([OPEN[test](sum(measured) / len(measured))] if measured else []) + [f"{judge['checks'] - failed} of {judge['checks']} checks hold"])
+        lines.append(f"| {NAMES[test]} (`{test}`) | {result} | {effort([entry], attempts)} |")
+    return lines
 
 
 def number(value, digits=1):
@@ -113,6 +169,9 @@ def render(card, attempts, rules):
             lines.append(f"| {area} | {NAMES[test]} (`{test}`) | {passes} of {done}{f', {runs - done} missing' if done < runs else ''} | "
                          f"{points[test]:.1f} of {rules['points'][test]} |")
         lines.append(f"| **{area}** | | | **{sum(points[t] for t in tests):.1f} of {sum(rules['points'][t] for t in tests)}** |")
+    spent = [entry for (test, context, seed), entry in counted.items() if test in AREAS["Coding"] and context == rules["context"]]
+    lines += ["", f"Mean time and tokens of a coding run: {effort(spent, attempts).replace(' | ', ', ')} tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware."]
+    lines += ["", "## Hard tasks", "", *hard(counted, attempts, rules), "", "## Open-ended jobs", "", *open_ended(counted, attempts, rules)]
     lines += ["", "## Context sizes", "", "Only the scored size earns points. Cells show answers right out of runs.", "",
               "| Context | Start | Middle | End | Three and add | Prompt tokens/s | First token, new prompt | Decode tokens/s | Peak GPU GiB | Least free RAM GiB |",
               "| ---: | :---: | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |"]
@@ -132,16 +191,19 @@ def render(card, attempts, rules):
             speeds = ", ".join(f"{r['engine_timings']['predicted_per_second']:.1f}" for r in a["runs"])
             lines.append(f"- **Short prompt** at {a['context']:,} tokens of context, 256 tokens generated each time: {speeds} tokens/s.")
     coding = [a for a in attempts if "harness" in a and "scored" in a and "void" not in a]
+    larger = [*rules["hard_tasks"], *rules["open_tasks"]]
+    order = [*AREAS["Coding"], *larger]
     if coding:
         lines += ["", "## Coding runs", "", "| Task | Context | Seed | Result | Time | Turns / tool calls | Generated tokens | Largest context used |",
                   "| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |"]
-        for a in sorted(coding, key=lambda a: (AREAS["Coding"].index(a["scored"][0]["test"]), a["scored"][0]["seed"], a["started"])):
+        for a in sorted(coding, key=lambda a: (order.index(a["scored"][0]["test"]), a["scored"][0]["seed"], a["started"])):
             h, e = a["harness"], a["scored"][0]
             other = "" if e["context"] == rules["context"] and counted.get((e["test"], e["context"], e["seed"])) is e else ", not counted"
-            lines.append(f"| `{e['test']}` | {e['context']:,} | {e['seed']} | {'passed' if e['passed'] else 'failed'}{other} | {h['wall_s']} s | {h['assistant_turns']} / {h['tool_calls']} | "
+            lines.append(f"| `{e['test']}` | {e['context']:,} | {e['seed']} | {f"{e['score']:.0%}" if "score" in e else 'passed' if e['passed'] else 'failed'}{other} | {h['wall_s']} s | {h['assistant_turns']} / {h['tool_calls']} | "
                          f"{h['output_tokens']:,} | {h['peak_context_tokens']:,} |")
     lines += ["", "## Everything that did not pass", ""]
-    failed = [f"- `{test}` at {context:,}, seed {seed}: {why(entry, attempts)}" for (test, context, seed), entry in counted.items() if not entry["passed"]]
+    failed = [f"- `{test}` at {context:,}, seed {seed}: {why(entry, attempts)}" for (test, context, seed), entry in counted.items()
+              if not entry["passed"] and test not in larger]
     # A judge's "no" is already listed above as the result of its test.
     failed += [f"- `{a['label']}` failed as a whole: {a.get('failure') or a['outcome']}" for a in attempts
                if a["outcome"] != "passed" and "void" not in a and not (a.get("scored") and a.get("failure", "").startswith("RuntimeError: task not passed"))]

@@ -25,7 +25,8 @@ class ReportCardTests(unittest.TestCase):
     def test_the_points_cover_every_test_and_add_up(self):
         self.assertEqual(sum(RULES["points"].values()), 100)
         self.assertEqual(set(RULES["points"]), {test for tests in report_card.AREAS.values() for test in tests})
-        self.assertEqual(set(RULES["points"]), set(report_card.NAMES))
+        self.assertEqual({*RULES["points"], *RULES["hard_tasks"], *RULES["open_tasks"]}, set(report_card.NAMES))
+        self.assertEqual({*RULES["hard_tasks"], *RULES["open_tasks"]}, set(fixtures.load_manifest()["workload"]["hard_tasks"]))
         self.assertEqual({t for t in RULES["points"] if RULES["points"][t] == 10}, set(fixtures.load_manifest()["workload"]["coding_tasks"]))
 
     def test_grades(self):
@@ -107,6 +108,37 @@ class ReportCardTests(unittest.TestCase):
         text = report_card.render(CARD, full() + [cold, short], RULES)
         for words in ("17.2 s with the model evicted", "61.4 GB read", "12.0 to 12.0 s in 1 attempts", "each time: 21.6 tokens/s"):
             self.assertIn(words, text)
+
+    def test_the_hard_score_is_the_share_of_checks_and_leaves_the_grade_alone(self):
+        rules = {**RULES, "hard_tasks": ["hard-speed", "hard-queue"]}
+        def run(test, seed, score, failed=()):
+            judge = {"pass": score == 1, "score": score, "failed": dict.fromkeys(failed, "why")}
+            made = attempt(test, seed, score == 1, harness={"wall_s": 120, "assistant_turns": 1, "tool_calls": 1, "output_tokens": 1000, "peak_context_tokens": 1, "judge": judge},
+                           outcome="passed" if score == 1 else "failed", failure=f"RuntimeError: task not passed: {judge}")
+            made["scored"][0]["score"] = score
+            return made
+        self.assertIn("## Hard tasks\n\nNot run.", report_card.render(CARD, full(), rules))
+        hard = [run(test, seed, 1) for test in rules["hard_tasks"] for seed in RULES["seeds"]]
+        hard[0], hard[1] = run("hard-speed", 7, 0.5, ["check_loops", "check_copy"]), run("hard-speed", 8, 0.75, ["check_loops"])
+        text = report_card.render(CARD, full() + hard, rules)
+        self.assertIn("**Grade A: 100.0 of 100 points.**", text)
+        self.assertIn("**87.5% of the hidden checks hold,**", text)
+        self.assertIn("(`hard-speed`) | 50% | 75% | 100% | 2 min | 1,000 |", text)
+        self.assertIn("- `hard-speed`: loops (2), copy (1)", text)
+        self.assertIn("## Everything that did not pass\n\nNothing.", text)
+        self.assertIn("No score yet: 1 of 6 runs are missing", report_card.render(CARD, full() + hard[1:], rules))
+        dead = attempt("hard-speed", 7, False, outcome="failed", failure="attempt exceeded 5400 seconds")  # no judge, no score
+        text = report_card.render(CARD, full() + [dead] + hard[1:], rules)
+        self.assertIn("(`hard-speed`) | 0% | 75% |", text)
+        self.assertIn("the whole run: attempt exceeded 5400 seconds (1)", text)
+
+    def test_open_ended_jobs_show_what_was_measured(self):
+        def run(test, judge):
+            return attempt(test, 7, False, harness={"wall_s": 60, "assistant_turns": 1, "tool_calls": 1, "output_tokens": 5, "peak_context_tokens": 1, "judge": judge}, outcome="failed", failure="RuntimeError: task not passed")
+        text = report_card.render(CARD, full() + [run("hard-pack", {"checks": 3, "failed": {"check_a": "why"}, "measured": {"check_b": 0.4, "check_c": 0.5}})], RULES)
+        self.assertIn("(`hard-pack`) | files 45% of the size that `xz` makes of them; 2 of 3 checks hold | 1 min | 5 |", text)
+        self.assertIn("(`hard-route`) | not run |", text)
+        self.assertIn("(`hard-pack`) | no result |", report_card.render(CARD, full() + [run("hard-pack", {"pass": False, "why": "judge output unreadable"})], RULES))
 
 
 if __name__ == "__main__":

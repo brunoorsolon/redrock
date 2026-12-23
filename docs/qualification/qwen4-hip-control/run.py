@@ -472,13 +472,15 @@ def coding(args):
     work.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(ROOT / "tools/acceptance", work)
     workload = fixtures.load_manifest()["workload"]
-    for name, expected in {**workload["runner_files"], **workload["coding_tasks"][args.task]["files"]}.items():
+    for name, expected in {**workload["runner_files"], **{**workload["coding_tasks"], **workload["hard_tasks"]}[args.task]["files"]}.items():
         assert fixtures.sha256_file(work / Path(name).relative_to("tools/acceptance")) == expected, f"{name} is not the frozen file"
-    settings, result = {}, None
+    settings, result, limit = {}, None, workload["hard_seconds"] if args.task in workload["hard_tasks"] else CODING_SECONDS
     if args.seed is not None:  # protocol version 2; without a seed, the run is the one of version 1
         settings = {"SEED": str(args.seed), "CTX": str(args.ctx), "REPOSITORY": str(ROOT)}
+        if args.task in workload["hard_tasks"]:
+            settings.update(MAX_TOKENS=str(workload["hard_reply_tokens"]), TOKEN_BUDGET=str(workload["hard_token_budget"]))
         result = {"test": args.task, "context": args.ctx, "seed": args.seed, "passed": False}
-    with Server(args, args.label, args.ctx, seconds=CODING_SECONDS) as server:
+    with Server(args, args.label, args.ctx, seconds=limit) as server:
         server.record.update(task=args.task, grading_image=args.image)
         if result:
             server.record["scored"] = [result]
@@ -488,9 +490,9 @@ def coding(args):
         environment = {**{k: os.environ[k] for k in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")},
                        "GRADING_IMAGE": args.image, "GRADING_LOG": str(containers),
                        "PATH": f"{Path(__file__).resolve().parent / 'docker-shim'}:/usr/bin:/bin", "TMUX_TMPDIR": str(work),
-                       "THINKING": "high", "TIMEOUT_S": str(CODING_SECONDS - 120), **settings}
+                       "THINKING": "high", "TIMEOUT_S": str(limit - (600 if args.task in workload["hard_tasks"] else 120)), **settings}
         try:
-            harness = subprocess.run([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=CODING_SECONDS)
+            harness = subprocess.run([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=limit)
         finally:
             subprocess.run(["tmux", "kill-server"], env=environment, capture_output=True)
             server.record["containers"] = containers.read_text().splitlines() if containers.exists() else []
@@ -499,6 +501,8 @@ def coding(args):
         meta = server.record["harness"] = json.loads((run / "meta.json").read_text())
         server.record["harness_run"] = str(run.relative_to(args.out))
         server.finish()
+        if result and "score" in meta["judge"]:  # the hard tasks, where a part of the checks earns a part of the points
+            result["score"] = meta["judge"]["score"]
         own = meta["judge"].get("own_tests", "1 passed")
         if harness.returncode or not meta["judge"].get("pass") or " passed" not in own or "failed" in own or "error" in own:
             raise RuntimeError(f"task not passed: {meta['judge']}")
@@ -534,7 +538,7 @@ def main():
             command.add_argument("--only", nargs="*", choices=SCORED, help="run only these tests")
             command.add_argument("--seeds", nargs="*", type=int, default=fixtures.load_manifest()["report_card"]["seeds"])
         if name == "coding":
-            command.add_argument("--task", choices=tuple(fixtures.load_manifest()["workload"]["coding_tasks"]), required=True)
+            command.add_argument("--task", choices=(*fixtures.load_manifest()["workload"]["coding_tasks"], *fixtures.load_manifest()["workload"]["hard_tasks"]), required=True)
             command.add_argument("--seed", type=int, help="a run for the report card, told its real context size")
             command.add_argument("--image", required=True, help="the frozen grading image ID")
     args = parser.parse_args()

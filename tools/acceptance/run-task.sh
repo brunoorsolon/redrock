@@ -8,19 +8,19 @@ MODEL=${1:?model id (models.tsv column 1)}; TASK=${2:?task dir under tasks/}; TA
 HERE=$(cd "$(dirname "$0")" && pwd); IMG=us2-acceptance:0.85.1; TMUX_SESSION=us2-acceptance
 PORT=$(awk -F'\t' -v m="$MODEL" '$1==m {print $2}' "$HERE/models.tsv"); [ -n "$PORT" ] || { echo "no port for $MODEL in models.tsv" >&2; exit 2; }
 [ -f "$HERE/tasks/$TASK/prompt.md" ] || { echo "no tasks/$TASK/prompt.md" >&2; exit 2; }
-TEMP=${TEMP:-0.6}; TOPK=${TOPK:-20}; TOPP=${TOPP:-0.95}; SEED=${SEED:-7}; THINKING=${THINKING:-medium}; TIMEOUT_S=${TIMEOUT_S:-5400}; CTX=${CTX:-32768}
+TEMP=${TEMP:-0.6}; TOPK=${TOPK:-20}; TOPP=${TOPP:-0.95}; SEED=${SEED:-7}; THINKING=${THINKING:-medium}; TIMEOUT_S=${TIMEOUT_S:-5400}; CTX=${CTX:-32768}; MAX_TOKENS=${MAX_TOKENS:-24576}
 RUN="$HERE/runs/$(date -u +%Y%m%dT%H%MZ)-$MODEL-$TASK${TAG:+-$TAG}"; mkdir -p "$RUN/work" "$RUN/pi-config/agent"
 # Served model id: the alias the server announces (first id in /v1/models).
 SERVED=$(curl -s -m 5 "http://127.0.0.1:$PORT/v1/models" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"][0]["id"])' 2>/dev/null)
 [ -n "$SERVED" ] || { echo "no server on 127.0.0.1:$PORT" >&2; exit 3; }
 curl -s -m 5 "http://127.0.0.1:$PORT/props" > "$RUN/server-before.json" 2>/dev/null || true
 # pi config dir (PI_CODING_AGENT_DIR): provider -> the fork server through Docker's host alias.
-python3 - "$RUN/pi-config/agent" "$SERVED" "$PORT" "$TEMP" "$TOPK" "$TOPP" "$SEED" "$CTX" "$HERE/tasks/$TASK/session.py" <<'PY'
+python3 - "$RUN/pi-config/agent" "$SERVED" "$PORT" "$TEMP" "$TOPK" "$TOPP" "$SEED" "$CTX" "$HERE/tasks/$TASK/session.py" "$MAX_TOKENS" <<'PY'
 import json, sys, pathlib
-d, served, port, temp, topk, topp, seed, ctx, session = sys.argv[1:]; d = pathlib.Path(d)
+d, served, port, temp, topk, topp, seed, ctx, session, most = sys.argv[1:]; d = pathlib.Path(d)
 (d / "models.json").write_text(json.dumps({"providers": {"UnbiasedStrata 2": {
     "baseUrl": f"http://host.docker.internal:{port}/v1", "api": "openai-completions", "apiKey": "local",
-    "models": [{"id": served, "name": served, "reasoning": True, "input": ["text"], "contextWindow": int(ctx), "maxTokens": 24576,
+    "models": [{"id": served, "name": served, "reasoning": True, "input": ["text"], "contextWindow": int(ctx), "maxTokens": int(most),
                 "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
                 "samplingParams": {"temperature": float(temp), "top_k": int(topk), "top_p": float(topp), "min_p": 0, "presence_penalty": 0, "repeat_penalty": 1, "seed": int(seed)},
                 "compat": {"supportsStore": False, "supportsDeveloperRole": False, "supportsReasoningEffort": True, "maxTokensField": "max_tokens", "requiresReasoningContentOnAssistantMessages": True}}]}}}, indent=1))
@@ -59,6 +59,20 @@ TOOL_CAP_S=${TOOL_CAP_S:-300}
       [ -n "$pid" ] && { docker exec "$NAME" kill -9 "$pid" 2>/dev/null; echo "$(date -u +%FT%TZ) watchdog killed pid $pid ($comm) after ${et}s" >> "$RUN/harness-notes.txt"; }
     done; sleep 30; done ) &
 WATCHDOG=$!
+# TOKEN_BUDGET: the agent is stopped after the turn in which its replies, reasoning included, reach this many tokens
+if [ -n "${TOKEN_BUDGET:-}" ]; then
+  ( docker logs -f "$NAME" 2> /dev/null | python3 -c '
+import json, sys
+used = 0
+for line in sys.stdin:
+    if line.startswith("{\"type\":\"message_end\""):
+        message = json.loads(line)["message"]
+        used += (message.get("usage") or {}).get("output") or 0 if message["role"] == "assistant" else 0
+    elif line.startswith("{\"type\":\"turn_end\"") and used >= int(sys.argv[1]):
+        print(used)
+        break
+' "$TOKEN_BUDGET" > "$RUN/token-budget-reached"; [ -s "$RUN/token-budget-reached" ] && docker kill "$NAME" > /dev/null 2>&1 ) &
+fi
 # wait, with a wall-clock cap
 rc=$(timeout "$TIMEOUT_S" docker wait "$NAME" 2>/dev/null); [ -n "$rc" ] || { docker kill "$NAME" > /dev/null 2>&1; rc=124; echo "TIMEOUT after ${TIMEOUT_S}s" >&2; }
 END=$(date +%s); kill $WATCHDOG 2>/dev/null

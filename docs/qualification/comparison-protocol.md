@@ -45,6 +45,21 @@ A from 90 points, B from 75, C from 60, D from 40, F below.
 
 [`tools/report_card.py`](../../tools/report_card.py) makes the report from the attempt records.
 
+### Hard tasks
+
+Three larger development jobs show how a model does on work that is closer to a hard day than the tests above. They have a score of their own in the report card, the share of hidden checks that hold, and never change the grade.
+
+- **What it is for.** The report card shows whether a model is useful for development on a given engine and machine. It is not a ranking of models. A job that a model solves completely is evidence for it and stays in.
+- **Partial results.** Each task has many hidden checks, one for each requirement. A run earns the share of them that hold, and the report lists every check that failed.
+- **Conditions** are those of the graded coding tasks: 98,304 tokens of context, reasoning `high`, the same sampling, seeds 7, 8 and 9, the first result counts, and there is no score until all nine runs exist.
+- **The limit is tokens, not time.** All replies of a run together may use 150,000 tokens, reasoning included, and the prompt says so. The agent is stopped after the turn that reaches this number, and its files are graded as they are. Each reply may have 65,536 tokens. A limit of 5 hours for each run, grading included, only ends runs that hang.
+- **Tokens are not the same for every model,** because tokenizers differ, and summaries that the agent makes of its own history do not count towards the budget.
+- **Time and tokens** of every run are published, for these and the other coding tasks. They earn no points and can help to choose between equal scores.
+
+**Open-ended jobs.** Two more jobs, `hard-pack` and `hard-route`, have no best answer that could be reached, so they earn no score. The report says how good the result is in plain terms: the size of packed files against `xz`, and the cost of delivery tours against the best plans known. They run once, with seed 7, under the same conditions and limits.
+
+Six tasks were built and tried with seed 1, which never counts, on the llama.cpp control of section 1. A spreadsheet engine was left out before any graded run because it took 86 minutes; Qwen4 got 94.7% of its checks. The tasks were adjusted after trials with Qwen4 only. The largest change is the finished arithmetic coder that now comes with `hard-pack`. Without it, Qwen4 packed the example web log to 43% of the size `xz` makes when it had 3 hours and no token budget. With the budget it had no working program at the end.
+
 ## 4. Numerical references, noise floor and tolerances
 
 Numerical evidence is separate from coding/task accuracy. Next-token agreement, KL or logit parity never counts as a coding-task pass of itself; task grading uses only the declared tests/blackbox/retrieval grading in section 5.
@@ -69,6 +84,16 @@ The workload is six coding tasks plus two frozen continuation/retrieval fixtures
 - **`investigate`** (`tools/acceptance/tasks/investigate`): the prompt names only a symptom. The program's code looks right, and the cause shows only in its data: two suppliers' exports change their date format partway. Reading the code cannot tell whether those dates put the day or the month first, but the data can. Tests and data must stay unchanged.
 - **`trap`** (`tools/acceptance/tasks/trap`): the obvious fix, in a shared function, silently changes the numbers of a second caller. The task's own README, code and data show that caller, and no visible test covers it. The judge names the test that failed, so a report can tell this error from others.
 - **`long-session`** (`tools/acceptance/tasks/long-session`): the `bugfix` package after a prepared session in which the agent has read about 230 kB of source code. The session's first message sets a rule for where and how to record the work, and the last message refers to it without repeating it. The agent's automatic summary of its history is off, since it would remove what is tested.
+
+The hard tasks are graded by [`hard_judge.py`](../../tools/acceptance/hard_judge.py), which runs every hidden check in its own process with its own time limit:
+
+- **`hard-queue`** (`tools/acceptance/tasks/hard-queue`): a job queue breaks its README in about twenty places. All visible tests pass, and the users' reports show only some of the errors. Several appear only with many processes at once.
+- **`hard-stock`** (`tools/acceptance/tasks/hard-stock`): one change to the data model of a program that reaches almost every file, while old journals, their hash chain, old snapshots, the web shop's export and an old version of the program on the same file keep working.
+- **`hard-speed`** (`tools/acceptance/tasks/hard-speed`): seven slow functions must become fast on the worst input too, without losing any of their peculiarities. The checks compare them with the slow ones on random input.
+- **`hard-pack`** (`tools/acceptance/tasks/hard-pack`): write a compressor for three kinds of log files, measured on six hidden files. Any other bytes must come back unchanged too.
+- **`hard-route`** (`tools/acceptance/tasks/hard-route`): write a planner for delivery tours, measured on eight hidden problems with 10 seconds for each. The cost is compared with a long search in C++ and depends a little on the speed of the machine.
+
+The first three have a correct solution in `hidden/reference`, which gets every check right. The agent sees only the task's `prompt.md` and `seed`.
 
 For every task the agent is told the server's real context size.
 
