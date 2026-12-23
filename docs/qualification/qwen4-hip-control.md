@@ -2,7 +2,7 @@
 
 Status: **working control, but unqualified for coding by the frozen rule: no context size passes.** Unmodified upstream llama.cpp runs the pinned Qwen4 files on the Radeon AI PRO R9700, with only the n-gram table left in system memory. All three coding tasks, the tool call, recovery after a cancelled request, prompt reuse and repeatable reference outputs work. The long-context fixture fails at every size, because its last question (retrieve three seals and add three numbers, with reasoning off) is wrong each time. This is the reference for [#41](https://github.com/brunoorsolon/redrock/issues/41) and [#43](https://github.com/brunoorsolon/redrock/issues/43). It says nothing about Redrock's own engine.
 
-**Graded since then:** under version 2 of the protocol, with reasoning on, the same file and build have a [report card](report-cards/qwen4-llama-hip.md). What follows is the version 1 record.
+**Graded since then:** under version 2 of the protocol, with reasoning on, the same file and build have a [report card](report-cards/qwen4-llama-hip.md), and so does the same file [in Redrock](qwen4-http.md). What follows is the version 1 record.
 
 Measured on 2026-12-21 and 22. All 80 attempts made with the runner, including the 14 that failed or were refused, are in [attempts.json](qwen4-hip-control/attempts.json). Seven diagnostic runs outside it are [listed below](#diagnostic-runs-outside-the-runner).
 
