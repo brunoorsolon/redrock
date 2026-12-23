@@ -355,6 +355,71 @@ def tool(args):
         server.finish()
 
 
+SCORED = ("tool", "recovery", "retrieval-10", "retrieval-50", "retrieval-90", "retrieval-use")
+
+
+def scored(args):
+    """Protocol version 2: the tool, recovery and long-context tests as models are used, reasoning on, once per seed."""
+    rules = fixtures.load_manifest()["report_card"]
+    fixture, ledger = fixtures.load_tool_fixture(), fixtures.load_long_context_fixture()
+    settings = {**rules["sampling"], "cache_prompt": True}
+    names = [name for name in SCORED if not args.only or name in args.only]
+    with Server(args, args.label, args.ctx) as server:
+        results = server.record["scored"] = []
+        server.ready()
+
+        def ask(seed, text, test, cancel_after=None):
+            return server.chat({**settings, "seed": seed, "max_tokens": rules["max_tokens"][test], "messages": [{"role": "user", "content": text}]}, cancel_after)
+
+        def attempt(test, seed, action):
+            entry = {"test": test, "context": args.ctx, "seed": seed, "passed": False}
+            results.append(entry)  # before the request, so that a test that never ends counts as failed
+            action(entry, seed)
+
+        def tool_call(entry, seed):
+            request = {**settings, "seed": seed, "max_tokens": rules["max_tokens"]["tool"], "tools": fixture["request"]["tools"]}
+            first = entry["first"] = server.chat({**request, "messages": fixture["request"]["messages"]})
+            calls, expected = first["message"].get("tool_calls", []), fixture["expected_tool_call"]
+            try:
+                right = len(calls) == 1 and calls[0]["function"]["name"] == expected["name"] and \
+                    json.loads(calls[0]["function"]["arguments"]) == expected["arguments"]
+            except ValueError:
+                right = False
+            if right:
+                second = entry["second"] = server.chat({**request, "messages": [
+                    *fixture["request"]["messages"], first["message"],
+                    {"role": "tool", "tool_call_id": calls[0]["id"], "content": fixture["tool_result_content"]}, *fixture["followup"]["messages"]]})
+                entry["passed"] = fixture["followup"]["expected_content_substring"] in second["message"]["content"]
+
+        def recovery(entry, seed):
+            cancelled = entry["cancelled"] = ask(seed, COUNT, "recovery", 20)
+            after = entry["after_cancel"] = ask(seed, "Reply with exactly: ready", "recovery")
+            entry["passed"] = not cancelled["finish_reason"] and after["message"]["content"].strip() == "ready"
+
+        for test, action in (("tool", tool_call), ("recovery", recovery)):
+            for seed in args.seeds if test in names else ():
+                attempt(test, seed, action)
+
+        def tokens(count):
+            if count * 40 > args.ctx:  # as in long_context()
+                return count * 40
+            return max(len(server.render({**settings, "messages": [{"role": "user", "content": text}]})[1])
+                       for text in fixtures.rendered_prompts(ledger, count).values())
+
+        if any(name.startswith("retrieval") for name in names):
+            count, longest = fixtures.fit_record_count(ledger, args.ctx, tokens, rules["long_context_output_reserve_tokens"])
+            server.record.update(prefix_record_count=count, longest_prompt_tokens=longest, occupancy=longest / args.ctx)
+            texts = fixtures.rendered_prompts(ledger, count)
+            for query in fixtures.probe_queries(ledger, count):
+                def question(entry, seed):
+                    entry["expected"] = query["answer"]
+                    result = ask(seed, texts[query["name"]], query["name"])
+                    entry.update(result, passed=result["message"]["content"].strip() == query["answer"])
+                for seed in args.seeds if query["name"] in names else ():
+                    attempt(query["name"], seed, question)
+        server.finish()
+
+
 def long_context(args):
     """The frozen retrieval fixture at one context size, graded without prompt cache, then timed with it."""
     fixture = fixtures.load_long_context_fixture()
@@ -409,15 +474,21 @@ def coding(args):
     workload = fixtures.load_manifest()["workload"]
     for name, expected in {**workload["runner_files"], **workload["coding_tasks"][args.task]["files"]}.items():
         assert fixtures.sha256_file(work / Path(name).relative_to("tools/acceptance")) == expected, f"{name} is not the frozen file"
+    settings, result = {}, None
+    if args.seed is not None:  # protocol version 2; without a seed, the run is the one of version 1
+        settings = {"SEED": str(args.seed), "CTX": str(args.ctx), "REPOSITORY": str(ROOT)}
+        result = {"test": args.task, "context": args.ctx, "seed": args.seed, "passed": False}
     with Server(args, args.label, args.ctx, seconds=CODING_SECONDS) as server:
         server.record.update(task=args.task, grading_image=args.image)
+        if result:
+            server.record["scored"] = [result]
         server.ready()
         (work / "models.tsv").write_text(f"{ALIAS}\t{server.port}\n")
         containers = work / "containers.log"
         environment = {**{k: os.environ[k] for k in ("HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")},
                        "GRADING_IMAGE": args.image, "GRADING_LOG": str(containers),
                        "PATH": f"{Path(__file__).resolve().parent / 'docker-shim'}:/usr/bin:/bin", "TMUX_TMPDIR": str(work),
-                       "THINKING": "high", "TIMEOUT_S": str(CODING_SECONDS - 120)}
+                       "THINKING": "high", "TIMEOUT_S": str(CODING_SECONDS - 120), **settings}
         try:
             harness = subprocess.run([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=CODING_SECONDS)
         finally:
@@ -431,6 +502,8 @@ def coding(args):
         own = meta["judge"].get("own_tests", "1 passed")
         if harness.returncode or not meta["judge"].get("pass") or " passed" not in own or "failed" in own or "error" in own:
             raise RuntimeError(f"task not passed: {meta['judge']}")
+        if result:
+            result["passed"] = True
 
 
 def bench(args, extra=()):
@@ -443,7 +516,7 @@ def bench(args, extra=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="mode", required=True)
-    for name, action in (("start", start), ("generate", generate), ("tool", tool), ("long", long_context), ("coding", coding), ("bench", bench)):
+    for name, action in (("start", start), ("generate", generate), ("tool", tool), ("long", long_context), ("scored", scored), ("coding", coding), ("bench", bench)):
         command = commands.add_parser(name, help=action.__doc__)
         command.set_defaults(action=action)
         add_common(command)
@@ -457,8 +530,12 @@ def main():
             timing.add_argument("--graded-only", action="store_true", help="leave out the prompt-reuse and decode timings")
             timing.add_argument("--replay", action="store_true", help="ask only the first question without prompt cache, then all of them in order "
                                 "with it, for sizes where four fresh prompts do not fit one attempt's time")
+        if name == "scored":
+            command.add_argument("--only", nargs="*", choices=SCORED, help="run only these tests")
+            command.add_argument("--seeds", nargs="*", type=int, default=fixtures.load_manifest()["report_card"]["seeds"])
         if name == "coding":
-            command.add_argument("--task", choices=("bugfix", "md-toc", "kvstore"), required=True)
+            command.add_argument("--task", choices=tuple(fixtures.load_manifest()["workload"]["coding_tasks"]), required=True)
+            command.add_argument("--seed", type=int, help="a run for the report card, told its real context size")
             command.add_argument("--image", required=True, help="the frozen grading image ID")
     args = parser.parse_args()
     args.action(args)

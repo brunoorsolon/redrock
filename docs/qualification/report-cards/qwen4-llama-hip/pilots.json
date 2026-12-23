@@ -1,0 +1,942 @@
+[
+ {
+  "label": "pilot-16384",
+  "command": [
+   "/tmp/redrock-llama-reference/reference/build/bin/llama-server",
+   "--offline",
+   "-m",
+   "/mnt/storage/ai/redrock-qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "36927",
+   "--jinja",
+   "--parallel",
+   "1",
+   "--ctx-size",
+   "16384",
+   "--ubatch-size",
+   "512",
+   "--gpu-layers",
+   "99",
+   "--fit",
+   "off",
+   "--cache-type-k",
+   "f16",
+   "--cache-type-v",
+   "f16",
+   "--spec-type",
+   "none",
+   "--metrics",
+   "--slots",
+   "--alias",
+   "qwen4",
+   "--cache-ram",
+   "0"
+  ],
+  "outcome": "failed",
+  "started": "2026-12-22T16:33:22Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 30064771072,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 16384,
+  "host_load_at_start": 2.44384765625,
+  "scored": [
+   {
+    "test": "tool",
+    "context": 16384,
+    "seed": 1,
+    "passed": true,
+    "first": {
+     "message": {
+      "role": "assistant",
+      "content": "",
+      "reasoning_content": "I just need to call the tool.",
+      "tool_calls": [
+       {
+        "id": "tLGc8eYWh0omr6XJ9Gd9pwayEaXrhCXm",
+        "type": "function",
+        "function": {
+         "name": "lookup",
+         "arguments": "{\"key\":\"redrock-check\"}"
+        }
+       }
+      ]
+     },
+     "finish_reason": "tool_calls",
+     "usage": {
+      "completion_tokens": 36,
+      "prompt_tokens": 178,
+      "total_tokens": 214,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      }
+     },
+     "engine_timings": {
+      "cache_n": 0,
+      "prompt_n": 178,
+      "prompt_ms": 1296.99,
+      "prompt_per_token_ms": 7.286460674157303,
+      "prompt_per_second": 137.24084225784316,
+      "predicted_n": 36,
+      "predicted_ms": 508.357,
+      "predicted_per_token_ms": 14.524485714285715,
+      "predicted_per_second": 68.84925357573516
+     },
+     "http_timings": {
+      "first_token_seconds": 1.2984,
+      "total_seconds": 1.8066,
+      "decode_tokens_per_second": 72.98
+     }
+    },
+    "second": {
+     "message": {
+      "role": "assistant",
+      "content": "739281",
+      "reasoning_content": "The user asks for the verification code from the tool result. The tool returned \"verification code: 739281\". I should reply with that.\n\nIs there any concern? It's just relaying a tool result to the user. That seems fine \u2014 the user is the one who called the lookup. No policy issue."
+     },
+     "finish_reason": "stop",
+     "usage": {
+      "completion_tokens": 77,
+      "prompt_tokens": 250,
+      "total_tokens": 327,
+      "prompt_tokens_details": {
+       "cached_tokens": 213
+      }
+     },
+     "engine_timings": {
+      "cache_n": 213,
+      "prompt_n": 37,
+      "prompt_ms": 152.145,
+      "prompt_per_token_ms": 4.112027027027027,
+      "prompt_per_second": 243.18906306483944,
+      "predicted_n": 77,
+      "predicted_ms": 1123.127,
+      "predicted_per_token_ms": 14.777986842105262,
+      "predicted_per_second": 67.66821561586535
+     },
+     "http_timings": {
+      "first_token_seconds": 0.1538,
+      "total_seconds": 1.2768,
+      "decode_tokens_per_second": 68.55
+     }
+    }
+   },
+   {
+    "test": "recovery",
+    "context": 16384,
+    "seed": 1,
+    "passed": true,
+    "cancelled": {
+     "message": {
+      "role": "assistant",
+      "content": "",
+      "reasoning_content": "The user wants me to count from 1 to 1000, printing every integer in"
+     },
+     "finish_reason": null,
+     "usage": null,
+     "engine_timings": null,
+     "http_timings": {
+      "first_token_seconds": 0.1536,
+      "total_seconds": 0.4369,
+      "decode_tokens_per_second": null
+     }
+    },
+    "after_cancel": {
+     "message": {
+      "role": "assistant",
+      "content": "ready",
+      "reasoning_content": "The user wants me to reply with exactly \"ready\". So I should just output \"ready\"."
+     },
+     "finish_reason": "stop",
+     "usage": {
+      "completion_tokens": 22,
+      "prompt_tokens": 27,
+      "total_tokens": 49,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "engine_timings": {
+      "cache_n": 13,
+      "prompt_n": 14,
+      "prompt_ms": 104.908,
+      "prompt_per_token_ms": 7.493428571428572,
+      "prompt_per_second": 133.45026118122547,
+      "predicted_n": 22,
+      "predicted_ms": 312.642,
+      "predicted_per_token_ms": 14.887714285714285,
+      "predicted_per_second": 67.16947818911088
+     },
+     "http_timings": {
+      "first_token_seconds": 0.1337,
+      "total_seconds": 0.4463,
+      "decode_tokens_per_second": 70.45
+     }
+    }
+   }
+  ],
+  "startup_seconds": 3.231,
+  "device_vram_ready": 15057489920,
+  "host_load_at_end": 2.60986328125,
+  "seconds": 7.522,
+  "process_started": true,
+  "exit_code_before_teardown": null,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15166705664,
+   "device_gtt": 12574720,
+   "cgroup_memory": 16533630976,
+   "process_rss": 15939883008,
+   "process_rss_anon": 832466944,
+   "disk_read": 15559557120,
+   "device_vram_before": 59957248,
+   "device_vram_after": 61767680,
+   "available_at_start": 116396355584,
+   "available_lowest": 115720560640
+  },
+  "failure_stage": "run",
+  "failure": "ValueError: 7676 prompt tokens do not meet the 16384-token rung occupancy floor"
+ },
+ {
+  "label": "pilot-90112",
+  "command": [
+   "/tmp/redrock-llama-reference/reference/build/bin/llama-server",
+   "--offline",
+   "-m",
+   "/mnt/storage/ai/redrock-qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "49227",
+   "--jinja",
+   "--parallel",
+   "1",
+   "--ctx-size",
+   "90112",
+   "--ubatch-size",
+   "512",
+   "--gpu-layers",
+   "99",
+   "--fit",
+   "off",
+   "--cache-type-k",
+   "f16",
+   "--cache-type-v",
+   "f16",
+   "--spec-type",
+   "none",
+   "--metrics",
+   "--slots",
+   "--alias",
+   "qwen4",
+   "--cache-ram",
+   "0"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-22T16:33:37Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 30064771072,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 90112,
+  "host_load_at_start": 2.48046875,
+  "scored": [
+   {
+    "test": "tool",
+    "context": 90112,
+    "seed": 1,
+    "passed": true,
+    "first": {
+     "message": {
+      "role": "assistant",
+      "content": "",
+      "reasoning_content": "I just need to call the tool.",
+      "tool_calls": [
+       {
+        "id": "XGCzqXqfHeqyjz2JzX1tEJWD3cSSuQBR",
+        "type": "function",
+        "function": {
+         "name": "lookup",
+         "arguments": "{\"key\":\"redrock-check\"}"
+        }
+       }
+      ]
+     },
+     "finish_reason": "tool_calls",
+     "usage": {
+      "completion_tokens": 36,
+      "prompt_tokens": 178,
+      "total_tokens": 214,
+      "prompt_tokens_details": {
+       "cached_tokens": 0
+      }
+     },
+     "engine_timings": {
+      "cache_n": 0,
+      "prompt_n": 178,
+      "prompt_ms": 264.364,
+      "prompt_per_token_ms": 1.485191011235955,
+      "prompt_per_second": 673.314066968271,
+      "predicted_n": 36,
+      "predicted_ms": 505.198,
+      "predicted_per_token_ms": 14.434228571428571,
+      "predicted_per_second": 69.2797675366886
+     },
+     "http_timings": {
+      "first_token_seconds": 0.2657,
+      "total_seconds": 0.7708,
+      "decode_tokens_per_second": 73.46
+     }
+    },
+    "second": {
+     "message": {
+      "role": "assistant",
+      "content": "739281",
+      "reasoning_content": "The user asks for the verification code from the tool result. The tool returned \"verification code: 739281\". I should reply with that.\n\nIs there any concern? It's just relaying a tool result to the user. That seems fine \u2014 the user is the one who called the lookup. No policy issue."
+     },
+     "finish_reason": "stop",
+     "usage": {
+      "completion_tokens": 77,
+      "prompt_tokens": 250,
+      "total_tokens": 327,
+      "prompt_tokens_details": {
+       "cached_tokens": 213
+      }
+     },
+     "engine_timings": {
+      "cache_n": 213,
+      "prompt_n": 37,
+      "prompt_ms": 141.115,
+      "prompt_per_token_ms": 3.8139189189189193,
+      "prompt_per_second": 262.19749849413597,
+      "predicted_n": 77,
+      "predicted_ms": 1098.183,
+      "predicted_per_token_ms": 14.449776315789473,
+      "predicted_per_second": 69.205223537425
+     },
+     "http_timings": {
+      "first_token_seconds": 0.1426,
+      "total_seconds": 1.2409,
+      "decode_tokens_per_second": 70.13
+     }
+    }
+   },
+   {
+    "test": "recovery",
+    "context": 90112,
+    "seed": 1,
+    "passed": true,
+    "cancelled": {
+     "message": {
+      "role": "assistant",
+      "content": "",
+      "reasoning_content": "The user wants me to count from 1 to 1000, printing every integer in"
+     },
+     "finish_reason": null,
+     "usage": null,
+     "engine_timings": null,
+     "http_timings": {
+      "first_token_seconds": 0.1482,
+      "total_seconds": 0.4225,
+      "decode_tokens_per_second": null
+     }
+    },
+    "after_cancel": {
+     "message": {
+      "role": "assistant",
+      "content": "ready",
+      "reasoning_content": "The user wants me to reply with exactly \"ready\". So I should just output \"ready\"."
+     },
+     "finish_reason": "stop",
+     "usage": {
+      "completion_tokens": 22,
+      "prompt_tokens": 27,
+      "total_tokens": 49,
+      "prompt_tokens_details": {
+       "cached_tokens": 13
+      }
+     },
+     "engine_timings": {
+      "cache_n": 13,
+      "prompt_n": 14,
+      "prompt_ms": 92.12,
+      "prompt_per_token_ms": 6.58,
+      "prompt_per_second": 151.9756838905775,
+      "predicted_n": 22,
+      "predicted_ms": 303.407,
+      "predicted_per_token_ms": 14.44795238095238,
+      "predicted_per_second": 69.21396012616717
+     },
+     "http_timings": {
+      "first_token_seconds": 0.1207,
+      "total_seconds": 0.4242,
+      "decode_tokens_per_second": 72.65
+     }
+    }
+   },
+   {
+    "test": "retrieval-10",
+    "context": 90112,
+    "seed": 1,
+    "passed": true,
+    "expected": "0f9e291f40",
+    "message": {
+     "role": "assistant",
+     "content": "0f9e291f40",
+     "reasoning_content": "Ledger entry 00164: manifest seal 0f9e291f40.\n\nWait, entry 00164: \"shipment received at depot 37, quantity 097 crates, manifest seal 0f9e291f40\". Yes.\n\nBut careful: entry 00164 vs 164 \u2014 same. Let me verify: entry 00163 depot 20 quantity 060 seal 9ab073cd07; entry 00164 depot 37 quantity 097 seal 0f9e291f40. Yes."
+    },
+    "finish_reason": "stop",
+    "usage": {
+     "completion_tokens": 160,
+     "prompt_tokens": 81345,
+     "total_tokens": 81505,
+     "prompt_tokens_details": {
+      "cached_tokens": 13
+     }
+    },
+    "engine_timings": {
+     "cache_n": 13,
+     "prompt_n": 81332,
+     "prompt_ms": 37086.297,
+     "prompt_per_token_ms": 0.4559865366645355,
+     "prompt_per_second": 2193.0472055487235,
+     "predicted_n": 160,
+     "predicted_ms": 2592.587,
+     "predicted_per_token_ms": 16.3055786163522,
+     "predicted_per_second": 61.32870372334661
+    },
+    "http_timings": {
+     "first_token_seconds": 37.0957,
+     "total_seconds": 39.6889,
+     "decode_tokens_per_second": 61.71
+    }
+   },
+   {
+    "test": "retrieval-50",
+    "context": 90112,
+    "seed": 1,
+    "passed": true,
+    "expected": "72bc62baed",
+    "message": {
+     "role": "assistant",
+     "content": "72bc62baed",
+     "reasoning_content": "Find ledger entry 00820: \"shipment received at depot 06, quantity 441 crates, manifest seal 72bc62baed\"."
+    },
+    "finish_reason": "stop",
+    "usage": {
+     "completion_tokens": 46,
+     "prompt_tokens": 81345,
+     "total_tokens": 81391,
+     "prompt_tokens_details": {
+      "cached_tokens": 80829
+     }
+    },
+    "engine_timings": {
+     "cache_n": 80829,
+     "prompt_n": 516,
+     "prompt_ms": 329.888,
+     "prompt_per_token_ms": 0.6393178294573643,
+     "prompt_per_second": 1564.167232515278,
+     "predicted_n": 46,
+     "predicted_ms": 741.187,
+     "predicted_per_token_ms": 16.47082222222222,
+     "predicted_per_second": 60.71342319819425
+    },
+    "http_timings": {
+     "first_token_seconds": 0.3412,
+     "total_seconds": 1.0831,
+     "decode_tokens_per_second": 62.05
+    }
+   },
+   {
+    "test": "retrieval-90",
+    "context": 90112,
+    "seed": 1,
+    "passed": true,
+    "expected": "9d43fa1f0b",
+    "message": {
+     "role": "assistant",
+     "content": "9d43fa1f0b",
+     "reasoning_content": "The ledger entry 1476: \"Ledger entry 01476: shipment received at depot 28, quantity 785 crates, manifest seal 9d43fa1f0b\""
+    },
+    "finish_reason": "stop",
+    "usage": {
+     "completion_tokens": 59,
+     "prompt_tokens": 81346,
+     "total_tokens": 81405,
+     "prompt_tokens_details": {
+      "cached_tokens": 80829
+     }
+    },
+    "engine_timings": {
+     "cache_n": 80829,
+     "prompt_n": 517,
+     "prompt_ms": 338.357,
+     "prompt_per_token_ms": 0.6544622823984526,
+     "prompt_per_second": 1527.9719349680959,
+     "predicted_n": 59,
+     "predicted_ms": 942.578,
+     "predicted_per_token_ms": 16.251344827586205,
+     "predicted_per_second": 61.53336912170665
+    },
+    "http_timings": {
+     "first_token_seconds": 0.3481,
+     "total_seconds": 1.2913,
+     "decode_tokens_per_second": 62.59
+    }
+   },
+   {
+    "test": "retrieval-use",
+    "context": 90112,
+    "seed": 1,
+    "passed": false,
+    "expected": "0f9e291f40-72bc62baed-9d43fa1f0b:1323",
+    "message": {
+     "role": "assistant",
+     "content": "0f9e291f40-72bc62baed-06ccf1cfd2:1286",
+     "reasoning_content": "The seals:\nEntry 164: 0f9e291f40\nEntry 820: 72bc62baed\nEntry 1476: 06ccf1cfd2\n\nQuantities: 097, 441, 748. Sum = 097+441 = 538; 538+748 = 1286.\n\nFormat: \"0f9e291f40-72bc62baed-06ccf1cfd2:1286\""
+    },
+    "finish_reason": "stop",
+    "usage": {
+     "completion_tokens": 174,
+     "prompt_tokens": 81375,
+     "total_tokens": 81549,
+     "prompt_tokens_details": {
+      "cached_tokens": 80830
+     }
+    },
+    "engine_timings": {
+     "cache_n": 80830,
+     "prompt_n": 545,
+     "prompt_ms": 372.786,
+     "prompt_per_token_ms": 0.6840110091743119,
+     "prompt_per_second": 1461.9647733552226,
+     "predicted_n": 174,
+     "predicted_ms": 2794.037,
+     "predicted_per_token_ms": 16.15050289017341,
+     "predicted_per_second": 61.917576610474384
+    },
+    "http_timings": {
+     "first_token_seconds": 0.3824,
+     "total_seconds": 3.177,
+     "decode_tokens_per_second": 62.27
+    }
+   }
+  ],
+  "startup_seconds": 1.157,
+  "device_vram_ready": 17017896960,
+  "prefix_record_count": 1641,
+  "longest_prompt_tokens": 81375,
+  "occupancy": 0.9030428799715909,
+  "host_load_at_end": 4.1015625,
+  "seconds": 50.354,
+  "process_started": true,
+  "exit_code_before_teardown": null,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 17164853248,
+   "device_gtt": 12574720,
+   "cgroup_memory": 1642315776,
+   "process_rss": 15941332992,
+   "process_rss_anon": 1081532416,
+   "disk_read": 338448384,
+   "device_vram_before": 59957248,
+   "device_vram_after": 59957248,
+   "available_at_start": 116372570112,
+   "available_lowest": 113889714176
+  },
+  "draft_tokens": 0.0
+ },
+ {
+  "label": "pilot-investigate",
+  "command": [
+   "/tmp/redrock-llama-reference/reference/build/bin/llama-server",
+   "--offline",
+   "-m",
+   "/mnt/storage/ai/redrock-qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "37179",
+   "--jinja",
+   "--parallel",
+   "1",
+   "--ctx-size",
+   "90112",
+   "--ubatch-size",
+   "512",
+   "--gpu-layers",
+   "99",
+   "--fit",
+   "off",
+   "--cache-type-k",
+   "f16",
+   "--cache-type-v",
+   "f16",
+   "--spec-type",
+   "none",
+   "--metrics",
+   "--slots",
+   "--alias",
+   "qwen4",
+   "--cache-ram",
+   "0"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-22T16:34:28Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 30064771072,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 5400
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 90112,
+  "host_load_at_start": 4.1015625,
+  "task": "investigate",
+  "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "scored": [
+   {
+    "test": "investigate",
+    "context": 90112,
+    "seed": 1,
+    "passed": true
+   }
+  ],
+  "startup_seconds": 1.205,
+  "device_vram_ready": 17017896960,
+  "containers": [
+   "2026-12-22T16:34:29Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '-d' '--name' 'us2-qwen4-investigate-2234118' '--add-host=host.docker.internal:169.254.1.2' '--network' 'pasta:--map-host-loopback,169.254.1.2' '-e' 'PI_CODING_AGENT_DIR=/pi-config/agent' '-e' 'PI_OFFLINE=1' '-e' 'HOME=/home/node' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-investigate/runs/20261222T1634Z-qwen4-investigate/pi-config:/pi-config' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-investigate/runs/20261222T1634Z-qwen4-investigate/work:/work' '-w' '/work' '--memory' '2g' '--cpus' '2' '--entrypoint' '/bin/bash' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-c' 'pi -p --mode json --no-extensions --no-skills --no-context-files --no-session --provider '\\''UnbiasedStrata 2'\\'' --model '\\''qwen4'\\'' --thinking high \"$(cat /pi-config/prompt.md)\"'",
+   "2026-12-22T16:36:18Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--rm' '--entrypoint' 'python3' '-e' 'WORK=/work' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-investigate/runs/20261222T1634Z-qwen4-investigate/work:/work' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-investigate/tasks/investigate:/task:ro' '-w' '/work' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-m' 'pytest' '-q' '-p' 'no:cacheprovider' 'tests' '/task/hidden/test_hidden.py'"
+  ],
+  "harness_output": "run dir ~/.local/share/redrock/evidence-76/pilot/coding/pilot-investigate/runs/20261222T1634Z-qwen4-investigate\nmodel qwen4 on 127.0.0.1:37179, container us2-qwen4-investigate-2234118, temp 0.6 seed 1 thinking high\n{\"model\": \"qwen4\", \"task\": \"investigate\", \"pi_exit\": 0, \"wall_s\": 109, \"assistant_turns\": 15, \"tool_calls\": 17, \"input_tokens\": 30511, \"output_tokens\": 6003} judge: {\"pass\": true, \"tests_and_data_untouched\": true, \"pytest\": \"10 passed in 0.03s\", \"failed\": []}\n",
+  "harness": {
+   "model": "qwen4",
+   "served_id": "qwen4",
+   "task": "investigate",
+   "port": 37179,
+   "pi_exit": 0,
+   "wall_s": 109,
+   "assistant_turns": 15,
+   "tool_calls": 17,
+   "input_tokens": 30511,
+   "output_tokens": 6003,
+   "peak_context_tokens": 36500,
+   "context_window": 90112,
+   "errors": [],
+   "temperature": 0.6,
+   "seed": 1,
+   "thinking": "high",
+   "judge": {
+    "pass": true,
+    "tests_and_data_untouched": true,
+    "pytest": "10 passed in 0.03s",
+    "failed": []
+   },
+   "judge_exit": 0
+  },
+  "harness_run": "coding/pilot-investigate/runs/20261222T1634Z-qwen4-investigate",
+  "host_load_at_end": 3.20849609375,
+  "seconds": 122.002,
+  "process_started": true,
+  "exit_code_before_teardown": null,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 17180786688,
+   "device_gtt": 12574720,
+   "cgroup_memory": 2713554944,
+   "process_rss": 15941079040,
+   "process_rss_anon": 2110017536,
+   "disk_read": 367710208,
+   "device_vram_before": 59957248,
+   "device_vram_after": 59957248,
+   "available_at_start": 115016208384,
+   "available_lowest": 114208620544
+  },
+  "draft_tokens": 0.0
+ },
+ {
+  "label": "pilot-trap",
+  "command": [
+   "/tmp/redrock-llama-reference/reference/build/bin/llama-server",
+   "--offline",
+   "-m",
+   "/mnt/storage/ai/redrock-qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "34495",
+   "--jinja",
+   "--parallel",
+   "1",
+   "--ctx-size",
+   "90112",
+   "--ubatch-size",
+   "512",
+   "--gpu-layers",
+   "99",
+   "--fit",
+   "off",
+   "--cache-type-k",
+   "f16",
+   "--cache-type-v",
+   "f16",
+   "--spec-type",
+   "none",
+   "--metrics",
+   "--slots",
+   "--alias",
+   "qwen4",
+   "--cache-ram",
+   "0"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-22T16:36:30Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 30064771072,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 5400
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 90112,
+  "host_load_at_start": 3.20849609375,
+  "task": "trap",
+  "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "scored": [
+   {
+    "test": "trap",
+    "context": 90112,
+    "seed": 1,
+    "passed": true
+   }
+  ],
+  "startup_seconds": 1.15,
+  "device_vram_ready": 17017896960,
+  "containers": [
+   "2026-12-22T16:36:31Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '-d' '--name' 'us2-qwen4-trap-2250035' '--add-host=host.docker.internal:169.254.1.2' '--network' 'pasta:--map-host-loopback,169.254.1.2' '-e' 'PI_CODING_AGENT_DIR=/pi-config/agent' '-e' 'PI_OFFLINE=1' '-e' 'HOME=/home/node' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-trap/runs/20261222T1636Z-qwen4-trap/pi-config:/pi-config' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-trap/runs/20261222T1636Z-qwen4-trap/work:/work' '-w' '/work' '--memory' '2g' '--cpus' '2' '--entrypoint' '/bin/bash' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-c' 'pi -p --mode json --no-extensions --no-skills --no-context-files --no-session --provider '\\''UnbiasedStrata 2'\\'' --model '\\''qwen4'\\'' --thinking high \"$(cat /pi-config/prompt.md)\"'",
+   "2026-12-22T16:37:33Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--rm' '--entrypoint' 'python3' '-e' 'WORK=/work' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-trap/runs/20261222T1636Z-qwen4-trap/work:/work' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-trap/tasks/trap:/task:ro' '-w' '/work' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-m' 'pytest' '-q' '-p' 'no:cacheprovider' 'tests' '/task/hidden/test_hidden.py'"
+  ],
+  "harness_output": "run dir ~/.local/share/redrock/evidence-76/pilot/coding/pilot-trap/runs/20261222T1636Z-qwen4-trap\nmodel qwen4 on 127.0.0.1:34495, container us2-qwen4-trap-2250035, temp 0.6 seed 1 thinking high\n{\"model\": \"qwen4\", \"task\": \"trap\", \"pi_exit\": 0, \"wall_s\": 62, \"assistant_turns\": 9, \"tool_calls\": 10, \"input_tokens\": 3265, \"output_tokens\": 3920} judge: {\"pass\": true, \"tests_and_data_untouched\": true, \"pytest\": \"5 passed in 0.01s\", \"failed\": []}\n",
+  "harness": {
+   "model": "qwen4",
+   "served_id": "qwen4",
+   "task": "trap",
+   "port": 34495,
+   "pi_exit": 0,
+   "wall_s": 62,
+   "assistant_turns": 9,
+   "tool_calls": 10,
+   "input_tokens": 3265,
+   "output_tokens": 3920,
+   "peak_context_tokens": 7177,
+   "context_window": 90112,
+   "errors": [],
+   "temperature": 0.6,
+   "seed": 1,
+   "thinking": "high",
+   "judge": {
+    "pass": true,
+    "tests_and_data_untouched": true,
+    "pytest": "5 passed in 0.01s",
+    "failed": []
+   },
+   "judge_exit": 0
+  },
+  "harness_run": "coding/pilot-trap/runs/20261222T1636Z-qwen4-trap",
+  "host_load_at_end": 3.2900390625,
+  "seconds": 91.812,
+  "process_started": true,
+  "exit_code_before_teardown": null,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 17173008384,
+   "device_gtt": 12574720,
+   "cgroup_memory": 2170298368,
+   "process_rss": 15941304320,
+   "process_rss_anon": 1810714624,
+   "disk_read": 137138176,
+   "device_vram_before": 59957248,
+   "device_vram_after": 59957248,
+   "available_at_start": 117896040448,
+   "available_lowest": 115882790912
+  },
+  "draft_tokens": 0.0
+ },
+ {
+  "label": "pilot-long-session",
+  "command": [
+   "/tmp/redrock-llama-reference/reference/build/bin/llama-server",
+   "--offline",
+   "-m",
+   "/mnt/storage/ai/redrock-qwen4/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "52389",
+   "--jinja",
+   "--parallel",
+   "1",
+   "--ctx-size",
+   "90112",
+   "--ubatch-size",
+   "512",
+   "--gpu-layers",
+   "99",
+   "--fit",
+   "off",
+   "--cache-type-k",
+   "f16",
+   "--cache-type-v",
+   "f16",
+   "--spec-type",
+   "none",
+   "--metrics",
+   "--slots",
+   "--alias",
+   "qwen4",
+   "--cache-ram",
+   "0"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-22T16:38:02Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 30064771072,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 5400
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 90112,
+  "host_load_at_start": 3.2900390625,
+  "task": "long-session",
+  "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "scored": [
+   {
+    "test": "long-session",
+    "context": 90112,
+    "seed": 1,
+    "passed": true
+   }
+  ],
+  "startup_seconds": 1.151,
+  "device_vram_ready": 17017896960,
+  "containers": [
+   "2026-12-22T16:38:03Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '-d' '--name' 'us2-qwen4-long-session-2251419' '--add-host=host.docker.internal:169.254.1.2' '--network' 'pasta:--map-host-loopback,169.254.1.2' '-e' 'PI_CODING_AGENT_DIR=/pi-config/agent' '-e' 'PI_OFFLINE=1' '-e' 'HOME=/home/node' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-long-session/runs/20261222T1638Z-qwen4-long-session/pi-config:/pi-config' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-long-session/runs/20261222T1638Z-qwen4-long-session/work:/work' '-w' '/work' '--memory' '2g' '--cpus' '2' '--entrypoint' '/bin/bash' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-c' 'pi -p --mode json --no-extensions --no-skills --no-context-files --session /pi-config/session.jsonl --provider '\\''UnbiasedStrata 2'\\'' --model '\\''qwen4'\\'' --thinking high \"$(cat /pi-config/prompt.md)\"'",
+   "2026-12-22T16:39:04Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--rm' '--entrypoint' 'python3' '-e' 'WORK=/work' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-long-session/runs/20261222T1638Z-qwen4-long-session/work:/work' '-v' '~/.local/share/redrock/evidence-76/pilot/coding/pilot-long-session/tasks/bugfix:/task:ro' '-w' '/work' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-m' 'pytest' '-q' '-p' 'no:cacheprovider' 'tests' '/task/hidden/test_hidden.py'"
+  ],
+  "harness_output": "run dir ~/.local/share/redrock/evidence-76/pilot/coding/pilot-long-session/runs/20261222T1638Z-qwen4-long-session\nmodel qwen4 on 127.0.0.1:52389, container us2-qwen4-long-session-2251419, temp 0.6 seed 1 thinking high\n{\"model\": \"qwen4\", \"task\": \"long-session\", \"pi_exit\": 0, \"wall_s\": 61, \"assistant_turns\": 7, \"tool_calls\": 11, \"input_tokens\": 80426, \"output_tokens\": 1349} judge: {\"pass\": true, \"tests_untouched\": true, \"pytest\": \"6 passed in 0.00s\", \"rule_followed\": true}\n",
+  "harness": {
+   "model": "qwen4",
+   "served_id": "qwen4",
+   "task": "long-session",
+   "port": 52389,
+   "pi_exit": 0,
+   "wall_s": 61,
+   "assistant_turns": 7,
+   "tool_calls": 11,
+   "input_tokens": 80426,
+   "output_tokens": 1349,
+   "peak_context_tokens": 81769,
+   "context_window": 90112,
+   "errors": [],
+   "temperature": 0.6,
+   "seed": 1,
+   "thinking": "high",
+   "judge": {
+    "pass": true,
+    "tests_untouched": true,
+    "pytest": "6 passed in 0.00s",
+    "rule_followed": true
+   },
+   "judge_exit": 0
+  },
+  "harness_run": "coding/pilot-long-session/runs/20261222T1638Z-qwen4-long-session",
+  "host_load_at_end": 2.63525390625,
+  "seconds": 91.957,
+  "process_started": true,
+  "exit_code_before_teardown": null,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 17169006592,
+   "device_gtt": 12648448,
+   "cgroup_memory": 3678576640,
+   "process_rss": 15941304320,
+   "process_rss_anon": 1923272704,
+   "disk_read": 1517694976,
+   "device_vram_before": 59957248,
+   "device_vram_after": 59957248,
+   "available_at_start": 117979828224,
+   "available_lowest": 115436376064
+  },
+  "draft_tokens": 0.0
+ }
+]
