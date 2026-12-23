@@ -131,7 +131,7 @@ The check uses synthetic weights and needs no model file. It refuses to run unle
 
 ### R9700/HIP attention and cache check
 
-The retained attention, indexer and cache code (`mla_attn.hip.cpp`, `hy4_indexer.hip.h` and their callers in `hy4_graph.hip.h`) also builds for `gfx1201` without source changes. **Its result on the R9700 is still pending.** `HY4_HIP_ATTENTION_CHECK=ON` builds the check, which needs the llama.cpp submodule for `stb_image.h`:
+The retained attention, indexer and cache code (`mla_attn.hip.cpp`, `hy4_indexer.hip.h` and their callers in `hy4_graph.hip.h`) also builds for `gfx1201` without source changes. It passes on the R9700; the results are below. `HY4_HIP_ATTENTION_CHECK=ON` builds the check, which needs the llama.cpp submodule for `stb_image.h`:
 
 ```sh
 cmake -S src/hy4flash -B /path/outside/checkout -DHY4_HIP_ATTENTION_CHECK=ON -DCMAKE_BUILD_TYPE=Release
@@ -153,6 +153,18 @@ The reference is a scalar CPU implementation that follows llama.cpp's `hy-v4-fla
 | Earlier rows after the cache grows | identical bits |
 
 `hy4-attention-reference-test` checks the limits themselves. It imitates FP16 storage and FP32 angles on the CPU, near the start and beyond position 98,304, and requires every limit to be at least twice the difference this causes. The output differs by up to 1.5e-3, while the smallest deliberate mistake (one pool too few) reaches 3.0e-2.
+
+Two runs on 2026-12-23, on Linux 7.3.9 and built from commit `e3d8d88`, passed all 3,204 checks each. The second had `HY4_POISON=1`, which fills new device buffers with invalid values so that reads of uninitialised memory show up. Both gave the same figures. The largest differences were:
+
+| Compared | Limit | Sliding window | Sparse |
+| --- | --- | --- | --- |
+| Cache rows without their rotated part | 2e-3 | 4.4e-4 | 4.4e-4 |
+| Rotated part of the cache rows | 2e-2 | 3.6e-3 | 1.6e-3 |
+| Pooled keys without their rotated part | 2e-3 | – | 9.4e-4 |
+| Rotated part of the pooled keys | 2e-2 | – | 1.5e-3 |
+| Layer output | 1e-2 | 3.1e-3 | 2.2e-3 |
+
+The selected keys matched the reference, and earlier rows stayed identical through all six cache growths, up to 114,688 positions. The runs took 38 and 45 seconds and at most 1.9 GiB of device memory, desktop included.
 
 The check does not cover the drafting kernels, moving the cache to host memory, or picture positions. It is an operator check: it does not qualify a model or the HTTP adapter.
 
