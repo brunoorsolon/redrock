@@ -140,19 +140,19 @@ cmake --build /path/outside/checkout
 ROCR_VISIBLE_DEVICES=<R9700 UUID from rocminfo> HIP_VISIBLE_DEVICES=0 /path/outside/checkout/hy4-hip-attention-check
 ```
 
-The check uses synthetic weights and needs no model file. It refuses to run unless exactly one gfx12 device is visible. It calls the engine's own `Runner::attention_layer` and `Runner::kv_grow_to` on one sliding-window and one sparse layer, with FP16 cache rows and the buffer sizes and aliasing of `Runner::init`. One conversation runs past 98,304 tokens in chunks of 1 to 2,048, through the 512-token window, the start of sparse selection at 2,048 tokens and the first reservation at 16,384. Then new conversations start over the old cache contents, once for each `kv_b_proj` format (S2–S6 and S8).
+The check uses synthetic weights and needs no model file. It refuses to run unless exactly one gfx12 device is visible. It calls the engine's own `Runner::attention_layer` and `Runner::kv_grow_to` on one sliding-window and one sparse layer, with FP16 cache rows and the buffer sizes and aliasing of `Runner::init`. One conversation runs past 98,304 tokens in chunks of 1 to 2,048 and makes the cache grow from its first 16,384 positions. Then shorter conversations at the planned chunk size of 1,024 start over the old cache contents, for each `kv_b_proj` format (S2–S6 and S8). Their chunks cross the full 512-token window, the wrap of the ring and the start of sparse selection at 2,048 tokens.
 
 The reference is a scalar CPU implementation that follows llama.cpp's `hy-v4-flash.cpp` at `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9`, the control's revision, and not the kernels. These limits were set before any GPU result:
 
 | Compared | Limit |
 | --- | --- |
-| New cache rows and pooled keys, per token | relative L2 2e-3 |
-| Rotated position part of a cache row | relative L2 1e-2 |
+| New cache rows and pooled keys without their rotated part, every token | relative L2 2e-3 |
+| Rotated position part of both | relative L2 2e-2 |
 | Layer output after `o_proj`, sampled tokens of every chunk | relative L2 1e-2 |
-| Selected keys | the same set, except pools scoring within 1% of the largest score of the threshold |
+| Selected keys, sampled tokens | the same set, except pools scoring within 1% of the largest score of the threshold |
 | Earlier rows after the cache grows | identical bits |
 
-`hy4-attention-reference-test` checks the limits themselves. With FP16 storage and FP32 angles imitated on the CPU, the output differs by up to 8.1e-4, while the smallest deliberate mistake (a window one token too short) reaches 7.7e-2.
+`hy4-attention-reference-test` checks the limits themselves. It imitates FP16 storage and FP32 angles on the CPU, near the start and beyond position 98,304, and requires every limit to be at least twice the difference this causes. The output differs by up to 1.5e-3, while the smallest deliberate mistake (one pool too few) reaches 3.0e-2.
 
 The check does not cover the drafting kernels, moving the cache to host memory, or picture positions. It is an operator check: it does not qualify a model or the HTTP adapter.
 

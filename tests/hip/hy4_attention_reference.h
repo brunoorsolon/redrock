@@ -22,9 +22,10 @@ constexpr int HIDDEN = 3072, Q_LORA = 1024, LATENT = 512, ROPE = 64, ROW = LATEN
 constexpr int WINDOW = 512, POOL = 4, TOP_K = 2048, IDX_HEADS = 16, IDX = 128;
 constexpr double EPS = 1e-5f;
 
-// Limits, fixed before any GPU result. hy4_attention_reference_test.cpp measures the rounding the engine's FP16 storage and
-// FP32 angles must cause (Rounding::device) and requires at least 2x room below each limit.
-constexpr double TOL_ROW = 2e-3;     // cache rows and pooled keys, relative L2 per token
+// Limits, fixed before any GPU result. hy4_attention_reference_test.cpp imitates the engine's FP16 storage and FP32 angles
+// (Rounding::device), near the start and beyond position 98,304, and requires at least 2x room below each limit.
+constexpr double TOL_ROW = 2e-3;     // the part of cache rows and pooled keys that is not rotated, relative L2 per token
+constexpr double TOL_PLACE = 2e-2;   // their rotated part: an FP32 angle loses precision as the position grows
 constexpr double TOL_OUT = 1e-2;     // layer output after o_proj, relative L2 per token
 constexpr double TOL_SCORE = 1e-2;   // a pool may be picked instead of another only this close to the threshold, relative to the largest score
 
@@ -141,6 +142,7 @@ struct Reference {
     const Weights& L;
     Rounding rounding = Rounding::exact;
     Mistake bad;
+    int origin = 0, spread = 1;      // self-test only: token p is rotated as if at origin + p * spread
     int n = 0;                       // tokens held
     std::vector<float> rows;         // [n][576] normed latent | rotated position part
     std::vector<float> iv, ig;       // [n][128]
@@ -150,10 +152,12 @@ struct Reference {
 
     double r(double x) const { return rounding == Rounding::device ? (double)(_Float16)(float)x : x; }
 
-    void rope(double* x, int pos) const {
+    void rope(double* x, int p) const {
+        const int pos = origin + p * spread;
         for (int i = 0; i < ROPE / 2; ++i) {
             double angle = pos * std::pow(L.theta, -2.0 * i / ROPE);
-            if (rounding == Rounding::device) angle = (float)pos * (1.0f / std::pow((float)L.theta, (float)(2 * i) / (float)ROPE));
+            if (rounding == Rounding::device)  // with a power that is off by one unit in the last place
+                angle = (float)pos * (1.0f / std::nextafter(std::pow((float)L.theta, (float)(2 * i) / (float)ROPE), INFINITY));
             const double s = std::sin(angle), c = std::cos(angle), a = x[2 * i], b = x[2 * i + 1];
             x[2 * i] = a * c - b * s;
             x[2 * i + 1] = a * s + b * c;
@@ -257,7 +261,8 @@ struct Reference {
     }
 
     // "" when `keys` is what select() returns, or differs only by pools whose scores are within TOL_SCORE of the threshold
-    std::string judge_selection(const float* cur, int pos, std::vector<int> keys) const {
+    // *gap: how far past the threshold the worst swapped pool was, relative to the largest score
+    std::string judge_selection(const float* cur, int pos, std::vector<int> keys, double* gap = nullptr) const {
         std::sort(keys.begin(), keys.end());
         const std::vector<int> want = select(cur, pos);
         if (keys == want) return "";
@@ -280,6 +285,7 @@ struct Reference {
             if (in[g]) lowest_in = std::min(lowest_in, s[g]);
             else highest_out = std::max(highest_out, s[g]);
         }
+        if (gap) *gap = (highest_out - lowest_in) / top;
         return highest_out - lowest_in <= TOL_SCORE * top ? "" : "leaves out a pool scoring " + std::to_string(highest_out) + " for one scoring " + std::to_string(lowest_in);
     }
 

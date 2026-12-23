@@ -13,7 +13,7 @@ int main() {
     std::normal_distribution<float> normal;
     const auto line = [&](bool ok, const char* layer, const char* what, double got, const char* rule, double limit) {
         failures += !ok;
-        std::printf("%s %-7s %-34s %.2e (%s %.0e)\n", ok ? "ok  " : "FAIL", layer, what, got, rule, limit);
+        std::printf("%s %-7s %-36s %.2e (%s %.0e)\n", ok ? "ok  " : "FAIL", layer, what, got, rule, limit);
     };
     for (bool sparse : {false, true}) {
         const char* layer = sparse ? "sparse" : "window";
@@ -21,10 +21,8 @@ int main() {
         const int N = 3200;
         std::vector<float> cur((size_t)N * HIDDEN);
         for (float& x : cur) x = (float)(_Float16)normal(rng);
-        Reference exact(w), device(w);
-        device.rounding = Rounding::device;
+        Reference exact(w);
         exact.append(cur.data(), N);
-        device.append(cur.data(), N);
 
         std::vector<int> positions = {0, 3, 510, 511, 512, 513, 1500, 2047, 2048, 2051, 2600, 2999, 3000, 3197, 3198, 3199};
         const int nq = (int)positions.size();
@@ -33,33 +31,43 @@ int main() {
         std::vector<double> err(nq);
         parallel_for(nq, [&](int i) { want[i] = exact.output(at(i), positions[i], exact.select(at(i), positions[i])); });
 
-        double row = 0, pool = 0;
-        for (int t = 0; t < N; ++t) row = std::max(row, rel_l2(&device.rows[(size_t)t * ROW], &exact.rows[(size_t)t * ROW], ROW));
-        for (int g = 0; g < N / POOL && sparse; ++g) pool = std::max(pool, rel_l2(&device.pools[(size_t)g * IDX], &exact.pools[(size_t)g * IDX], IDX));
-        line(row <= TOL_ROW / 2, layer, "rounding: cache rows", row, "at most", TOL_ROW / 2);
-        if (sparse) line(pool <= TOL_ROW / 2, layer, "rounding: pooled keys", pool, "at most", TOL_ROW / 2);
-
-        std::vector<std::string> judged(nq);
-        parallel_for(nq, [&](int i) {
-            const std::vector<int> keys = device.select(at(i), positions[i]);
-            judged[i] = exact.judge_selection(at(i), positions[i], keys);
-            err[i] = rel_l2(device.output(at(i), positions[i], keys).data(), exact.output(at(i), positions[i], keys).data(), HIDDEN);
-        });
-        for (int i = 0; i < nq; ++i)
-            if (!judged[i].empty()) ++failures, std::printf("FAIL %s rounding: selection at %d %s\n", layer, positions[i], judged[i].c_str());
-        const double out = *std::max_element(err.begin(), err.end());
-        line(out <= TOL_OUT / 2, layer, "rounding: layer output", out, "at most", TOL_OUT / 2);
-
-        // The rounding of the angle grows with the position, so check it where long contexts end.
-        double far = 0;
-        for (int pos : {98305, 131071}) {
-            std::vector<double> a(ROPE), b(ROPE);
-            for (int i = 0; i < ROPE; ++i) a[i] = b[i] = normal(rng);
-            exact.rope(a.data(), pos);
-            device.rope(b.data(), pos);
-            far = std::max(far, rel_l2(b.data(), a.data(), ROPE));
+        // Near the start, and with every angle as large as beyond 98,304 tokens: the window layer moved there, the sparse layer spread over it.
+        for (bool far : {false, true}) {
+            Reference e(w), d(w);
+            e.origin = d.origin = far && !sparse ? 98304 : 0;
+            e.spread = d.spread = far && sparse ? 32 : 1;
+            d.rounding = Rounding::device;
+            e.append(cur.data(), N);
+            d.append(cur.data(), N);
+            const auto worst = [&](const std::vector<float>& a, const std::vector<float>& b, int width, int from, int len) {
+                double m = 0;
+                for (size_t i = 0; i < a.size(); i += width) m = std::max(m, rel_l2(&a[i + from], &b[i + from], len));
+                return m;
+            };
+            const char* where = far ? "far " : "near";
+            const auto rounding = [&](const char* what, double got, double limit) {
+                char name[64];
+                std::snprintf(name, sizeof name, "rounding, %s: %s", where, what);
+                line(got <= limit / 2, layer, name, got, "at most", limit / 2);
+            };
+            rounding("cache rows", worst(d.rows, e.rows, ROW, 0, LATENT), TOL_ROW);
+            rounding("cache positions", worst(d.rows, e.rows, ROW, LATENT, ROPE), TOL_PLACE);
+            if (sparse) {
+                rounding("pooled keys", worst(d.pools, e.pools, IDX, 0, IDX - ROPE), TOL_ROW);
+                rounding("pool positions", worst(d.pools, e.pools, IDX, IDX - ROPE, ROPE), TOL_PLACE);
+            }
+            std::vector<std::string> judged(nq);
+            std::vector<double> gap(nq);
+            parallel_for(nq, [&](int i) {
+                const std::vector<int> keys = d.select(at(i), positions[i]);
+                judged[i] = e.judge_selection(at(i), positions[i], keys, &gap[i]);
+                err[i] = rel_l2(d.output(at(i), positions[i], keys).data(), e.output(at(i), positions[i], keys).data(), HIDDEN);
+            });
+            for (int i = 0; i < nq; ++i)
+                if (!judged[i].empty()) ++failures, std::printf("FAIL %s rounding, %s: selection at %d %s\n", layer, where, positions[i], judged[i].c_str());
+            if (sparse) rounding("swapped pools", *std::max_element(gap.begin(), gap.end()), TOL_SCORE);
+            rounding("layer output", *std::max_element(err.begin(), err.end()), TOL_OUT);
         }
-        line(far <= TOL_ROW * 5, layer, "rounding: position part at 131071", far, "at most", TOL_ROW * 5);
 
         struct Case { const char* name; Mistake m; bool sparse_only, window_only; };
         std::vector<Case> cases(12);

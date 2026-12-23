@@ -3,9 +3,9 @@
 // and one sparse (32 heads), with the buffers laid out and aliased as Runner::init does, and compares them with the scalar
 // CPU reference in hy4_attention_reference.h, which holds the limits. Each layer is one continued conversation:
 //   - chunks of 1 to 2,048 tokens, so every decode and prefill path reads state another path wrote;
-//   - the 512-token window and its ring, and the start of sparse selection at 2,048 tokens;
-//   - growth past the first 16,384 positions and on beyond 98,304, with every earlier row compared bit for bit;
-//   - a new conversation from position 0 over the old contents, for every kv_b_proj format.
+//   - the 512-token window and its ring, and the start of sparse selection at 2,048 tokens, each crossed by a decode and a prefill chunk;
+//   - growth from the first 16,384 positions to beyond 98,304, with every earlier row compared bit for bit;
+//   - new conversations from position 0 over the old contents, for every kv_b_proj format and with the smaller planned chunk of 1,024.
 // Checked per chunk: the new cache rows and pooled keys, the selected keys, and the layer output after o_proj.
 // Not covered: drafting (tree) kernels, the move of the cache to host memory, and picture positions.
 // Synthetic weights only; no model file. Run with exactly one R9700 visible (ROCR_VISIBLE_DEVICES).
@@ -236,7 +236,7 @@ struct Conversation {
         const std::vector<float> cur = read_half(r.cur_h, (size_t)T * HIDDEN), out = read(r.F1, (size_t)T * HIDDEN);
         R.append(cur.data(), T);
 
-        double latent = 0, place = 0, pool = 0;
+        double latent = 0, place = 0, pool = 0, pool_place = 0;
         std::vector<float> rows;
         if (sparse) rows = read_half(r.kcache[il] + (size_t)pos * ROW, (size_t)T * ROW);
         const std::vector<float> ring = sparse ? std::vector<float>() : read_half(r.kcache[il], (size_t)r.ring * ROW);
@@ -246,12 +246,17 @@ struct Conversation {
             place = std::max(place, rel_l2(got + LATENT, want + LATENT, ROPE));
         }
         grade(name, pos, T, "cache", latent, TOL_ROW);
-        grade(name, pos, T, "positions", place, TOL_ROW * 5);
+        grade(name, pos, T, "positions", place, TOL_PLACE);
         const int g0 = pos / POOL, g1 = (pos + T) / POOL;
         if (sparse && g1 > g0) {
             const std::vector<float> got = read_half(r.pooled[il] + (size_t)g0 * IDX, (size_t)(g1 - g0) * IDX);
-            for (int g = g0; g < g1; ++g) pool = std::max(pool, rel_l2(&got[(size_t)(g - g0) * IDX], &R.pools[(size_t)g * IDX], IDX));
+            for (int g = g0; g < g1; ++g) {
+                const float *a = &got[(size_t)(g - g0) * IDX], *b = &R.pools[(size_t)g * IDX];
+                pool = std::max(pool, rel_l2(a, b, IDX - ROPE));
+                pool_place = std::max(pool_place, rel_l2(a + IDX - ROPE, b + IDX - ROPE, ROPE));
+            }
             grade(name, pos, T, "pools", pool, TOL_ROW);
+            grade(name, pos, T, "pool pos.", pool_place, TOL_PLACE);
         }
 
         std::vector<int32_t> keys, nkeys;
@@ -299,22 +304,25 @@ int main() {
 
     for (int T : {1, 3, 9, 255, 1024, 700, 8, 5, 40, 1, 1, 1, 1, 1}) talk.chunk(T);  // to 2,050: every path, then one by one into selection
     while (talk.pos + 2048 + 4 < 16384) talk.chunk(2048);
-    talk.chunk(16384 - 4 - talk.pos);
-    for (int T : {8, 1, 17, 2}) talk.chunk(T);  // across the first reservation
+    talk.chunk(16384 - 4 - talk.pos);  // the engine keeps 16 positions spare, so this chunk already makes the cache grow
+    for (int T : {8, 1, 17, 2}) talk.chunk(T);
     while (talk.pos < 98304) talk.chunk(2048);
     for (int T : {1, 1, 8, 9, 1}) talk.chunk(T);
 
+    Runner small(model.g, 16384, 1024);  // a ring of 1,536 slots, and no FP16 copy of the projection weights
+    allocate(small);
+    Conversation again(small, layers);
     for (int fmt : {FMT_S2, FMT_S3, FMT_S4, FMT_S5, FMT_S6, FMT_S8}) {
         for (int il = 0; il < 2; ++il) {
             layers[il].kv_b.fill(rng, fmt, layers[il].kv_b.rows, LATENT, 1 / std::sqrt((double)NOPE));
             model.set_kv_b(il, layers[il].kv_b);
         }
         std::printf("     new conversation over the old one, kv_b_proj S%d\n", fmt);
-        talk.restart();
-        for (int T : {2045, 1, 2, 4, 6, 8, 33}) talk.chunk(T);
+        again.restart();  // decode chunks across 512 (full window), 1,536 (ring wraps) and 2,048 (selection starts)
+        for (int T : {505, 8, 1, 1018, 8, 505, 6, 1, 2, 4, 33}) again.chunk(T);
+        again.restart();  // a prefill chunk across 2,048
+        for (int T : {1000, 1000, 100, 8, 1}) again.chunk(T);
     }
-    size_t free_bytes = 0, total = 0;
-    CHECK(hipMemGetInfo(&free_bytes, &total));
-    std::printf("%d of %d checks passed; %.2f GiB of GPU memory in use on the card\n", checks - failures, checks, (total - free_bytes) / 1073741824.0);
+    std::printf("%d of %d checks passed\n", checks - failures, checks);
     return failures ? 1 : 0;
 }
