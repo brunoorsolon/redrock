@@ -1,0 +1,23 @@
+{
+ "title": "Report card: Qwen4 35B-A3B IQ3_XXS with llama.cpp on the R9700",
+ "identity": {
+  "Rules": "[protocol version 2](../comparison-protocol.md), commit `9923da6a45b69a0b9237dcf2357e8406be617a52`, pushed before the first graded run",
+  "Model": "Qwen4-35B-A3B GSQ-RCO IQ3_XXS, `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` at `5ad37d0645bfce69cab202c1077fad1243e25bed`; 15,537,914,144 bytes, SHA-256 `6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033`",
+  "N-gram table": "BF16, 40,960,917,696 bytes, SHA-256 `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`",
+  "Engine": "unmodified llama.cpp `b13520`, commit `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9`, HIP, the [#26 build](../llama-reference.md)",
+  "GPU": "Radeon AI PRO R9700, 32 GB, `gfx1201`, ROCr UUID `GPU-26508202313fa2ac`",
+  "Host": "Ryzen 7 9800X3D, 123 GiB RAM, NVMe SSD, Fedora 44, kernel `7.3.9-200.fc44.x86_64`",
+  "Placement": "all layers on the GPU, n-gram table mapped from disk, FP16 KV, one slot, micro-batch 512, drafting off",
+  "Settings": "temperature 0.6, top-k 20, top-p 0.95, reasoning `high`, seeds 7, 8 and 9",
+  "Limits": "28 GiB of GPU memory, 72 GiB of process memory, 16 GiB of free system memory, 15 minutes per attempt, 90 minutes per coding task",
+  "Grading image": "`b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340`",
+  "Date": "2026-12-22"
+ },
+ "engine_correctness": "This is the reference engine itself, so T1 and T2 do not apply to it. Its GPU and CPU outputs for this model, which Redrock's engine is compared with, are in the [Qwen4 control record](../qwen4-hip-control.md#reference-outputs).",
+ "notes": [
+  "Three of the four wrong answers at the larger sizes are the right seal written in bold. The question asks for the seal only, and the rule wants an exact match, so they count as wrong.",
+  "Every scored test passed, so this set of tests cannot tell this model from a better one.",
+  "Before the rules were committed, the tests were tried on this model with seed 1 and contexts of 16,384 and 90,112 tokens, which never count ([records](qwen4-llama-hip/pilots.json)). Five of the six tests other than coding passed at 90,112, and so did the three new coding tasks. The attempt at 16,384 ended early, because that size cannot hold a 90% full prompt and the answer.",
+  "The older [control record](../qwen4-hip-control.md) of the same file calls it unqualified. It was graded under version 1, which asked the long-context questions with reasoning off."
+ ]
+}
