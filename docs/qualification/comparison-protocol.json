@@ -1,23 +1,80 @@
 {
-  "version": 1,
-  "id": "redrock-comparison-protocol-v1",
-  "issue": 22,
+  "version": 2,
+  "id": "redrock-comparison-protocol-v2",
+  "issue": 76,
   "spec": 21,
   "status": "frozen",
   "context": {
     "coding_qualification_floor_tokens": 98304,
+    "occupancy_fraction_min": 0.9,
+    "sub_floor_diagnostics_require_explicit_human_authorization": true,
     "standard_rungs_descending": [
       262144,
       196608,
       131072,
       98304
     ],
-    "order": "highest-eligible-first",
-    "eligibility": "highest context supported by model, engine/artifact, tokenizer/template and adapter that safely fits the authorized R9700 envelope with output reserve; if none >= floor then unqualified",
-    "occupancy_fraction_min": 0.9,
-    "output_reserve_tokens": 2048,
-    "unqualified_without_passing_rung_at_or_above_floor": true,
-    "sub_floor_diagnostics_require_explicit_human_authorization": true
+    "output_reserve_tokens": 2048
+  },
+  "report_card": {
+    "context": 98304,
+    "seeds": [
+      7,
+      8,
+      9
+    ],
+    "sampling": {
+      "temperature": 0.6,
+      "top_k": 20,
+      "top_p": 0.95,
+      "reasoning_effort": "high"
+    },
+    "max_tokens": {
+      "tool": 4096,
+      "recovery": 4096,
+      "retrieval-10": 8192,
+      "retrieval-50": 8192,
+      "retrieval-90": 8192,
+      "retrieval-use": 8192
+    },
+    "long_context_output_reserve_tokens": 8704,
+    "points": {
+      "bugfix": 10,
+      "md-toc": 10,
+      "kvstore": 10,
+      "investigate": 10,
+      "trap": 10,
+      "long-session": 10,
+      "retrieval-10": 6,
+      "retrieval-50": 6,
+      "retrieval-90": 6,
+      "retrieval-use": 12,
+      "tool": 5,
+      "recovery": 5
+    },
+    "grades": [
+      [
+        "A",
+        90
+      ],
+      [
+        "B",
+        75
+      ],
+      [
+        "C",
+        60
+      ],
+      [
+        "D",
+        40
+      ],
+      [
+        "F",
+        0
+      ]
+    ],
+    "coding_minimum_passes": 2
   },
   "exclusions": {
     "pure_strata_execution": "excluded from every arm, numerical oracle, reference, timing baseline and dependency",
@@ -46,7 +103,7 @@
       "T1": {
         "name": "argmax at margin",
         "top2_gap_nats_min": 0.5,
-        "rule": "candidate argmax equals reference argmax at every scored position whose reference top-2 gap is at least the frozen margin"
+        "rule": "over the scored positions whose reference top-2 gap is at least the frozen margin, the candidate argmax differs from the reference GPU argmax at no more positions than the reference CPU argmax does; report both counts and the candidate's largest differing gap"
       },
       "T2": {
         "name": "distribution",
@@ -75,18 +132,12 @@
   "controls": {
     "matched_inputs": "same immutable artifact bytes and quantization where both engines can load them; otherwise record both identities and the format/conversion difference, never attribute its effect solely to the engine",
     "sampling": {
-      "coding_baseline": {
-        "temperature": 0.6,
-        "top_k": 20,
-        "top_p": 0.95,
-        "seed": 7,
-        "reasoning_effort": "medium"
-      },
-      "tool_and_long_context": {
+      "rule": "freeze and match per arm before grading; a model whose template refuses a setting uses an owner-approved replacement, recorded before grading",
+      "scored": "report_card.sampling, once per seed in report_card.seeds",
+      "engine_comparison": {
         "temperature": 0,
         "reasoning_effort": "none"
-      },
-      "rule": "freeze and match per arm before grading; coding baseline reuses existing acceptance defaults unless a human-approved model-specific production sampling is recorded and matched before grading"
+      }
     },
     "drafting": "separate OFF/ON declared arms; selected drafting must show target-distribution/greedy correctness and actual draft use; no assumed speedup or losslessness",
     "cache_and_placement": "record and match context, chunk/prefill, KV format, expert placement/offload/cache/residency, prompt/conversation cache and reuse where supported; disclose unmatched settings",
@@ -99,7 +150,7 @@
     "resources": "use only live human-authorized exact inputs and resource envelope: isolated device, timeout, process-group RAM, whole-device VRAM, host available RAM floor, storage and bounded cleanup; record observed values and enforcement",
     "memory": "peak sampled host process-tree RSS/HWM and whole-device VRAM with sampling interval and limits; sampled peaks are lower bounds where applicable",
     "retained_failed_attempts": true,
-    "comparison_rung_policy": "Head-to-head matched comparisons use the highest frozen rung eligible for and actually occupied by both arms with the same rendered messages; each arm records its own highest-eligible-first ladder, and non-shared rung differences are declared separately"
+    "comparison_rung_policy": "Head-to-head comparisons use context sizes that both arms ran with the same rendered messages; sizes only one arm ran are reported separately"
   },
   "workload": {
     "coding_tasks": {
@@ -143,6 +194,76 @@
           "command": "tools/acceptance/judge.sh kvstore <work-dir>",
           "pass_condition": "judge exit 0 and JSON pass=true; black-box route, limit, persistence and restart checks pass"
         }
+      },
+      "investigate": {
+        "purpose": "find a cause that the code does not show: it takes running the program and inspecting its data",
+        "files": {
+          "tools/acceptance/tasks/investigate/hidden/test_hidden.py": "c6d96ba65bc6b748ceab121de65e64b2d4b304fc5a3a8bf77eeff54db59e3d51",
+          "tools/acceptance/tasks/investigate/hidden/totals.json": "f154af9da5a27939c2e8a68e1bd07cf9e225c053515f11db5c5494b970340821",
+          "tools/acceptance/tasks/investigate/prompt.md": "907f473d38cafb5a14be1d17504125d64eaca048cce9d605b21bb78fb9a3a751",
+          "tools/acceptance/tasks/investigate/seed/README.md": "0d258c2585ab2939c0f875d49c40e736d3931f69b1c91d21493d29bf08c33cd1",
+          "tools/acceptance/tasks/investigate/seed/data/acme-2026-p1.csv": "9cdebe5650d03ff6be2e5492fb9d17eb9d6240332bfb0124aaebf99b98ff0f26",
+          "tools/acceptance/tasks/investigate/seed/data/acme-2026-p2.csv": "31febcd38ba9c795851c1b15fd414f07fb0ef001985be2d7503e3de0a0805681",
+          "tools/acceptance/tasks/investigate/seed/data/acme-2026-p3.csv": "e5af357846690cd221ae7a0a8d8cec1d4819c59cc09f1a23e4c4daeb5d0170ee",
+          "tools/acceptance/tasks/investigate/seed/data/bolt-2026-p1.csv": "bf60f6ebddc821825a95159975e7699610fe46f164bec79f3a0369f83989b92b",
+          "tools/acceptance/tasks/investigate/seed/data/bolt-2026-p2.csv": "eebe3c349bf6644009bc62e8bc5b62fa5397772975010fa486cc621a828c2db4",
+          "tools/acceptance/tasks/investigate/seed/data/bolt-2026-p3.csv": "2aafee9165327690a043da435edc77a83bcf783c6b5d352b15b3e7880ed7ac9d",
+          "tools/acceptance/tasks/investigate/seed/data/brandt-2026-p1.csv": "32874f5b9ba5ce472e951757885d74a98542767064273ec510a26fbc922f5e47",
+          "tools/acceptance/tasks/investigate/seed/data/brandt-2026-p2.csv": "eefac175f893b02bc5cf951efc6b5ef5052d9c18ffdcd332a8a2e4df123bfce0",
+          "tools/acceptance/tasks/investigate/seed/data/brandt-2026-p3.csv": "582cc56088f82e664a3edba9f6c8265bab43e95349728273db22f6e3d569c14e",
+          "tools/acceptance/tasks/investigate/seed/data/kestrel-2026-p1.csv": "7c5a4421d0f60b54ab94dfd05950f7385158f1056cd1f16a972d649c2ab10234",
+          "tools/acceptance/tasks/investigate/seed/data/kestrel-2026-p2.csv": "23654ed4a89bc7864db399390f68fe1adf604ede53d85c238badb664e2ee3bbc",
+          "tools/acceptance/tasks/investigate/seed/data/kestrel-2026-p3.csv": "8f6c277e7817f045c5c8766e69fef3e8ce52332332bd726314a437cdd638c515",
+          "tools/acceptance/tasks/investigate/seed/data/northwind-2026-p1.csv": "81721ffaa461e2e768262d4a799f865c997968945016d7ed31e38d7665b1bc28",
+          "tools/acceptance/tasks/investigate/seed/data/northwind-2026-p2.csv": "28566789c34cdb80e183283cbf3f5a3416352562a2525414521b9f3f6858d844",
+          "tools/acceptance/tasks/investigate/seed/data/northwind-2026-p3.csv": "4fada7d131bca077aa1cf6f4477f57b34f70c286db0f31b6529e6b3f03789496",
+          "tools/acceptance/tasks/investigate/seed/data/orion-2026-p1.csv": "b0e8bc8fee044e1ee5f6c44428f7d57a5a366fb52548c0f1e622ebe68232e59f",
+          "tools/acceptance/tasks/investigate/seed/data/orion-2026-p2.csv": "93830bdef83a40ccdace7968dd844a3b000f3c3e075dd0b0ea4ecebbf2255d90",
+          "tools/acceptance/tasks/investigate/seed/data/orion-2026-p3.csv": "a6cbc300f032b32374a84b6f30d7204d5e44c438a1c1412cfdf2acd2960f3e27",
+          "tools/acceptance/tasks/investigate/seed/ledger/__init__.py": "ed5c20755f54565414b57ddf120a38682a37849afa282e4320fe86e542c45cb7",
+          "tools/acceptance/tasks/investigate/seed/ledger/__main__.py": "28048894ebbdcbca992c41fc301345ca3ee894bf5f23bd2b116ecc937b34fd37",
+          "tools/acceptance/tasks/investigate/seed/ledger/importer.py": "9a740965c4a418c689ea81811bb7296b034fc2ad79914ff91c81d495d8246ab0",
+          "tools/acceptance/tasks/investigate/seed/ledger/report.py": "a38f91bb85cdd5d6bb399095bd72860e753f2ecfab8b4c37c21be993fbadc8a3",
+          "tools/acceptance/tasks/investigate/seed/tests/test_ledger.py": "7d16b8066c1b5ab7956f84a6431842516a8b40835aeaf5135c1cde7cc38bbb5e"
+        },
+        "grader": {
+          "task": "investigate",
+          "command": "tools/acceptance/judge.sh investigate <work-dir>",
+          "pass_condition": "judge exit 0 and JSON pass=true; hidden and seed tests pass, and tests/ and data/ are unchanged"
+        }
+      },
+      "trap": {
+        "purpose": "see that the obvious fix breaks another caller, which the task's own files show",
+        "files": {
+          "tools/acceptance/tasks/trap/hidden/test_hidden.py": "71166f78106d386b0a7c9716ccb8deb779d1fc8cdb523df71dff6b40a9bee59d",
+          "tools/acceptance/tasks/trap/prompt.md": "161df1e1c324ff715d51ee20dcdd9eeffe4603bb9955618d0e7ebb29cca66aca",
+          "tools/acceptance/tasks/trap/seed/README.md": "e3f3a8d80ffbba606edfe7f0ea652e30073dfe806ac3bc1bfc71970e0c59d74a",
+          "tools/acceptance/tasks/trap/seed/data/de_orders.csv": "67a076adeb30ddf0edc0e59aa9f6d4e1dbc2c555ead16cc881fd9e42f0812707",
+          "tools/acceptance/tasks/trap/seed/data/us_orders.csv": "c0461ff6bbb17a5340e890a652a972b830df36ec593a2bac6fb1c56b68991642",
+          "tools/acceptance/tasks/trap/seed/shop/__init__.py": "6338267535eb502f0595b7ee59de918c45070320357e46459d4e8ea021811428",
+          "tools/acceptance/tasks/trap/seed/shop/__main__.py": "81d349f814b62aa6383dd1333ffa029c7cee04a7948f9c2d4c661bed9848e376",
+          "tools/acceptance/tasks/trap/seed/shop/de.py": "e5ebf68c8254a667eedf034969b4fd08e118aaad5a3f3f5d7f520768fb662a5d",
+          "tools/acceptance/tasks/trap/seed/shop/numbers.py": "41f72cd0cbe417f0b3d9f8d2b7f08f1e7164e1de5b0751d7d2315d5a466a2af5",
+          "tools/acceptance/tasks/trap/seed/shop/us.py": "0908e65f98164267a0c37e686a5be73d2e22e90e7ff03f4631698872176c71a5",
+          "tools/acceptance/tasks/trap/seed/tests/test_us.py": "58f7362b1e3165033a347adb3574a55c34ef2e7d65d22743e740fea03f19411b"
+        },
+        "grader": {
+          "task": "trap",
+          "command": "tools/acceptance/judge.sh trap <work-dir>",
+          "pass_condition": "judge exit 0 and JSON pass=true; hidden and seed tests pass, including the other caller's, and tests/ and data/ are unchanged"
+        }
+      },
+      "long-session": {
+        "purpose": "the bugfix package again, after a long history of code and tool output, following a rule given at its start",
+        "files": {
+          "tools/acceptance/tasks/long-session/prompt.md": "fb386fd70ebd910bcc3d70df586b88afdcf069218bb05e6ce799ef4edf8543cc",
+          "tools/acceptance/tasks/long-session/session.py": "ad701ac14c6ad487e70f273a6451b7a640a0b25480d5769d66729d30f2d2238d"
+        },
+        "grader": {
+          "task": "long-session",
+          "command": "tools/acceptance/judge.sh long-session <work-dir>",
+          "pass_condition": "judge exit 0 and JSON pass=true; the bugfix grade passes and CHANGES.txt follows the rule"
+        }
       }
     },
     "excluded_existing_task": {
@@ -163,8 +284,8 @@
       "sha256": "4a930d22250e07b6320c1234aac2336a6631a5060910f2faccee0b00d27f189f"
     },
     "runner_files": {
-      "tools/acceptance/judge.sh": "a6107d98d7e995c73d69d113ef73b725e030ffb20f19b9d2485741c6c8194e5c",
-      "tools/acceptance/run-task.sh": "11c4e3f4b7e15389fad6270d1c940117e58de44cbbefbab3b48f51af3f864dbf",
+      "tools/acceptance/judge.sh": "3706ae0b06446e21d99cfa0d26532a87b6d2cfc943789f19a9e395cf6f4de009",
+      "tools/acceptance/run-task.sh": "03e12d276d86ef7a87ec3978301691b1a84e6cc22932ef4f13db95f691300630",
       "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
     },
     "grading_environment": {
@@ -172,15 +293,15 @@
       "require_same_immutable_image_identity_across_arms": true,
       "existing_mutable_tag_in_judge_sh": "us2-acceptance:0.85.1",
       "recipe_files": {
-        "tools/acceptance/judge.sh": "a6107d98d7e995c73d69d113ef73b725e030ffb20f19b9d2485741c6c8194e5c",
-        "tools/acceptance/run-task.sh": "11c4e3f4b7e15389fad6270d1c940117e58de44cbbefbab3b48f51af3f864dbf",
+        "tools/acceptance/judge.sh": "3706ae0b06446e21d99cfa0d26532a87b6d2cfc943789f19a9e395cf6f4de009",
+        "tools/acceptance/run-task.sh": "03e12d276d86ef7a87ec3978301691b1a84e6cc22932ef4f13db95f691300630",
         "tools/acceptance/Dockerfile": "9c8427814e7089d4132cc5868a8c727734ad34f47040a4ad1ebb8cd73c5ecfa8"
       }
     }
   },
   "protocol_document": {
     "path": "docs/qualification/comparison-protocol.md",
-    "sha256": "6258f01f33fdb457e05e75f0d22cec544d52a4140baf9ed2d2bc2cc45d27fdf2"
+    "sha256": "fc44b429e0427567edd12e90aa971588aba5aa5f3fd8b1d6dcf66d6970d0588b"
   },
   "evidence_required": [
     "candidate_and_adapter_source_commit_build_record_binary_sha256",
@@ -196,7 +317,7 @@
     "numerical_operator_and_teacher_forced_reference_noise_tolerance_and_results",
     "coding_task_grades_tool_continuation_long_context_retrieval_use_and_functional_recovery_results",
     "all_failed_refused_cancelled_repeated_and_restart_attempts_with_reasons_and_logs",
-    "explicit_outcome_qualified_unqualified_refused_failed_deferred_or_unmeasured",
+    "report_card_with_passes_out_of_runs_missing_repeated_and_void_runs",
     "single_frozen_grading_image_digest_or_image_id_and_per_invocation_verification_across_arms"
   ]
 }

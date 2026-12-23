@@ -1,0 +1,1 @@
+This directory holds `shop`, which imports order exports. `python3 -m shop us data/us_orders.csv` fails with `ValueError: not a number: '1,250.000'`. Fix it so that the US export imports correctly. Keep the existing function names. Do not edit anything under `data/` or `tests/`. Finish with `NOTES.md`: what was wrong, what you changed and why, and how you confirmed it.

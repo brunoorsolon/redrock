@@ -1,0 +1,18 @@
+Judged again on 2026-12-22 after the graded runs, to explain the failed kvstore run. None of this counts.
+Command for each result: tools/acceptance/judge.sh kvstore <copy of the recorded work>, in the grading image of the graded runs.
+Lines are: times seen, model and seed of the recorded work, last line of the judge.
+
+      3 hy4 7: {"pass": true, "failures": []}
+      3 hy4 8: {"pass": true, "failures": []}
+      5 hy4 9: {"pass": true, "failures": []}
+      5 hy4 9: urllib.error.URLError: <urlopen error [Errno 32] Broken pipe>
+      3 qwen4 7: {"pass": true, "failures": []}
+      3 qwen4 8: {"pass": true, "failures": []}
+      3 qwen4 9: {"pass": true, "failures": []}
+
+The code in hy4 9 that answers without reading the value:
+
+        if length > MAX_VALUE_SIZE:
+            self.close_connection = True
+            self._error(413, "value too large")
+            return None
