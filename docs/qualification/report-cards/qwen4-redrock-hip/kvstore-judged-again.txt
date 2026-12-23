@@ -1,0 +1,26 @@
+Judged again on 2026-12-24 after the graded runs, to explain the failed kvstore run. None of this counts.
+Command for each result: tools/acceptance/judge.sh kvstore <copy of the recorded work>, in the grading image of the graded runs.
+Up to four ran at the same time. Lines are: times seen, seed of the recorded work, last line of the judge.
+
+      4 7: {"pass": true, "failures": []}
+      2 7: urllib.error.URLError: <urlopen error [Errno 32] Broken pipe>
+      6 8: {"pass": true, "failures": []}
+      1 9: {"pass": true, "failures": []}
+      5 9: urllib.error.URLError: <urlopen error [Errno 32] Broken pipe>
+
+The code of seed 7 that answers without reading the value:
+
+        if length > MAX_VALUE_BYTES:
+            # Drain nothing; just reject. Connection may be reused by client,
+            # but with HTTP/1.1 and a body we must not leave it unread.
+            self.close_connection = True
+            self._send(413, b"value too large", "text/plain")
+            return
+
+The code of seed 9 that does the same:
+
+        if length > MAX_VALUE_BYTES:
+            self._send(413, b"value too large\n")
+            return None
+
+The code of seed 8 reads the whole value first and then refuses it.

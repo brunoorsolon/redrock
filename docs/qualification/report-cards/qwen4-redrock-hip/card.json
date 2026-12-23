@@ -1,0 +1,29 @@
+{
+ "title": "Report card: Qwen4 35B-A3B IQ3_XXS in Redrock on the R9700",
+ "identity": {
+  "Rules": "[protocol version 2.1](../comparison-protocol.md) and [what counts here](../qwen4-http.md#rules-set-before-the-runs), commit `ac15ec8474b0658c3082f0c10d0c64c30db4a0fa`, pushed before the first graded run",
+  "Model": "Qwen4-35B-A3B GSQ-RCO IQ3_XXS, `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` at `5ad37d0645bfce69cab202c1077fad1243e25bed`; 15,537,914,144 bytes, SHA-256 `6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033`",
+  "N-gram table": "BF16, 40,960,917,696 bytes, SHA-256 `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49`",
+  "Engine": "Redrock's `strata-poly-qwen4`, HIP `gfx1201`, the same file as in [#41](../qwen4-r9700.md); 32,513,944 bytes, SHA-256 `bd045118995faefc55653b638ebd681ed69fc66e834202b841418870d985e7ab`",
+  "HTTP server": "Redrock's `unbiased-strata`, built from `3fbf634c85e8bfd05bb7f20d98ceb42d9a51d883`; 14,213,904 bytes, SHA-256 `811780bcd4da4db2bb35e6da505082f4d0f271287e6df4f10c862d4473755a71`",
+  "GPU": "Radeon AI PRO R9700, 32 GB, `gfx1201`, ROCr UUID `GPU-26508202313fa2ac`",
+  "Host": "Ryzen 7 9800X3D, 123 GiB RAM, NVMe SSD, Fedora 44, kernel `7.3.9-200.fc44.x86_64`",
+  "Placement": "all 10,240 routed experts on the GPU, n-gram table mapped from disk, FP16 KV, one request at a time, drafting off",
+  "Settings": "temperature 0.6, top-k 20, top-p 0.95, reasoning `high`, seeds 7, 8 and 9",
+  "Limits": "28 GiB of GPU memory, 72 GiB of process memory, 16 GiB of free system memory, 15 minutes per attempt, 90 minutes per coding task, 6 hours per larger task",
+  "Grading image": "`b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340`",
+  "Date": "2026-12-23"
+ },
+ "engine_correctness": "This engine file agrees with llama.cpp as closely as llama.cpp's GPU and CPU runs agree with each other: T2 is 0.0237 nats (limit 0.0446), and T1 is 33 of 2,761 positions (limit 36). See the [record of #41](../qwen4-r9700.md#results).",
+ "notes": [
+  "**The failed `kvstore` run is a real bug in the model's program.** It refuses an upload above 1 MiB without reading it, and the client then sometimes sees a broken connection instead of the refusal. Judged again six times each, the recorded program of seed 7 failed twice, that of seed 9 failed five times and that of seed 8 never ([record](qwen4-redrock-hip/kvstore-judged-again.txt)). So seed 9 passed with some luck. Only the first result counts.",
+  "**Bold answers.** The failed `retrieval-90` run at 98,304 and four of the five wrong answers at the larger sizes are the right seal written in bold. The question asks for the seal only, and the rule wants an exact match, so they count as wrong.",
+  "**The `long-*` attempts ran with reasoning off** and earn nothing. Each is marked as failed because at least one of its answers was wrong. They are here for the speed comparison in the [qualification record](../qwen4-http.md#long-context-speed-and-prompt-reuse).",
+  "**`hard-stock`:** all three runs miss the same check. A stock count that finds what was there must not move the `last_movement` column, which the task's `FORMATS.md` defines as the last event that changed the number of pieces.",
+  "**`hard-speed`:** seed 7 spent one reply of 65,536 tokens, the limit for a reply, on thinking and changed no function. The runs with seeds 8 and 9 were stopped by the token budget. In seed 8 the model's own tests ran for longer than the five minutes that one tool call may take, and were ended.",
+  "**`hard-pack`:** the token budget ended the run just after the model had rewritten its whole program without trying it. That version stops at a variable used before it is set, for every file that is not empty.",
+  "**Two dropped connections.** In `hard-pack` and `hard-route` one request of the agent failed at once with \"Connection error\". Its retry two seconds later worked, and the runs went on. The cause is not known; see the [qualification record](../qwen4-http.md#limitations).",
+  "**GPU memory at 98,304:** another program used about 0.9 GiB of the card during part of `hard-speed` seed 9 and `hard-pack`, and the 17.6 GiB peak comes from these two. The other attempts at this size stayed below 16.8 GiB.",
+  "Before the rules were committed, six attempts with seed 1 or without a seed were made, which never count ([records](qwen4-redrock-hip/pilots.json)). All passed."
+ ]
+}
