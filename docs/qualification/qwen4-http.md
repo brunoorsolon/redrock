@@ -66,7 +66,7 @@ Before the runs, the server's own tests, the chat-template test with the real mo
 
 ## Results
 
-All 42 planned attempts ran once, on 2026-12-23, in 5.9 hours. None crossed a limit, crashed or was repeated. 30 passed; the other 12 are attempts in which the model gave a wrong answer or failed a hidden check. The card [lists each one](report-cards/qwen4-redrock-hip.md#everything-that-did-not-pass).
+All 42 planned attempts ran once, on 2026-12-23, in 5.9 hours. None crossed a limit, crashed or was repeated. 30 are recorded as passed. In the other 12 the model gave a wrong answer with reasoning off (4) or did not pass a coding task (8). The four `scored-*` attempts count as passed because every question was asked; 6 of their 54 answers are wrong. The card [lists everything that did not pass](report-cards/qwen4-redrock-hip.md#everything-that-did-not-pass).
 
 | Rule | Result |
 | --- | --- |
@@ -79,6 +79,7 @@ All 42 planned attempts ran once, on 2026-12-23, in 5.9 hours. None crossed a li
 - **Follow-up:** a second question on a document of 48,743 tokens read 18 new tokens and answered after 0.09 s.
 - **Client gone while the prompt was still read:** the engine stopped, and the next answer came 1.3 s later.
 - **Start:** 3.9 s with both files evicted from the page cache, and 2.5 to 4.4 s otherwise.
+- **First streamed token after a start,** for a prompt of 28 tokens: 0.48 s cold and 0.18 s in the start right after it. The cold attempt read 18.6 GB from disk, the other 1.7 GB.
 
 ## Next to llama.cpp
 
@@ -92,7 +93,7 @@ These are the same model files, card, tests, seeds and points. Redrock does not 
 | Mean tokens of a coding run | 3,916 | 4,582 |
 | Short prompt, 256 tokens generated, tokens/s | 54.6, 90.2, 91.2 | 69.0, 69.6, 69.7 |
 
-The two lost runs at 98,304 are one right answer written in bold and one real bug in a program the model wrote. The first short prompt was slower because that attempt still read the n-gram table from disk (34.9 GB in all three).
+The two lost runs at 98,304 are one right answer written in bold and one real bug in a program the model wrote. The first short prompt was slower, probably because the n-gram table still had to come from disk: that attempt read 34.9 GB in total.
 
 ### Long-context speed and prompt reuse
 
@@ -112,12 +113,13 @@ These are the `long-*` attempts here and in [#31](qwen4-hip-control.md#context),
 
 ## Limitations
 
-- **Two connections dropped, cause unknown.** In `hard-pack` and `hard-route`, one request of the coding agent each failed at once with "Connection error", right after the reply before it. The server logged nothing for either, kept running and answered the retry two seconds later. This is 2 of 722 agent replies; the agent runs with llama.cpp had none, but were too few to tell the engines apart. A [probe](qwen4-http/keepalive-probe.md) of 1,838 requests in a row, 1,187 of them through the container network of the coding runs, dropped none. A client that does not retry would have seen an error.
+- **Two connections dropped, cause unknown.** In `hard-pack` and `hard-route`, one request of the coding agent each failed at once with "Connection error", right after the reply before it. The server logged nothing for either, kept running and answered the retry two seconds later. This is 2 of 733 agent replies; the agent runs with llama.cpp had none, but were too few to tell the engines apart. A [probe](qwen4-http/keepalive-probe.md) of 1,838 requests in a row, 1,187 of them through the container network of the coding runs, dropped none. A client that does not retry would have seen an error.
 - **One request at a time,** text only, drafting off. Parallel requests, images and drafting were not tested.
+- **The sizes ran from the smallest to the largest,** not from the largest down, because the graded size came first. All four ran, so this changes no result.
 - **Sizes above 262,144** were not tried. The control loads up to 548,864.
 - **No coding above 98,304.** The larger sizes have long-context questions only.
 - **Grammar is not enforced.** For tool calls the server logs that this engine parses the reply and does not constrain it. All tool calls in the scored tests were valid.
-- **Another program used 0.9 GiB of the card** during `hard-pack`, so its GPU peak of 17.6 GiB is too high. Other programs used the processor at times, and each attempt records the load.
+- **Another program used about 0.9 GiB of the card** from some point in `hard-speed-9` until the end of `hard-pack-7`. The GPU peak of 17.6 GiB that the card shows at 98,304 comes from these two; the others of this size stayed below 16.8. So the rule that nothing starts while something else uses the card was not kept for `hard-pack-7`: the runner only refuses above 2 GiB. Other programs used the processor at times, and each attempt records the load.
 - **Hard tasks and open-ended jobs** have no llama.cpp result on this machine to compare with.
 
 ## Repeat
