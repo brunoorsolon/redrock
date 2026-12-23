@@ -64,6 +64,21 @@ def sequences(only=None):
     return [name for name in names if not only or name in only]
 
 
+def finished(args, label):
+    """Attempts are never repeated, so an earlier one that did not pass makes this run fail too."""
+    path = args.out / f"{label}.json"
+    if path.exists() and json.loads(path.read_text())["outcome"] != "passed":
+        control.Attempt.unsuccessful.append(label)
+        print(label, "did not pass earlier; its record is kept", flush=True)
+    return path.exists()
+
+
+def passed_record(args, label):
+    record = json.loads((args.out / f"{label}.json").read_text())
+    require(record["outcome"] == "passed", f"{label} did not pass: {record.get('failure', record['outcome'])}")
+    return record
+
+
 class Attempt(control.Attempt):
     """Starts only if a full attempt still fits in the total time."""
     def __enter__(self):
@@ -234,7 +249,7 @@ def refusals(args):
 def numbers(args):
     for name in sequences(args.only):
         label = f"numbers-{name}{args.suffix}"
-        if (args.out / f"{label}.json").exists():
+        if finished(args, label):
             continue
         prompt, answer = (REFERENCES / f"{name}.{part}.ids" for part in ("prompt", "answer"))
         with Attempt(args, label, [args.engine, "--model", args.model, "--ple-gguf", args.table, "--max-context", args.ctx, *ENGINE, "--eos-ids", UNUSED_ID,
@@ -247,7 +262,7 @@ def logits(args):
     """The logits tool has no table option: it finds the same table file by the model's shard name."""
     for name in sequences(args.only):
         label = f"logits-{name}{args.suffix}"
-        if (args.out / f"{label}.json").exists():
+        if finished(args, label):
             continue
         where = args.out / label
         where.mkdir(parents=True)
@@ -267,10 +282,10 @@ def score(args):
     import references
     import score as scorer
     summary = json.loads((REFERENCES / "summary.json").read_text())["sequences"]
-    record = json.loads((args.out / f"serve{args.suffix}.json").read_text())
-    require(record["outcome"] == "passed", "the serve run did not pass")
+    record = passed_record(args, f"serve{args.suffix}")
     result, details = {}, {}
     for name in summary:
+        passed_record(args, f"numbers-{name}{args.suffix}")
         reference = references.read_top20(REFERENCES / f"{name}.gpu.top20.tsv")
         engine = scorer.read_engine("poly", args.out / f"numbers-{name}{args.suffix}.log")
         require(len(engine) == len(reference) == STEPS, f"{name}: {len(engine)} engine steps")
@@ -285,6 +300,7 @@ def score(args):
                      differs=[{"step": i, "lead": round(r[2], 4)} for i, r in enumerate(rows) if r[2] >= .5 and not r[1]])
         full = args.out / f"logits-{name}{args.suffix}"
         if args.full:
+            passed_record(args, f"logits-{name}{args.suffix}")
             p = scorer.load_full(args.full / f"{name}.gpu.full")
             q = np.concatenate([scorer.load_full(full / part) for part in ("prompt_logits.f32", "decode_logits.f32")])
             require(p.shape == q.shape == (STEPS, VOCABULARY) and np.isfinite(q).all(), f"{name}: full logits {q.shape}")
