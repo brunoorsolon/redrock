@@ -115,11 +115,11 @@ These are the `long-*` attempts here and in [#31](qwen4-hip-control.md#context),
 
 - **Two connections dropped, cause unknown.** In `hard-pack` and `hard-route`, one request of the coding agent each failed at once with "Connection error", right after the reply before it. The server logged nothing for either, kept running and answered the retry two seconds later. This is 2 of 733 agent replies; the agent runs with llama.cpp had none, but were too few to tell the engines apart. A [probe](qwen4-http/keepalive-probe.md) of 1,838 requests in a row, 1,187 of them through the container network of the coding runs, dropped none. A client that does not retry would have seen an error.
 - **One request at a time,** text only, drafting off. Parallel requests, images and drafting were not tested.
-- **The sizes ran from the smallest to the largest,** not from the largest down, because the graded size came first. All four ran, so this changes no result.
+- **The sizes ran from the smallest to the largest,** not from the largest down as #43 asks. All four ran, so this changes no result.
 - **Sizes above 262,144** were not tried. The control loads up to 548,864.
 - **No coding above 98,304.** The larger sizes have long-context questions only.
 - **Grammar is not enforced.** For tool calls the server logs that this engine parses the reply and does not constrain it. All tool calls in the scored tests were valid.
-- **Another program used about 0.9 GiB of the card** from some point in `hard-speed-9` until the end of `hard-pack-7`. The GPU peak of 17.6 GiB that the card shows at 98,304 comes from these two; the others of this size stayed below 16.8. So the rule that nothing starts while something else uses the card was not kept for `hard-pack-7`: the runner only refuses above 2 GiB. Other programs used the processor at times, and each attempt records the load.
+- **Another program used about 0.9 GiB of the card** from some point in `hard-speed-9` to some point in `hard-pack-7`. The GPU peak of 17.6 GiB that the card shows at 98,304 comes from these two; the others of this size stayed below 16.8. So the rule that nothing starts while something else uses the card was not kept for `hard-pack-7`: the runner only refuses above 2 GiB. Other programs used the processor at times, and each attempt records the load.
 - **Hard tasks and open-ended jobs** have no llama.cpp result on this machine to compare with.
 
 ## Repeat
