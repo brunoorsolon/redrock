@@ -66,6 +66,10 @@ static int print_info(const std::string& file, const std::string& vision) {
     }
     Manifest m;
     parse_manifest(rd.manifest_json(), m, false);
+#ifdef HY4_R9700_HIP
+    const bool has_dfly = false;
+    const int images = 0;
+#else
     // what this program CAN do (serve starts without what it cannot): drafter=none|dfly2 (the 5-layer DFly2 drafter in Section 1), images=0|1 (the Vision shard's SigLIP2 reader)
     const bool has_dfly = m.T.count("model.dfly_layers.0.self_attn.q_a_proj.weight") && m.T.count("model.dfly_layers.hidden_correction.gate_proj.weight");
     // images=1: this engine build reads pictures (image= keys on GEN, started with --vision Hy4-Flash-Vision.strata). With `--vision FILE` given the key says whether THAT shard is usable
@@ -77,6 +81,7 @@ static int print_info(const std::string& file, const std::string& vision) {
         images = vision_probe(vision, vi, verr) ? 1 : 0;
         if (!images) fprintf(stderr, "vision shard: %s\n", verr.c_str());
     }
+#endif
     printf("arch=hy4flash layers=%d hidden=%d vocab=%d experts=%d eos=%d drafter=%s images=%d image_pad=%d image_max_pixels=%d\n", m.c.n_layers, m.c.hidden, m.c.vocab, m.c.n_experts, m.c.eos,
            has_dfly ? "dfly2" : "none", images, VitCfg().image_token, (int)VitCfg().max_pixels);
     return 0;
@@ -490,6 +495,10 @@ int main(int argc, char** argv) {
         fprintf(stderr, "Hy4 HIP requires --model and --engram, with text only and drafting off\n");
         return 2;
     }
+    if (max_ctx < 0 || max_ctx > 1048576 || chunk < 0 || chunk > 8192 || index_topk < 4 || index_topk > 2048 || gen < 0) {
+        fprintf(stderr, "Hy4 HIP context, chunk, index top-k or output count is out of range\n");
+        return 2;
+    }
 #endif
     if (gpu >= 0) HCK(hipSetDevice(gpu));
     if (serve) {
@@ -546,7 +555,22 @@ int main(int argc, char** argv) {
     if (!tok_path.empty()) {
         std::ifstream f(tok_path);
         long v;
+#ifdef HY4_R9700_HIP
+        while (f >> v) {
+            if (v < 0 || v >= 120832 || tok.size() >= 1048576) {
+                fprintf(stderr, "Token IDs or prompt length are outside the model limits\n");
+                return 2;
+            }
+            tok.push_back((int32_t)v);
+        }
+        if (!f.eof() || (max_ctx == 0 && (int64_t)tok.size() + gen + 16 > 1048576) ||
+            (max_ctx > 0 && tok.size() >= (size_t)max_ctx)) {
+            fprintf(stderr, "Invalid Hy4 token file or context length\n");
+            return 2;
+        }
+#else
         while (f >> v) tok.push_back((int32_t)v);
+#endif
         if (max_ctx <= 0 && !tok.empty()) max_ctx = (int)tok.size() + gen + 16;
     }
     chunk = plan_memory(max_ctx > 0 ? max_ctx : 32768, chunk, tot, model, !peer_devs.empty());
@@ -583,13 +607,6 @@ int main(int argc, char** argv) {
         if (ctx_auto) max_ctx = (int)tok.size() + gen + 16;  // the pads grew the prompt (the card plan above used the unexpanded length)
     }
     int T0 = (int)tok.size();
-#ifdef HY4_R9700_HIP
-    if (std::any_of(tok.begin(), tok.end(), [&](int32_t id) { return id < 0 || id >= g.man.c.vocab; }) ||
-        (max_ctx > 0 && T0 >= max_ctx)) {
-        fprintf(stderr, "Token IDs or prompt length are outside the model limits\n");
-        return 2;
-    }
-#endif
     if (T0 == 0 && dump_dfly_batch.empty()) {
         fprintf(stderr, "no tokens\n");
         return 2;
