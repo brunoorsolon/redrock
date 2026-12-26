@@ -17,6 +17,7 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_NO_STOP    if set, READY without "stop": STOP is ignored and the request runs to its end
   FAKE_PROMPT_N   if set, lie about the prompt size in DONE (mismatch test)
   FAKE_GEN_FILE   if set, append every received GEN/GENI line to this file
+  FAKE_REUSED     number reused tokens reported in DONE (default 0)
   FAKE_ARGS_FILE  if set, write the received arguments there, one per line, before READY
 """
 import os
@@ -119,4 +120,4 @@ while True:
             time.sleep(delay)
     first = False
     # DONE <generated> <prompt> <prompt_ms> <decode_ms> <finish> <drafts_accepted> <drafts_offered> <reused>
-    say("DONE %d %s 12.5 %.1f %s 0 0 0" % (produced, env("FAKE_PROMPT_N", str(prompt_n)), produced * 10.0, finish))
+    say("DONE %d %s 12.5 %.1f %s 0 0 %s" % (produced, env("FAKE_PROMPT_N", str(prompt_n)), produced * 10.0, finish, env("FAKE_REUSED", "0")))

@@ -45,19 +45,10 @@ check $([ "$content" = "Hello, world!" ] && echo 0 || echo 1) "chat content: $(e
 check $([ "$(echo "$r" | j 'd["choices"][0]["finish_reason"]')" = stop ] && echo 0 || echo 1) "finish_reason stop"
 check $([ "$(echo "$r" | j 'd["usage"]["completion_tokens"]')" = 4 ] && echo 0 || echo 1) "usage.completion_tokens 4"
 
-# cache_prompt false reaches the engine as cache_prompt=0; true or absent adds no key.
+# cache_prompt is for Qwen4 only: another engine receives no cache_prompt key for a false request.
 : > "$GEN_LOG"
 curl -s -o /dev/null "$URL/v1/chat/completions" -H 'content-type: application/json' -d '{"model":"fake","messages":[{"role":"user","content":"cache false"}],"max_tokens":1,"cache_prompt":false}'
-check $([ "$(wc -l < "$GEN_LOG")" = 1 ] && grep -q ' cache_prompt=0 ' "$GEN_LOG" && echo 0 || echo 1) "chat cache_prompt false sends cache_prompt=0: $(tail -1 "$GEN_LOG")"
-: > "$GEN_LOG"
-curl -s -o /dev/null "$URL/v1/chat/completions" -H 'content-type: application/json' -d '{"model":"fake","stream":true,"messages":[{"role":"user","content":"cache false"}],"max_tokens":1,"cache_prompt":false}'
-check $([ "$(wc -l < "$GEN_LOG")" = 1 ] && grep -q ' cache_prompt=0 ' "$GEN_LOG" && echo 0 || echo 1) "streamed cache_prompt false sends cache_prompt=0"
-: > "$GEN_LOG"
-curl -s -o /dev/null "$URL/v1/chat/completions" -H 'content-type: application/json' -d '{"model":"fake","messages":[{"role":"user","content":"cache true"}],"max_tokens":1,"cache_prompt":true}'
-check $([ "$(wc -l < "$GEN_LOG")" = 1 ] && ! grep -q 'cache_prompt=' "$GEN_LOG" && echo 0 || echo 1) "cache_prompt true sends no cache_prompt key"
-: > "$GEN_LOG"
-curl -s -o /dev/null "$URL/v1/chat/completions" -H 'content-type: application/json' -d '{"model":"fake","messages":[{"role":"user","content":"cache omitted"}],"max_tokens":1}'
-check $([ "$(wc -l < "$GEN_LOG")" = 1 ] && ! grep -q 'cache_prompt=' "$GEN_LOG" && echo 0 || echo 1) "omitted cache_prompt sends no cache_prompt key"
+check $([ "$(wc -l < "$GEN_LOG")" = 1 ] && ! grep -q 'cache_prompt=' "$GEN_LOG" && echo 0 || echo 1) "a non-Qwen engine receives no cache_prompt key: $(tail -1 "$GEN_LOG")"
 
 # streaming chat: role chunk, content deltas, finish chunk, [DONE]
 s=$(curl -s -N "$URL/v1/chat/completions" -H 'content-type: application/json' -d '{"model":"fake","stream":true,"messages":[{"role":"user","content":"Say hello"}],"max_tokens":32}')
