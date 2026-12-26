@@ -1,6 +1,8 @@
 #pragma once
 #include <atomic>
 #include <condition_variable>
+#include <cstdio>
+#include <cstdlib>
 #include <deque>
 #include <iostream>
 #include <memory>
@@ -20,6 +22,13 @@ public:
         // On a fatal inference error stdin may still be open. The reader owns its state until EOF or QUIT.
         std::thread([input] { input->read_lines(); }).detach();
         return input;
+    }
+
+    [[noreturn]] static void fatal_exit(int status) {
+        // std::exit can wait for stdin's lock while the reader is blocked in getline.
+        std::fflush(stdout);
+        std::fflush(stderr);
+        std::_Exit(status);
     }
 
     bool next(std::string& out) {

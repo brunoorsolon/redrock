@@ -349,6 +349,13 @@ if(STRATA_BUILD_TESTS)
     add_test(NAME ik2_fatal_test COMMAND ik2_fatal_test)
   endif()
 
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(hy4_line_input_test tests/hy4_line_input_test.cpp)
+    target_compile_features(hy4_line_input_test PRIVATE cxx_std_17)
+    target_link_libraries(hy4_line_input_test PRIVATE Threads::Threads)
+    add_test(NAME hy4_line_input_test COMMAND hy4_line_input_test)
+  endif()
+
   # the imported Qwen4 engine's --serve ends while its stdin stays open (#63): its real main.cpp, a stand-in engine, no
   # GPU. The Engine functions the test never calls stay unresolved.
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

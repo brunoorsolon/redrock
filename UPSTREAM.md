@@ -83,6 +83,10 @@ The pinned Jinja engine and qwen3-coder parser already render the selected GGUF'
 
 [`frontend/tests/qwen4_chat.py`](frontend/tests/qwen4_chat.py) checks both, with tool calls and tool-result continuation, and `frontend/tests/e2e.sh` runs it. Its template, `frontend/tests/data/qwen4-chat-template.jinja` (SHA-256 `fa5c7fb06ab489f810663114f507c0473460162d89721c3b6b85081a1b65da4f`, Apache-2.0), is `tokenizer.chat_template` from shard 1 of ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF at `5ad37d0645bfce69cab202c1077fad1243e25bed`. It differs from both the Qwen `tokenizer-compat` template and llama.cpp's copy named in the [#23 assessment](docs/qualification/qwen4-r9700-assessment.md).
 
+### Hy4 native HIP recipe (issue #40)
+
+The `strata-hy4` recipe builds the retained Hy4 runner for Linux `gfx1201` using the HIP matrix and attention paths tested in #30 and #35. The feasibility review of Strata `e654c31512de7dce66cd767c210ffb28d8e26fb9` informed the scope; no files from that revision were needed. The runner's upstream source stays `6e38f588a646c0ee6948a74afbe670eb75896106`. The fatal-exit handling follows the existing Redrock Inkling fix (UnbiasedStrata `9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56`), preserving Hy4's exit status and diagnostics. The `hy4_hip` lock entry records the exact native pair and license; the old CUDA and Metal build selections are unchanged.
+
 ### Upstream llama.cpp/HIP control (issue #26)
 
 The `llama_cpp_reference` lock entry pins unmodified `ggml-org/llama.cpp` at `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9` (`b13520`, MIT) as the comparison control for #31 and #32. It is not a Redrock dependency or a tracked feed: no engine or adapter source comes from it, and the `llama_cpp` gitlink does not advance. [Its record](docs/qualification/llama-reference.md) gives the selection, the build outside the checkout and the verification.

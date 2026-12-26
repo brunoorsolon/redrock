@@ -417,7 +417,14 @@ int main(int argc, char** argv) {
         else if (a == "--vision") vision_path = nxt();           // HY4-VISION: the Vision shard; loaded on the first request that carries a picture
         else if (a == "--image") image_files.push_back(nxt());  // HY4-VISION (offline runs): a picture file per image-pad token of --tokens, in order (the engine expands each pad)
         else if (a == "--image-max-pixels") image_max_pixels = atoll(nxt().c_str());
-        else if (a == "--vram-experts-gb" || a == "--ram-experts-gb" || a == "--engram-cache-mib") fprintf(stderr, "[args] %s %s: not used by this runner yet\n", a.c_str(), nxt().c_str());
+        else if (a == "--vram-experts-gb" || a == "--ram-experts-gb" || a == "--engram-cache-mib") {
+#ifdef HY4_R9700_HIP
+            fprintf(stderr, "%s is not a runner option; use the documented HIP placement controls\n", a.c_str());
+            return 2;
+#else
+            fprintf(stderr, "[args] %s %s: not used by this runner yet\n", a.c_str(), nxt().c_str());
+#endif
+        }
         else if (a == "--kv") {
             std::string kv = nxt();
             if (kv != "fp16") {
@@ -468,6 +475,22 @@ int main(int argc, char** argv) {
             gpu = primary_gpu;
         }
     }
+#ifdef HY4_R9700_HIP
+    int devices = 0;
+    hipDeviceProp_t device{};
+    if (primary_gpu != 0 || !peer_devs.empty() || hipGetDeviceCount(&devices) != hipSuccess || devices != 1 ||
+        hipGetDeviceProperties(&device, 0) != hipSuccess || device.integrated ||
+        std::string(device.gcnArchName).substr(0, std::strcspn(device.gcnArchName, ":")) != "gfx1201") {
+        fprintf(stderr, "Isolate one discrete gfx1201 GPU with ROCR_VISIBLE_DEVICES before running Hy4\n");
+        return 2;
+    }
+    if (draft == "auto") draft = "off";
+    if (draft != "off" || !dfly_override.empty() || !dump_dfly_batch.empty() || alloc_only ||
+        !vision_path.empty() || !image_files.empty() || model.empty() || engram.empty() || no_engram) {
+        fprintf(stderr, "Hy4 HIP requires --model and --engram, with text only and drafting off\n");
+        return 2;
+    }
+#endif
     if (gpu >= 0) HCK(hipSetDevice(gpu));
     if (serve) {
         if (model.empty()) {
@@ -532,7 +555,7 @@ int main(int argc, char** argv) {
     g.has_vision = !vision_path.empty();
     g.peer_devs = peer_devs;
     double t_load0 = now_s();
-    if (!load_gpu_model(g, model, true)) return 1;
+    if (!load_gpu_model(g, model, true, engram)) return 1;
     if (!dfly_override.empty()) {
         std::string derr;
         if (!load_dfly_override(g, dfly_override, derr)) { fprintf(stderr, "dfly-override: %s\n", derr.c_str()); return 1; }
@@ -560,6 +583,13 @@ int main(int argc, char** argv) {
         if (ctx_auto) max_ctx = (int)tok.size() + gen + 16;  // the pads grew the prompt (the card plan above used the unexpanded length)
     }
     int T0 = (int)tok.size();
+#ifdef HY4_R9700_HIP
+    if (std::any_of(tok.begin(), tok.end(), [&](int32_t id) { return id < 0 || id >= g.man.c.vocab; }) ||
+        (max_ctx > 0 && T0 >= max_ctx)) {
+        fprintf(stderr, "Token IDs or prompt length are outside the model limits\n");
+        return 2;
+    }
+#endif
     if (T0 == 0 && dump_dfly_batch.empty()) {
         fprintf(stderr, "no tokens\n");
         return 2;

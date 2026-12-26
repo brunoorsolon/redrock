@@ -8,12 +8,14 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "hy4_io.h"
+#include "hy4_line_input.h"
 #include "hy4_manifest.h"
 #include "strata/artifact/strata_reader.hpp"
 #if defined(__aarch64__) && defined(__linux__)
@@ -25,7 +27,7 @@
         hipError_t e_ = (x);                                                                                          \
         if (e_ != hipSuccess) {                                                                                       \
             fprintf(stderr, "HIP error %d (%s) at %s:%d\n", (int)e_, hipGetErrorString(e_), __FILE__, __LINE__);      \
-            exit(3);                                                                                                  \
+            hy4::LineInput::fatal_exit(3);                                                                             \
         }                                                                                                             \
     } while (0)
 
@@ -716,7 +718,67 @@ inline bool load_experts_tiered(GpuModel& g, const std::string& path, size_t vra
     return true;
 }
 
-inline bool load_gpu_model(GpuModel& g, const std::string& path, bool with_experts) {
+#ifdef HY4_R9700_HIP
+inline bool validate_text_pack(const GpuModel& g, const std::string& engram, std::string& err) {
+    using strata::artifact::StrataFileReader;
+    using strata::artifact::StrataProfile;
+    const auto& h = g.rd.header();
+    const auto& c = g.man.c;
+    const auto& e = g.man.e;
+    const auto& dir = g.rd.expert_directory();
+    if (h.profile != StrataProfile::Tiered || c.n_layers != 42 || c.hidden != 3072 || c.hc != 4 || c.vocab != 120832 ||
+        c.q_lora != 1024 || c.kv_lora != 512 || c.qk_nope != 192 || c.qk_rope != 64 || c.qk_head != 256 || c.v_head != 256 ||
+        c.window != 512 || c.kpool != 4 || c.n_idx_head != 16 || c.idx_dim != 128 || c.heads_sparse != 32 || c.heads_swa != 64 ||
+        c.n_experts != 512 || c.top_k != 16 || dir.size() != 41 * 512 || e.n_mod != 4 || e.n_gram != 3 || e.n_head != 8 ||
+        e.mult.size() != 12 || e.primes.size() != 64 || e.offs.size() != 64) {
+        err = "incompatible Hy4 text pack geometry";
+        return false;
+    }
+    for (const auto& layer : e.layers) {
+        if (layer < 0 || layer >= c.n_layers) { err = "invalid Engram layer"; return false; }
+    }
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(g.path, ec);
+    for (const auto& s : h.sections) {
+        if (ec || s.file_offset > size || s.byte_length > size - s.file_offset) {
+            err = "truncated Hy4 text pack";
+            return false;
+        }
+    }
+    for (const auto& [name, t] : g.man.T) {
+        if (t.shape.empty() || t.off > h.sections[1].byte_length || t.bytes > h.sections[1].byte_length - t.off) {
+            err = "invalid Hy4 trunk tensor: " + name;
+            return false;
+        }
+    }
+    for (size_t layer = 0; layer < 41; ++layer) {
+        bool seen[512]{};
+        for (size_t rank = 0; rank < 512; ++rank) {
+            const auto& d = dir[layer * 512 + rank];
+            if (d.expert_id >= 512 || seen[d.expert_id] || d.body_offset > h.sections[4].byte_length ||
+                d.body_bytes > h.sections[4].byte_length - d.body_offset || d.dn_offset >= d.body_bytes ||
+                !((d.gu_code_id == 2 && d.dn_code_id == 3) || (d.gu_code_id == 3 && d.dn_code_id == 3) ||
+                  (d.gu_code_id == 4 && d.dn_code_id == 4))) {
+                err = "incompatible SQ-64 expert directory";
+                return false;
+            }
+            seen[d.expert_id] = true;
+        }
+    }
+    StrataFileReader shard;
+    if (!shard.open(engram, err)) return false;
+    const auto& sh = shard.header();
+    const auto shard_size = std::filesystem::file_size(engram, ec);
+    if (sh.profile != StrataProfile::EngramShard || std::memcmp(h.engram_shard_sha256, sh.sections[4].sha256, 32) != 0 ||
+        ec || sh.sections[4].file_offset >= shard_size || (shard_size - sh.sections[4].file_offset) % 4096 != 0) {
+        err = "incompatible Hy4 Engram shard";
+        return false;
+    }
+    return true;
+}
+#endif
+
+inline bool load_gpu_model(GpuModel& g, const std::string& path, bool with_experts, const std::string& engram = {}) {
     std::string err;
     g.path = path;
     double t0 = now_s();
@@ -724,7 +786,21 @@ inline bool load_gpu_model(GpuModel& g, const std::string& path, bool with_exper
         fprintf(stderr, "open: %s\n", err.c_str());
         return false;
     }
+#ifdef HY4_R9700_HIP
+    try {
+        parse_manifest(g.rd.manifest_json(), g.man);
+    } catch (const std::exception& e) {
+        fprintf(stderr, "manifest: %s\n", e.what());
+        return false;
+    }
+    if (!validate_text_pack(g, engram, err)) {
+        fprintf(stderr, "pack: %s\n", err.c_str());
+        return false;
+    }
+#else
+    (void)engram;
     parse_manifest(g.rd.manifest_json(), g.man);
+#endif
     fprintf(stderr, "[load] manifest %.1f s: %zu trunk tensors\n", now_s() - t0, g.man.T.size());
     const auto& h = g.rd.header();
     g.trunk_bytes = h.sections[1].byte_length;
