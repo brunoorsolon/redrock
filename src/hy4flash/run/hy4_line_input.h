@@ -20,15 +20,23 @@ public:
     static std::shared_ptr<LineInput> start() {
         auto input = std::make_shared<LineInput>();
         // On a fatal inference error stdin may still be open. The reader owns its state until EOF or QUIT.
+#ifdef __linux__
+        reading_.store(true);
+#endif
         std::thread([input] { input->read_lines(); }).detach();
         return input;
     }
 
-    [[noreturn]] static void fatal_exit(int status) {
+    static int exit_if_reading(int status) {
+#ifdef __linux__
         // std::exit can wait for stdin's lock while the reader is blocked in getline.
-        std::fflush(stdout);
-        std::fflush(stderr);
-        std::_Exit(status);
+        if (reading_.load()) {
+            std::fflush(stdout);
+            std::fflush(stderr);
+            std::_Exit(status);
+        }
+#endif
+        return status;
     }
 
     bool next(std::string& out) {
@@ -57,11 +65,17 @@ private:
             ready_.notify_one();
             if (line == "QUIT") break;
         }
+#ifdef __linux__
+        reading_.store(false);
+#endif
         std::lock_guard<std::mutex> lock(mutex_);
         eof_ = true;
         ready_.notify_one();
     }
 
+#ifdef __linux__
+    inline static std::atomic<bool> reading_{false};
+#endif
     std::mutex mutex_;
     std::condition_variable ready_;
     std::deque<std::string> lines_;

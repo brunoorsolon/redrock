@@ -70,7 +70,7 @@ struct Manifest {
         auto it = T.find(n);
         if (it == T.end()) {
             fprintf(stderr, "missing tensor %s\n", n.c_str());
-            LineInput::fatal_exit(2);
+            std::exit(LineInput::exit_if_reading(2));
         }
         return it->second;
     }

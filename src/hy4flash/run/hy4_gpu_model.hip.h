@@ -29,7 +29,7 @@
         hipError_t e_ = (x);                                                                                          \
         if (e_ != hipSuccess) {                                                                                       \
             fprintf(stderr, "HIP error %d (%s) at %s:%d\n", (int)e_, hipGetErrorString(e_), __FILE__, __LINE__);      \
-            hy4::LineInput::fatal_exit(3);                                                                             \
+            std::exit(hy4::LineInput::exit_if_reading(3));                                                                             \
         }                                                                                                             \
     } while (0)
 

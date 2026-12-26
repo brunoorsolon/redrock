@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 int main() {
+    if (hy4::LineInput::exit_if_reading(4) != 4) return 1;
     int in[2], out[2];
     if (pipe(in) || pipe(out)) return 1;
     const pid_t child = fork();
@@ -22,7 +23,7 @@ int main() {
             std::this_thread::yield();
         }
         std::fputs("ERR", stdout);
-        input->fatal_exit(3);
+        std::exit(input->exit_if_reading(3));
     }
     close(in[0]);
     close(out[1]);

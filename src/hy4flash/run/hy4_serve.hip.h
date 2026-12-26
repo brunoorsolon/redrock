@@ -400,7 +400,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
         }
         if (failed) {
             proto("ERR forward: %s", err.c_str());
-            LineInput::fatal_exit(1);
+            return LineInput::exit_if_reading(1);
         }
         const double prompt_ms = (now_s() - t0) * 1000.0;
         int made = 0;
@@ -425,7 +425,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
             fwd = spec->run(tok, limit, max_ctx, EOS, EOT, [&](int t) { proto("T %d", t); return !in->stop.load(); }, fin, e2, made, &q.s, &rng);
             if (fin == "error") {
                 proto("ERR spec: %s", e2.c_str());
-                LineInput::fatal_exit(1);
+                return LineInput::exit_if_reading(1);
             }
             finish = fin == "stop" ? "stop" : fin == "cancel" ? "cancel" : "length";
             spec->report(stderr, (now_s() - t1) * 1000.0);
@@ -471,7 +471,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
         }
         if (failed) {
             proto("ERR forward: %s", err.c_str());
-            LineInput::fatal_exit(1);
+            return LineInput::exit_if_reading(1);
         }
         if (nonfinite) finish = "nonfinite";
         if (!o.session_reuse || has_images) fwd = 0;
