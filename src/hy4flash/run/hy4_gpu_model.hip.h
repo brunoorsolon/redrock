@@ -14,6 +14,7 @@
 #include <thread>
 #include <vector>
 
+#include "hy4_engram.h"
 #include "hy4_io.h"
 #include "hy4_line_input.h"
 #include "hy4_manifest.h"
@@ -774,9 +775,17 @@ inline bool validate_text_pack(const GpuModel& g, const std::string& engram, std
     if (!shard.open(engram, err)) return false;
     const auto& sh = shard.header();
     const auto shard_size = std::filesystem::file_size(engram, ec);
+    const auto data_offset = sh.sections[4].file_offset;
     if (sh.profile != StrataProfile::EngramShard || std::memcmp(h.engram_shard_sha256, sh.sections[4].sha256, 32) != 0 ||
-        ec || sh.sections[4].file_offset >= shard_size || (shard_size - sh.sections[4].file_offset) % 4096 != 0) {
+        ec || data_offset >= shard_size || (shard_size - data_offset) % ENGRAM_PAGE != 0) {
         err = "incompatible Hy4 Engram shard";
+        return false;
+    }
+    EngramMeta metadata;
+    if (!load_engram_meta_json(g.rd.manifest_json(), metadata, err)) return false;
+    // The shard header's section-4 length is not a byte count; the model manifest gives the page count.
+    if (metadata.total_pages <= 0 || uint64_t(metadata.total_pages) != (shard_size - data_offset) / ENGRAM_PAGE) {
+        err = "Hy4 Engram shard page count differs from the text pack";
         return false;
     }
     return true;
