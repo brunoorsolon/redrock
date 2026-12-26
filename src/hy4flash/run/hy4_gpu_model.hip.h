@@ -18,6 +18,7 @@
 #include "hy4_line_input.h"
 #include "hy4_manifest.h"
 #include "strata/artifact/strata_reader.hpp"
+#include "strata/quant/sk_codecs.hpp"
 #if defined(__aarch64__) && defined(__linux__)
 #include <sys/auxv.h>
 #endif
@@ -730,7 +731,8 @@ inline bool validate_text_pack(const GpuModel& g, const std::string& engram, std
         c.q_lora != 1024 || c.kv_lora != 512 || c.qk_nope != 192 || c.qk_rope != 64 || c.qk_head != 256 || c.v_head != 256 ||
         c.window != 512 || c.kpool != 4 || c.n_idx_head != 16 || c.idx_dim != 128 || c.heads_sparse != 32 || c.heads_swa != 64 ||
         c.n_experts != 512 || c.top_k != 16 || dir.size() != 41 * 512 || e.n_mod != 4 || e.n_gram != 3 || e.n_head != 8 ||
-        e.mult.size() != 12 || e.primes.size() != 64 || e.offs.size() != 64) {
+        e.token_map.size() != (size_t)c.vocab || e.mult.size() != 12 || e.primes.size() != 64 || e.offs.size() != 64 ||
+        std::any_of(e.primes.begin(), e.primes.end(), [](uint64_t n) { return n == 0; })) {
         err = "incompatible Hy4 text pack geometry";
         return false;
     }
@@ -755,8 +757,11 @@ inline bool validate_text_pack(const GpuModel& g, const std::string& engram, std
         bool seen[512]{};
         for (size_t rank = 0; rank < 512; ++rank) {
             const auto& d = dir[layer * 512 + rank];
-            if (d.expert_id >= 512 || seen[d.expert_id] || d.body_offset > h.sections[4].byte_length ||
-                d.body_bytes > h.sections[4].byte_length - d.body_offset || d.dn_offset >= d.body_bytes ||
+            const size_t gu_block = strata::quant::sk::superblock_bytes((strata::quant::sk::SkCode)d.gu_code_id);
+            const size_t dn_block = strata::quant::sk::superblock_bytes((strata::quant::sk::SkCode)d.dn_code_id);
+            if (d.expert_id >= 512 || seen[d.expert_id] || d.body_offset % 4096 || d.body_offset > h.sections[4].byte_length ||
+                d.body_bytes > h.sections[4].byte_length - d.body_offset || d.dn_offset != 3072 + 18432 * gu_block ||
+                d.body_bytes < d.dn_offset + 9216 * dn_block ||
                 !((d.gu_code_id == 2 && d.dn_code_id == 3) || (d.gu_code_id == 3 && d.dn_code_id == 3) ||
                   (d.gu_code_id == 4 && d.dn_code_id == 4))) {
                 err = "incompatible SQ-64 expert directory";

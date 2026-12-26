@@ -1580,6 +1580,14 @@ public:
         e.fut = std::async(std::launch::async, [this, &e, tok_all, p0, T]() { ep_compute(&e, tok_all, p0, T); });
         ep_next ^= 1;
     }
+    void discard_engram_prefetch() {
+        // A cancelled prefill can leave a lookup reading from the prompt buffer reused by the next GEN.
+        for (auto& e : ep) {
+            if (e.fut.valid()) e.fut.wait();
+            e.pending = false;
+        }
+    }
+
     bool engram_prep(const int32_t* tok_all, int p0, int T, std::string& err, const TreeSpec* tree = nullptr) {
         double t0 = now_s();
         EPrep* e = nullptr;

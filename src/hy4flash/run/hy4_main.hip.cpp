@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <numeric>
@@ -563,8 +564,8 @@ int main(int argc, char** argv) {
             }
             tok.push_back((int32_t)v);
         }
-        if (!f.eof() || (max_ctx == 0 && (int64_t)tok.size() + gen + 16 > 1048576) ||
-            (max_ctx > 0 && tok.size() >= (size_t)max_ctx)) {
+        if (!f.eof() || tok.empty() || (max_ctx == 0 && (int64_t)tok.size() + gen + 16 > 1048576) ||
+            (max_ctx > 0 && (int64_t)tok.size() + gen >= max_ctx)) {
             fprintf(stderr, "Invalid Hy4 token file or context length\n");
             return 2;
         }

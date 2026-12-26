@@ -407,6 +407,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
         const char* finish = "length";
         const double t1 = now_s();
         if (cancelled) {
+            r.discard_engram_prefetch();
             proto("DONE 0 %d %.1f 0.0 cancel", T0, prompt_ms);
             fwd = 0;
             continue;
