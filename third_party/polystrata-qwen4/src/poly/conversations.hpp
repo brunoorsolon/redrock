@@ -59,40 +59,46 @@ public:
     }
 
     /// Leaves the engine at the furthest point of `ids` that can be come back to, and returns that position.
-    int64_t resume(const std::vector<int32_t>& ids) {
+    /// With `reuse` false (cache_prompt=0) the engine is reset and none of the earlier conversations is reused;
+    /// the request is read from its start and becomes the current conversation.
+    int64_t resume(const std::vector<int32_t>& ids, bool reuse = true) {
         std::lock_guard<std::recursive_mutex> lk(m_);
         const int64_t n = (int64_t) ids.size();
         turn_ = -1;
         size_t best = cur_;
         int64_t at = 0, same = 0;
-        for (size_t i = 0; i < slots_.size(); ++i) {
-            const int64_t c = common(slots_[i].seq, ids), r = reach(i, c, n);
-            if (r > at || (r == at && i == cur_)) best = i, at = r, same = c;
+        if (reuse) {
+            for (size_t i = 0; i < slots_.size(); ++i) {
+                const int64_t c = common(slots_[i].seq, ids), r = reach(i, c, n);
+                if (r > at || (r == at && i == cur_)) best = i, at = r, same = c;
+            }
         }
         ++clock_;
         // Pinned prefixes get the prompt further than any kept one (longest matching prefix wins).
-        size_t best_pin = pinned_.size();
-        int64_t best_far = at, best_same = 0;
-        for (size_t i = 0; i < pinned_.size(); ++i) {
-            const int64_t c = common(pinned_[i].slot.seq, ids);
-            const int64_t f = marked(pinned_[i].slot, c, n);
-            if (f > best_far ||
-                (f == best_far && best_pin < pinned_.size() &&
-                 (c > best_same || (c == best_same && pinned_[i].stamp > pinned_[best_pin].stamp)))) {
-                best_pin = i;
-                best_far = f;
-                best_same = c;
-            } else if (f == at && at > 0 && best_pin == pinned_.size() &&
-                       (f > 0)) {
-                best_pin = i;
-                best_same = c;
+        if (reuse) {
+            size_t best_pin = pinned_.size();
+            int64_t best_far = at, best_same = 0;
+            for (size_t i = 0; i < pinned_.size(); ++i) {
+                const int64_t c = common(pinned_[i].slot.seq, ids);
+                const int64_t f = marked(pinned_[i].slot, c, n);
+                if (f > best_far ||
+                    (f == best_far && best_pin < pinned_.size() &&
+                     (c > best_same || (c == best_same && pinned_[i].stamp > pinned_[best_pin].stamp)))) {
+                    best_pin = i;
+                    best_far = f;
+                    best_same = c;
+                } else if (f == at && at > 0 && best_pin == pinned_.size() &&
+                           (f > 0)) {
+                    best_pin = i;
+                    best_same = c;
+                }
             }
+            if (best_pin < pinned_.size() && best_far > at) {
+                pinned_[best_pin].stamp = clock_;
+                return from_pinned(pinned_[best_pin].slot, best_far);
+            }
+            if (best_pin < pinned_.size() && best_far == at && at > 0) pinned_[best_pin].stamp = clock_;
         }
-        if (best_pin < pinned_.size() && best_far > at) {
-            pinned_[best_pin].stamp = clock_;
-            return from_pinned(pinned_[best_pin].slot, best_far);
-        }
-        if (best_pin < pinned_.size() && best_far == at && at > 0) pinned_[best_pin].stamp = clock_;
         if (at == 0) {
             // nothing kept starts like this
             if (!cur().seq.empty() && park(slots_.size())) cur_ = take(cur_);

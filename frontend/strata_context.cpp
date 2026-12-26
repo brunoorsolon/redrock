@@ -507,6 +507,8 @@ struct strata_context_impl {
             }
             h += lb;
         }
+        // Only Qwen4 reads this; the other engines skip the unknown key.
+        if (!t.params.cache_prompt) h += " cache_prompt=0";
         if (!images_path.empty()) {
             // GENI <max_new> [key=value ...] image_pad=<id> <file> <ids>: the engine reads strata-vision records from the
             // file and places them at the runs of image_pad (src/poly/main.cpp take_pictures, generate.cpp for strata)
