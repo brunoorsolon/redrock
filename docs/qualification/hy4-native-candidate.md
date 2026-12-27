@@ -1,11 +1,11 @@
 # Hy4-Flash on the R9700: #40 native-engine evidence
 
-**Status:** standalone Linux `gfx1201` HIP runner compiled and packaged; exact native pair inspected and CPU full-model anchors measured. Native GPU generation, state continuation, an end-to-end fatal exit and candidate-vs-reference agreement are not yet measured. Neither these diagnostics nor a passing build qualify Hy4 for coding or through HTTP (#42).
+**Status:** the standalone Linux `gfx1201` HIP candidate ran the exact native pair on the R9700. The native protocol streamed tokens, resumed a prompt, recovered from cancellation and shut down after a fatal forward error. The numerical results below are diagnostics, not a #22 grade. This does not qualify Hy4 for coding or through HTTP (#42).
 
 ## Candidate and exact inputs
 
 - Source `84a063c441bc4b91fdf5d69e6db2071e2e6b7af5`, built with the [explicit recipe](../HY4.md#r9700hip-native-candidate), GCC `16.2.1`, ROCm clang `20.0.0`, CMake `4.3.0`. Build and package returned 0; shipped `strata-hy4` SHA-256 `9f3de8da74ae80c7a0ab8fba00e166575c37aed2ef91ad5c36bc6d1f4c559ebe`. Both device offload objects are `gfx1201`; CPU linker resolves selected repaired ROCr library `63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca` and system HIP, zstd and their dependents; no CUDA BLAS/llama.cpp/ggml library in this package. The package is engine-only with source pin, MIT and stb notices and `hardware_qualification: unqualified`.
-- Running Fedora kernel `7.3.9-200.fc44.x86_64`; intended Radeon AI PRO R9700, PCI `0000:03:00.0`, ROCr UUID `GPU-26508202313fa2ac`. Read-only dependency resolution is not a GPU execution result. Under a sandbox with no device nodes, the package refused to start with exit 2.
+- Running Fedora kernel `7.3.9-200.fc44.x86_64`; Radeon AI PRO R9700, PCI `0000:03:00.0`, ROCr UUID `GPU-26508202313fa2ac`. Read-only dependency resolution is not a GPU execution result. Under a sandbox with no device nodes, the package refused to start with exit 2.
 - [Locked artifact pair](../../redrock.lock.json): SQ-64 verified at 62,030,467,072 bytes on Dec. 27 at 00:06:13 CET; Engram-Q8 at 67,584,905,216 bytes at 00:17:27 CET. Producer verified both whole-file SHA-256 values before making the filenames available. Independent header/directory check used those files: 1,433 trunk tensors and all 20,992 entries, 10,496 S2/S3, 7,216 S3/S3, 3,280 S4/S4, complete per-layer IDs and expected byte layout. SQ-64's Engram link agrees with the shard's section-4 digest `176944953bf2b601645d206171964f7fa51b77522ef5dc14ae61b0eb1c803d74` and 16,500,161 actual table pages. Code and weights have different licenses; there are no weights in the package.
 - Packaged `--info` read the verified trunk and reported 42 layers, hidden 3,072, vocabulary 120,832, 512 routed experts, `drafter=none images=0`; `--export-tokenizer` extracted vocabulary JSON `2e3f3d22065c2be5765ce99ab2410411ae338b32ce809ea20dcdb61d00198e83` and raw template `63ddd5de294df36f10c8f2c8e5f7b2a9dc2011c8481335422f04554256aee4ad`. Missing file and wrong magic both refused with exit 1. The #32 GGUF has the same 120,832 token strings by ID, but different raw template (`11b12531403da5726b7e1f6003f479043b05999e6746d39af949cbcdfd715c35`) and nonidentical quantization and Engram encoding, so its logits cannot grade this engine.
 
@@ -59,7 +59,7 @@ All ten attempts read the exact pair and completed the full 42 layers. The CPU g
 | `text-window` | `71453bac753a4340f8a5cfd2f4853fcf55770bbc079cddfeb4504434db4aa2b4` | `a9b8ff6ce1785dd7e8114edd54d4551efdc2a23973d9d15904ae802100d8c3e0` |
 | `text-index` | `a02a947107cada30c9541243f112ce3e7db5bf02fddeb5de4f544c6c74ef7894` | `427163a7616d2d56771757041d5dcad88891fbc9f106aded296a7d3608cf1605` |
 
-The full logits, reconstruction controls and per-attempt memory, reads and clocks are preserved on the test host. The score is a comparison of the two independent CPU modes, not a result for the GPU candidate.
+The full logits, reconstruction controls and per-attempt memory, reads and clocks are preserved on the test host. The preceding tables compare the two CPU modes; the HIP candidate is compared separately below. [#32](hy4-hip-control.md#reference-outputs) used 24 GPU sequences of 128 positions, with CPU comparisons on only 21 sequences (2,688 positions). It explicitly dropped CPU runs on the 16,384-, 36,864- and 86,016-token texts. Its reported KL floor (0.0145 nats) measures that GGUF's CPU vs GPU only. Here the teacher-forced IDs are reusable, but neither that floor nor a same-weight comparison is transferable.
 
 ## Native protocol and limits
 
@@ -67,4 +67,27 @@ The frozen diagnostic is 4,096 context, FP16 KV on device, 128-token prefill chu
 
 The native smoke uses initial `chat-trivia` prompt IDs, streams eight greedy tokens at temperature 0 (seed 7), extends those IDs by the generated IDs and the first eight `chat-code` prompt IDs, and requests eight more. Check `READY`, `T`, `RESUME`, `DONE`, correct prompt/reuse counts and shutdown with `QUIT` while the pipe stays open. Repeat the identical extended prompt from fresh state as a lifecycle check, not as the numerical oracle. Refuse out-of-range IDs, malformed token lists, invalid output limits and over-context prompts before accepting further `GEN` requests. For fatal behavior, exercise the real native forward error by injecting EIO on a 4-KiB Engram page read after `READY`, without modifying the inputs; wait for `ERR` and exit 1 while the parent keeps stdin open. The CPU-only regression independently verifies exit/flush while the native reader holds stdin's lock; replacing `_Exit` with `exit` in a disposable copy made the test fail via its 5-second alarm.
 
-The real HIP loader's host validation function accepted the exact pair and refused wrong magic, wrong profile, mismatched digest and a page-aligned truncated copy. No GPU device nodes were exposed for these guard checks. Both retained HIP operator-test targets still compiled, and the attention reference's own CPU check passed; earlier real-GPU operator results are in [HY4.md](../HY4.md#r9700hip-matrix-and-expert-check). A 00:42:15 CET admission attempt did not start the candidate: another workload was holding 11,481,284,608 bytes of device memory. This is not a GPU execution failure or a change to the #24 feasibility decision.
+The real HIP loader's host validation function accepted the exact pair and refused wrong magic, wrong profile, mismatched digest and a page-aligned truncated copy. No GPU device nodes were exposed for these guard checks. Both retained HIP operator-test targets still compiled, and the attention reference's own CPU check passed; earlier real-GPU operator results are in [HY4.md](../HY4.md#r9700hip-matrix-and-expert-check). A 00:42:15 CET admission attempt did not start the candidate: another workload was holding 11,481,284,608 bytes of device memory. This was not a GPU execution failure. The owner made the device available before the resumed runs on December 27; the selected card was idle at 59,916,288 bytes of device memory in use.
+
+| Live attempt | Observed result |
+| --- | --- |
+| Wrong Engram artifact | Rejected before `READY`, with `ERR` and exit 1. |
+| Native generation and continuation | After refusing four invalid requests (token ID, output count, token separator and context), the same process streamed eight tokens from 47 prompt tokens (`Mikhail Bulgakov wrote *The Master`). A 63-token extension reused 54 positions and produced eight tokens; a new process with reuse off produced the same eight IDs: `120029 120030 44 114605 55874 53034 6728 843`. Both exited 0 on `QUIT` with stdin open. |
+| Cancel and recover | Sent `STOP` after `PP 128 528`; the child emitted `DONE 0 528 … cancel` and then returned the same eight initial tokens with zero reuse. |
+| Fatal forward error | Injected EIO on a real Engram page read after `READY`; received `ERR forward: fetch_raw: short pread at page 2589`, then exit 1 while stdin was still open. No source or model substitution. |
+
+The first fresh-process attempt immediately after `QUIT` was conservatively refused by the GPU busy check, even though VRAM had returned to baseline; the identical attempt passed after a three-second interval. The other attempts used the same placement and safety caps. Loading was not a controlled cold-vs-warm comparison.
+
+Ten live scenarios completed (one expected startup refusal, four native lifecycle scenarios and five logit dumps). Across them the highest sampled whole-card VRAM was 18.78 GiB, the host-tier proxy (process-tree RSS plus device GTT increase) was at most 50.83 GiB, the highest cgroup memory peak including cache was 52.76 GiB, minimum host MemAvailable was 34.20 GiB, and no cgroup used swap. The longest attempt, including load and cleanup, was 50.85 seconds. VRAM returned to baseline (within 36 KiB) and no runner scope remained. The GPU and host-tier maxima are sampled, not exact high-water marks.
+
+## Exact-weight HIP diagnostic results
+
+Each GPU command used the full 42-layer model and the same fixed IDs as its CPU references. The 2,064-token case exercised the sparse-selection boundary and issued 132,096 Engram lookups. The candidate agreed with the independent CPU FP32 control on 414 of 416 top tokens, including all 380 positions with a reference lead of at least 0.5 nats. The two observed disagreements were on the 528-token window case, below that lead. No acceptance threshold was chosen from these results.
+
+| Fixed input | HIP/CPU FP32 top token | Mismatches among margins ≥ 0.5 | Mean top-20+rest KL | Mean full-vocabulary KL | HIP `logits.npy` SHA-256 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `chat-math` | 128 / 128 | 0 / 121 | 0.000173812 | 0.000172368 | `be548855ef6f5695260f59d06600071fd62064e7f4008b3d9149f77f97c4a7ad` |
+| `chat-code` | 128 / 128 | 0 / 116 | 0.000288456 | 0.000287418 | `4004d119f0d8a2a07a000c31be3f7ab00ae0a669bc66e96f876933d82a8479d2` |
+| `chat-trivia` | 128 / 128 | 0 / 124 | 0.002706281 | 0.002595894 | `c1c9f3bd363c6356a2013c12b79998f1dd130def63c4fbc3ef38d5cb07e9caf2` |
+| `text-window` | 14 / 16 | 0 / 12 | 0.100889728 | 0.005678024 | `791ce51f950cb02a31ec38576f3b7898c768304f89cf75f7e8246ce837d068e7` |
+| `text-index` | 16 / 16 | 0 / 7 | 0.024352498 | 0.005188092 | `c82e6837b312b5e4291a82cb62daff8aacafc36158fa03c19ddaddcacd205873` |
