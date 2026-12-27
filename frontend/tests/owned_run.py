@@ -517,8 +517,10 @@ def _worker(limits, command, *, guarded):
                 elif control == b"F" and pair and (not seal_requested or sealed):
                     failed = False
                     break
+                elif not control:
+                    raise RunFailed("controller closed without completing the workload")
                 else:
-                    raise RunFailed("controller stopped without completing the workload or seal")
+                    raise RunFailed("invalid workload completion or seal request")
             delay = min(limits.interval_seconds - (time.monotonic_ns() - at) / 1e9,
                         limits.seconds - (time.monotonic_ns() - start) / 1e9)
             select.select([sys.stdin], [], [], max(0, delay))
