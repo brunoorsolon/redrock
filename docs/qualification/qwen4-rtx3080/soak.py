@@ -73,7 +73,7 @@ def freeze():
     git('merge-base', '--is-ancestor', CHECKOUT_BASE, 'HEAD')
     pins = inputs()
     plan = {'schema': 1, 'mode': 'live', 'head': git('rev-parse', 'HEAD'), 'source': sources(), 'host': host(),
-            'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(), 'environment': ENV, 'inputs': pins,
+            'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
             'command': e.command(pins), 'ram_command': e.ram_command(pins)}
     e.validate_plan(plan)
     return plan
@@ -157,18 +157,22 @@ def watchdog_ready():
         sock.sendto(b'WATCHDOG=1', addr)
 
 
-def device():
+def device_memory():
     query = ('index,uuid,name,compute_cap,memory.total,driver_version,memory.used,utilization.gpu,'
              'utilization.memory,utilization.encoder,utilization.decoder,utilization.jpeg,utilization.ofa')
     values = command(['/usr/bin/nvidia-smi', '-i', e.GPU, '--query-gpu=' + query,
                       '--format=csv,noheader,nounits'], timeout=.55, env=ENV).split(', ')
     index, uuid, name, cap, total, driver, used, *activity = values
+    return index, {'uuid': uuid, 'identity': [name, cap, total, driver], 'used_bytes': int(used)*e.MIB,
+                   'observed_ns': time.monotonic_ns()}, activity
+
+
+def device_details(index, measured, activity):
     output = command(['/usr/bin/nvidia-smi', 'pmon', '-i', index, '-c', '1', '-s', 'um'], timeout=.55, env=ENV)
     traffic = command(['/usr/bin/nvidia-smi', 'dmon', '-i', index, '-c', '1', '-s', 't'], timeout=.55, env=ENV)
     row, = [line.split() for line in traffic.splitlines() if line.strip() and not line.startswith('#')]
     e.need(len(row) == 3 and row[0] == index, 'malformed device PCIe traffic sample')
-    return {'uuid': uuid, 'identity': [name, cap, total, driver], 'used_bytes': int(used) * e.MIB,
-            'activity': list(map(int, activity)), 'pcie_mb_s': list(map(int, row[1:])),
+    return {**measured, 'activity': list(map(int, activity)), 'pcie_mb_s': list(map(int, row[1:])),
             'clients': pmon_used(int(index), output)}
 
 
@@ -233,6 +237,7 @@ class Job:
         self.log_offset = 0
         self.server_payload = self.cleaned_payload = None
         self.cleanup_ns = None
+        self.cleaned_pids = []
 
     def emit(self, event, **fields):
         with self.lock:
@@ -245,8 +250,7 @@ class Job:
             self.sample = None
             return self.emit('phase')
 
-    def get_sample(self):
-        began = time.monotonic_ns()
+    def get_sample(self, device, began):
         # During warmup/window/reply the exact pair must stay present and in this unit.
         pair, phase, proc = self.pair, self.phase, self.proc
         processes = []
@@ -278,7 +282,7 @@ class Job:
         group['anon_bytes'] = int(dict(line.split() for line in
                                        (self.group / 'memory.stat').read_text().splitlines())['anon'])
         meminfo = _fields(Path('/proc/meminfo'))
-        sample = dict(begin_ns=began, device=device(), **_headroom(self.path), processes=processes,
+        sample = dict(begin_ns=began, device=device, **_headroom(self.path), processes=processes,
                       group=group, owned=sorted(set(owned)), host_swap_bytes=_kb(meminfo, 'SwapTotal')
                       - _kb(meminfo, 'SwapFree'))
         sample['end_ns'] = time.monotonic_ns()
@@ -287,12 +291,15 @@ class Job:
 
     def monitor(self):
         while not self.stop_event.is_set():
-            began = time.monotonic()
+            began = time.monotonic_ns()
             with self.lock:
-                sample = None
+                sample = measured = None
                 try:
-                    # No action may slip between readback and publishing its usable witness or trip.
-                    phase, sample = self.get_sample()
+                    # Read VRAM first, so later telemetry or freshness failures cannot hide a breach.
+                    index, measured, activity = device_memory()
+                    if failure := e.vram_trip(measured):
+                        raise Stop(failure)
+                    phase, sample = self.get_sample(device_details(index, measured, activity), began)
                     if time.monotonic_ns() - (self.last_sample or self.start) > e.GAP * e.NS:
                         raise Stop('telemetry-gap')
                     if abs(sample['boottime_delta_ns'] - self.boottime_delta) >= .1*e.NS:
@@ -307,18 +314,49 @@ class Job:
                     self.last_sample = sample['begin_ns']
                     self.sample = sample
                 except Exception as error:
-                    self.trip(error, sample)
-                    return
-            self.stop_event.wait(max(0, e.INTERVAL - (time.monotonic() - began)))
+                    self.trip(error, sample, measured)
+                    break
+            self.stop_event.wait(max(0, e.INTERVAL - (time.monotonic_ns() - began)/e.NS))
 
-    def trip(self, error, sample=None):
+        if self.error:
+            self.observe_trip_teardown()
+
+    def scope_pids(self):
+        return [int(pid) for pid in (self.group / 'cgroup.procs').read_text().split() if int(pid) != os.getpid()]
+
+    def observe_trip_teardown(self):
+        deadline = min(time.monotonic_ns() + e.CLEAN*e.NS, self.deadline)
+        known = {p['pid'] for p in self.targets}
+        while time.monotonic_ns() < deadline:
+            began = time.monotonic()
+            measured = None
+            try:
+                index, measured, activity = device_memory()
+                details = device_details(index, measured, activity)
+                if self.proc is not None:
+                    self.proc.poll()
+                scope = self.scope_pids()
+                clients = sorted(known.intersection(p['pid'] for p in details['clients']))
+                fresh = time.monotonic_ns() - measured['observed_ns'] < e.GAP*e.NS
+                complete = (time.monotonic_ns() < deadline and fresh and not scope and not clients
+                            and not e.vram_trip(measured))
+                self.emit('trip-teardown', device=details, scope_pids=scope, device_owned=clients, complete=complete)
+                if complete:
+                    return
+                watchdog_ready()  # bounded teardown only; no payload can resume after the trip
+            except Exception as error:
+                self.emit('trip-teardown', device=measured, complete=False, detail=str(error))
+            time.sleep(max(0, e.INTERVAL - (time.monotonic() - began)))
+        self.emit('trip-teardown-incomplete')
+
+    def trip(self, error, sample=None, measured=None):
         with self.lock:
             if self.error:
                 return
             self.error = str(error) if isinstance(error, Stop) else 'telemetry-missing'
             self.sample = None
             self.emergency_kill()  # never depend on an evidence write before stopping the payload
-            self.emit('guard-error', reason=self.error, detail=str(error), sample=sample)
+            self.emit('guard-error', reason=self.error, detail=str(error), sample=sample, device=measured)
 
     def emergency_kill(self):
         for target in reversed(self.targets):
@@ -541,7 +579,7 @@ class Job:
             self.pair = None
         deadline = begin + e.CLEAN * e.NS
         while time.monotonic_ns() < deadline:
-            left = [int(p) for p in (self.group / 'cgroup.procs').read_text().split() if int(p) != os.getpid()]
+            left = self.scope_pids()
             if not left:
                 # A monitor's short nvidia-smi helpers may share the cgroup; see a new full sample as well.
                 sample = self.witness(time.monotonic_ns(), ignore_stop=True)
@@ -553,6 +591,7 @@ class Job:
                         server_payload=self.server_payload, returncode=proc.returncode if proc is not None else None,
                         sample=sample, seconds=(time.monotonic_ns() - begin)/e.NS)
                     self.cleaned_payload = self.server_payload
+                    self.cleaned_pids = known
                     self.targets = []
                     return
             time.sleep(.025)
@@ -670,10 +709,26 @@ def run_job(job):
                 reason = 'closing-integrity'
                 job.emit('failure', reason=reason, detail=str(error))
         if clean and not job.error:
-            job.stage('finish')
+            try:
+                sample = job.witness(job.stage('finish'), ignore_stop=True)
+                with job.lock:
+                    job.check(ignore_stop=True)
+                    scope = job.scope_pids()
+                    clients = {p['pid'] for p in sample['device']['clients']}
+                    e.need(baseline is not None and not scope and not sample['owned']
+                           and not clients.intersection(job.cleaned_pids)
+                           and e.match_baseline(baseline, sample), 'final teardown witness missing or unsafe')
+                    job.emit('device-final', sample_ns=sample['begin_ns'], scope_pids=scope)
+            except Exception as error:
+                clean = False
+                reason = job.error or 'final-teardown-unconfirmed'
+                job.emit('failure', reason=reason, detail=str(error))
         job.stop_event.set()
         if job.boot.ident is not None:
-            job.boot.join(e.GAP)
+            job.boot.join(e.CLEAN + e.GAP if job.error else e.GAP)
+        reason = job.error or reason
+        if job.error and opening:
+            clean = False
         e.need(not job.boot.is_alive(), 'monitor did not stop; reservation remains charged')
     return reason, clean
 
@@ -735,7 +790,6 @@ def submit(root, plan_path, candidate_digest):
             e.atomic(path / 'plan.json', plan)
             e.validate_plan(plan)
             e.need(candidate_digest == w.digest(plan) and plan == freeze(), 'exact plan/head digest mismatch')
-            e.need(e.VRAM_BOUND_ESTABLISHED, 'pinned whole-card VRAM stopping bound not established; see soak.md')
             for old in dirs:
                 state = command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '--value', unit(old)])
                 e.need(state in ('inactive', 'failed'), 'previous batch service is still active or unknown')
@@ -773,12 +827,12 @@ def worker(path, candidate_digest):
     plan = e.read_json((path / 'plan.json').read_bytes())
     trace = e.Trace(path / 'trace.jsonl')
     reserve, = e.rows(trace.path)
-    e.need(e.VRAM_BOUND_ESTABLISHED and reserve['event'] == 'reservation'
+    e.need(reserve['event'] == 'reservation'
            and candidate_digest == reserve['plan'] == w.digest(plan)
            and reserve['boot'] == e.EPOCH.read_text().strip() and plan == freeze()
            and reserve['deadline_ns'] == reserve['ns'] + e.BATCH*e.NS
            and 0 <= time.monotonic_ns() - reserve['ns'] < e.START_SLACK*e.NS,
-           'stale reservation, altered executable or unestablished device bound')
+           'stale reservation or altered executable/policy')
     trace.index, trace.tail, trace.size = 1, reserve['hash'], trace.path.stat().st_size
     started = trace.emit('start', boot=reserve['boot'], utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
     e.need(int(os.environ.get('WATCHDOG_USEC', '0')) == 3_000_000, 'independent sampling watchdog is not active')
@@ -793,7 +847,7 @@ def worker(path, candidate_digest):
 
 
 def pre_exec(path, offset, chain):
-    e.need(e.VRAM_BOUND_ESTABLISHED and path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path),
+    e.need(path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path),
            'refusing non-campaign or unadmitted executable')
     plan = e.read_json((path / 'plan.json').read_bytes())
     e.validate_plan(plan)

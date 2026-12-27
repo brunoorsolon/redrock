@@ -15,11 +15,9 @@ MIB = 1024**2
 NS = 10**9
 GPU = 'GPU-81c383ac-6537-0a43-cf95-47a50b07d46c'
 DEVICE = ['NVIDIA GeForce RTX 3080', '8.6', '20480', '620.85.02']
-# 1 GiB between the watchdog and ceiling, conditional on owner review of transients.
 VRAM_TRIP = 18 * GIB
-VRAM_MARGIN_MIB = 1024
-# No reviewed immutable allocation bound for the pinned binary; see soak.md.
-VRAM_BOUND_ESTABLISHED = False
+VRAM_LIMIT = 19 * GIB
+VRAM_POLICY = 'owner-amended:monitored-whole-card-v1'
 RAM_CAP = 44 * GIB
 RAM_TRIP = 42 * GIB
 AVAILABLE_TRIP = 9 * GIB
@@ -72,7 +70,7 @@ def limits():
     return {key: globals()[key] for key in ('WINDOW', 'CYCLES', 'CYCLE_LIMIT', 'STARTUP', 'RAM_TIME', 'HASH_TIME',
             'INTERVAL', 'GAP', 'QUIET', 'REQUEST', 'CADENCE', 'GROWTH', 'CLEAN', 'BATCH', 'TOTAL', 'RETAIN',
             'SLOTS', 'FILE_BYTES', 'START_SLACK',
-            'SLOT_BYTES', 'VRAM_TRIP', 'VRAM_MARGIN_MIB', 'RAM_CAP', 'RAM_TRIP', 'AVAILABLE_TRIP',
+            'SLOT_BYTES', 'VRAM_TRIP', 'VRAM_LIMIT', 'RAM_CAP', 'RAM_TRIP', 'AVAILABLE_TRIP',
             'DEVICE_BASELINE', 'HOST_BASELINE')}
 
 
@@ -214,6 +212,8 @@ def account(directory):
     if plan is not None:
         need(reserve['plan'] == digest(plan), 'retained plan mismatch')
     for row in trace:
+        device = row_device(row)
+        need(not device or not vram_trip(device), 'observed VRAM trip; no automatic retry')
         event = row['event']
         if event == 'start':
             need(started is None and row['boot'] == reserve['boot']
@@ -285,14 +285,25 @@ def pair_ok(pair):
                     for key in ('pid', 'ppid', 'start_ticks')))
 
 
+def vram_trip(dev):
+    need(dev['identity'] == DEVICE and dev['uuid'] == GPU and type(dev['used_bytes']) is int
+         and 0 <= dev['used_bytes'] <= 20480*MIB, 'invalid whole-card VRAM observation')
+    if dev['used_bytes'] >= VRAM_LIMIT:
+        return 'vram-limit-observed'
+    if dev['used_bytes'] >= VRAM_TRIP:
+        return 'vram-early-trip'
+    return None
+
+
 def guard(sample, owned, *, quiet=False):
     dev = sample['device']
-    need(dev['identity'] == DEVICE and dev['uuid'] == GPU and len(dev['activity']) == 6
+    trip = vram_trip(dev)
+    if trip:
+        return trip
+    need(len(dev['activity']) == 6
          and all(type(v) is int and 0 <= v <= 100 for v in dev['activity'])
-         and len(dev['pcie_mb_s']) == 2 and all(type(v) is int and v >= 0 for v in dev['pcie_mb_s'])
-         and 0 <= dev['used_bytes'] <= 20480 * MIB, 'invalid device telemetry')
-    if dev['used_bytes'] >= VRAM_TRIP:
-        return 'vram'
+         and len(dev['pcie_mb_s']) == 2 and all(type(v) is int and v >= 0 for v in dev['pcie_mb_s']),
+         'invalid device telemetry')
     unknown = False
     for p in dev['clients']:
         readings = p['activity']
@@ -347,16 +358,32 @@ def replay(directory):
     return report
 
 
+def row_device(row):
+    return (row.get('sample') or {}).get('device') or row.get('device')
+
+
 def failed_batch(directory):
     plan = read_json((directory / 'plan.json').read_bytes())
     validate_plan(plan)
     trace = iter(rows(directory / 'trace.jsonl'))
     reserve = next(trace)
     need(reserve['event'] == 'reservation' and reserve['plan'] == digest(plan), 'foreign reservation')
-    checks, failures = {}, []
+    checks, failures, vram_events = {}, [], []
     phase = None
+    teardown = None
     tail = reserve
     for tail in trace:
+        device = row_device(tail)
+        if device:
+            try:
+                trip = vram_trip(device)
+            except (KeyError, TypeError, ValueError):
+                trip = None
+            if trip:
+                vram_events.append({'event': tail['event'], 'phase': tail.get('phase'), 'ns': tail['ns'],
+                                    'reason': trip, 'used_bytes': device['used_bytes']})
+        if tail['event'] == 'trip-teardown':
+            teardown = {k: tail[k] for k in ('ns', 'complete', 'scope_pids', 'device_owned', 'device', 'detail') if k in tail}
         if tail['event'] == 'phase':
             phase = tail['phase']
         elif tail['event'] == 'ram':
@@ -365,10 +392,13 @@ def failed_batch(directory):
             checks[phase] = 'passed' if integrity(tail['output'], tail['returncode']) else 'failed/incomplete'
         elif tail['event'] in ('failure', 'refused', 'guard-error'):
             failures.append({k: tail[k] for k in ('event', 'phase', 'reason', 'detail') if k in tail})
-    need(tail['event'] == 'end' and read_json((directory / 'receipt.json').read_bytes())
-         == {'hash': tail['hash'], 'seq': tail['seq']}, 'unsealed failure record')
-    return {'ram_checks': {stage: checks.get(stage, 'unmeasured') for stage in ('opening', 'closing')},
-            'failure_events': failures}
+    result = {'failure_events': failures, 'vram_events': vram_events, 'trip_teardown': teardown}
+    receipt = directory / 'receipt.json'
+    result['evidence_sealed'] = (tail['event'] == 'end' and receipt.exists()
+                                 and read_json(receipt.read_bytes()) == {'hash': tail['hash'], 'seq': tail['seq']})
+    if result['evidence_sealed']:
+        result['ram_checks'] = {stage: checks.get(stage, 'unmeasured') for stage in ('opening', 'closing')}
+    return result
 
 
 def _replay(directory, report):
@@ -402,9 +432,11 @@ def _replay(directory, report):
             s = row['sample']
             owned = s['owned']
             need(row['phase'] == (phases[-1] if event == 'phase' else phase), 'foreign sample phase')
-            need(all(p['identity']['pid'] in owned for p in s['processes'])
-                 and not guard(s, owned, quiet=row['phase'] in ('quiet', 'verify')), 'guard trip in trace')
-            need(start['ns'] <= s['begin_ns'] <= s['end_ns'] <= row['ns'], 'sample chronology')
+            stop = guard(s, owned, quiet=row['phase'] in ('quiet', 'verify'))
+            need(not stop, f'guard trip in trace: {stop}')
+            need(all(p['identity']['pid'] in owned for p in s['processes']), 'unowned process sample')
+            need(start['ns'] <= s['begin_ns'] <= s['device']['observed_ns'] <= s['end_ns'] <= row['ns']
+                 and row['ns'] - s['begin_ns'] <= GAP*NS, 'sample chronology or freshness')
             if last_sample is not None:
                 need(0 < s['begin_ns'] - last_sample <= GAP * NS, 'telemetry gap')
                 need(abs(s['boottime_delta_ns'] - last_boottime_delta) < .1*NS, 'host suspended during batch')
@@ -571,7 +603,14 @@ def _replay(directory, report):
     row = take('ram', 'closing')
     need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'closing RAM failure')
     report['integrity'] = 'opening and closing passed'
-    phase('finish')
+    finish = phase('finish')
+    final = take('device-final', 'finish')
+    sample = sample_by_stamp.get(final['sample_ns'])
+    need(sample is not None and finish < sample['begin_ns'] <= final['ns']
+         and final['ns'] - sample['begin_ns'] <= GAP*NS and final['scope_pids'] == []
+         and not sample['owned'] and not {p['pid'] for p in replacement.values()}.intersection(
+             p['pid'] for p in sample['device']['clients'])
+         and match_baseline(baseline, sample), 'final teardown witness missing or unsafe')
     end = take('end', 'finish')
     need(end['clean'] is True and end['failure'] is None and end['started_ns'] == start['ns']
          and end['reservation_ns'] == r['ns'] and end['elapsed_ns'] == end['ns'] - r['ns'] <= BATCH*NS
@@ -627,7 +666,7 @@ def trends(samples):
 
 def validate_plan(plan):
     need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits()
-         and plan['grant'] == GRANT and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
+         and plan.get('vram_policy') == VRAM_POLICY and plan['grant'] == GRANT and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
          'plan is not the authorized live envelope')
     for role, (_, sha) in PIN.items():
         need(plan['inputs'][role]['sha256'] == sha, f'wrong {role} pin')

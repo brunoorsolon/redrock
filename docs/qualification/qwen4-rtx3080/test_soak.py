@@ -33,7 +33,7 @@ def sample(ns, pair=None):
                       'cgroup_current_bytes': e.MIB, 'cgroup_peak_bytes': e.MIB, 'cgroup_swap_bytes': 0,
                       'cgroup_io_stat': None, 'cgroup_memory_events': {'oom': 0, 'oom_kill': 0, 'max': 0},
                       'anon_bytes': 1024},
-            'device': {'identity': e.DEVICE, 'uuid': e.GPU, 'used_bytes': e.MIB, 'activity': [0]*6, 'pcie_mb_s': [0, 0], 'clients': []}}
+            'device': {'identity': e.DEVICE, 'uuid': e.GPU, 'used_bytes': e.MIB, 'observed_ns': ns, 'activity': [0]*6, 'pcie_mb_s': [0, 0], 'clients': []}}
 
 
 class Fixture:
@@ -158,7 +158,7 @@ class Fixture:
                   seconds=1, returncode=0, sample=self.tick())
         self.pair = None
 
-    def record(self, *, wrong=False, early_fault=False, memory_difference=False, orphan=False, gap=False, extra_tail=False):
+    def record(self, *, wrong=False, early_fault=False, memory_difference=False, orphan=False, gap=False, extra_tail=False, final_vram=None, missing_final=False, teardown_vram=False):
         reservation = self.emit('reservation', plan=w.digest(self.plan), attempt=self.path.name)
         start = self.emit('start', boot='cpu-only')
         self.stage('quiet')
@@ -200,6 +200,17 @@ class Fixture:
         output = RAM_OK.replace('0 wrong', '7 wrong') if memory_difference else RAM_OK
         self.emit('ram', command=self.plan['ram_command'], output=output, returncode=int(memory_difference))
         self.stage('finish')
+        if teardown_vram:
+            self.emit('guard-error', reason='contended', detail='foreign activity')
+            self.emit('trip-teardown', device=dict(sample(self.ns)['device'], used_bytes=e.VRAM_LIMIT), complete=False)
+        elif not missing_final:
+            if final_vram is None:
+                final = self.tick()
+            else:
+                final = sample(self.ns+1)
+                final['device']['used_bytes'] = final_vram
+                self.emit('sample', sample=final)
+            self.emit('device-final', sample_ns=final['begin_ns'], scope_pids=[])
         if extra_tail:
             with (self.path/'restart.log').open('a') as raw:
                 raw.write('task 999: GEN 32 prompt=66 n_predict=32\n')
@@ -213,7 +224,8 @@ class TestSoak(unittest.TestCase):
         cases = [({}, True, 'passed'), ({'wrong': True}, False, 'passed'),
                  ({'early_fault': True}, False, 'unmeasured'), ({'memory_difference': True}, False, 'passed'),
                  ({'orphan': True}, False, 'passed'), ({'gap': True}, False, 'unmeasured'),
-                 ({'extra_tail': True}, False, 'passed')]
+                 ({'extra_tail': True}, False, 'passed'), ({'missing_final': True}, False, 'passed'),
+                 ({'final_vram': e.VRAM_LIMIT+e.MIB}, False, 'passed'), ({'teardown_vram': True}, False, 'passed')]
         for options, trusted, window in cases:
             with self.subTest(options=options), tempfile.TemporaryDirectory() as name:
                 path = Path(name)
@@ -224,6 +236,10 @@ class TestSoak(unittest.TestCase):
                                     TEMPLATE=__import__('hashlib').sha256(b'fixture').hexdigest()):
                     report = e.replay(path)
                     self.assertEqual((report['trusted'], report['window']), (trusted, window), report.get('rejected'))
+                    if 'final_vram' in options or 'teardown_vram' in options:
+                        self.assertEqual(report['vram_events'][0]['reason'], 'vram-limit-observed')
+                    if 'teardown_vram' in options:
+                        self.assertEqual(report['failure_events'][0]['reason'], 'contended')
                     if not trusted:
                         continue
                     self.assertEqual(report, e.replay(path))
@@ -255,7 +271,9 @@ class TestSoak(unittest.TestCase):
         self.assertEqual(e.guard(s, []), 'contended')
         self.assertIsNone(e.guard(s, [15]))
         s['device']['used_bytes'] = e.VRAM_TRIP
-        self.assertEqual(e.guard(s, [15]), 'vram')
+        self.assertEqual(e.guard(s, [15]), 'vram-early-trip')
+        s['device']['used_bytes'] = e.VRAM_LIMIT
+        self.assertEqual(e.guard(s, []), 'vram-limit-observed')
         s['device']['used_bytes'] = 1
         s['group']['cgroup_swap_bytes'] = 4096
         self.assertEqual(e.guard(s, [15]), 'memory')
@@ -281,7 +299,8 @@ class TestSoak(unittest.TestCase):
                 with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
                     job = soak.Job(path, {}, trace, time.monotonic_ns())
                 job.proc = child
-                with patch.object(job, 'get_sample', side_effect=OSError('counter unavailable')):
+                with patch.object(soak, 'device_memory', side_effect=OSError('counter unavailable')), \
+                        patch.object(job, 'observe_trip_teardown'):
                     job.monitor()
                 self.assertEqual(child.wait(timeout=1), -9)
                 self.assertIsNone(foreign.poll())
@@ -292,6 +311,41 @@ class TestSoak(unittest.TestCase):
                 foreign.terminate()
                 child.wait(timeout=1)
                 foreign.wait(timeout=1)
+
+    def test_teardown_observes_limit_after_early_trip_even_with_missing_activity(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)/'001'
+            path.mkdir()
+            with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+            job.phase = 'launch'
+            now = time.monotonic_ns()
+            devices = [dict(sample(now)['device'], used_bytes=n) for n in (e.VRAM_TRIP, e.VRAM_LIMIT, e.MIB)]
+            readings = [('0', dev, []) for dev in devices]
+            with patch.object(soak, 'device_memory', side_effect=readings), \
+                    patch.object(soak, 'device_details', side_effect=[OSError('pmon missing'), devices[-1]]) as details, \
+                    patch.object(job, 'scope_pids', return_value=[]), patch.object(job, 'emergency_kill') as kill, \
+                    patch.object(e, 'INTERVAL', 0):
+                job.monitor()
+            kill.assert_called_once()
+            self.assertEqual(details.call_count, 2)  # early trip did not wait for pmon
+            first, breach, final = list(e.rows(job.trace.path))
+            self.assertEqual(first['reason'], 'vram-early-trip')
+            self.assertEqual(e.vram_trip(breach['device']), 'vram-limit-observed')
+            self.assertFalse(breach['complete'])
+            self.assertTrue(final['complete'])
+
+    def test_amended_plan_is_exact(self):
+        inputs = {k: {'path': k, 'sha256': sha} for k, (_, sha) in e.PIN.items()}
+        inputs['model']['size'] = 15537914144
+        inputs['ngram'] = {'path': 'ngram', 'size': 40960917696, 'sha256': e.TABLE}
+        plan = dict(schema=1, mode='live', grant=e.GRANT, limits=e.limits(), vram_policy=e.VRAM_POLICY,
+                    host={'name': 'z20'}, gpu=e.GPU, device=e.DEVICE, inputs=inputs,
+                    command=e.command(inputs), ram_command=e.ram_command(inputs))
+        e.validate_plan(plan)
+        for altered in (dict(plan, vram_policy='unbound'), dict(plan, limits=dict(e.limits(), VRAM_LIMIT=20*e.GIB))):
+            with self.assertRaisesRegex(ValueError, 'authorized live envelope'):
+                e.validate_plan(altered)
 
     def test_actions_recheck_under_lock_and_trace_failure_cannot_skip_kill(self):
         with tempfile.TemporaryDirectory() as name:
@@ -337,7 +391,7 @@ class TestSoak(unittest.TestCase):
             trace.emit('reservation', attempt=path.name, plan=w.digest(plan), boot=boot)
             start = trace.emit('start', boot=boot)
             with patch.object(soak, 'CAMPAIGN', root), patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)), \
-                    patch.object(e, 'validate_plan'), patch.object(e, 'VRAM_BOUND_ESTABLISHED', True):
+                    patch.object(e, 'validate_plan'):
                 job = soak.Job(path, plan, trace, start)
                 job.phase = 'launch'
                 job.sample = {'begin_ns': time.monotonic_ns()}
@@ -489,21 +543,18 @@ class TestSoak(unittest.TestCase):
                     patch.object(soak, 'freeze', return_value=plan), patch.object(soak, 'command') as command:
                 with self.assertRaisesRegex(ValueError, 'digest mismatch'):
                     soak.submit(root, manifest, 'wrong digest')
-                with self.assertRaisesRegex(ValueError, 'VRAM stopping bound not established'):
-                    soak.submit(root, manifest, w.digest(plan))
                 command.assert_not_called()
                 self.assertEqual(e.account(root/'001'), 0)
-                self.assertEqual(e.account(root/'002'), 0)
-                command.side_effect = ['inactive', 'inactive', subprocess.TimeoutExpired('systemd-run', 15)]
-                with patch.object(e, 'VRAM_BOUND_ESTABLISHED', True), self.assertRaises(subprocess.TimeoutExpired):
+                command.side_effect = ['inactive', subprocess.TimeoutExpired('systemd-run', 15)]
+                with self.assertRaises(subprocess.TimeoutExpired):
                     soak.submit(root, manifest, w.digest(plan))
                 args = command.call_args.args[0]
                 for guard in ('--no-block', 'WatchdogSec=3s', 'MemorySwapMax=0', f'MemoryMax={e.RAM_CAP}',
                               f'RuntimeMaxSec={e.BATCH-e.CLEAN-e.START_SLACK}', f'TimeoutStartSec={e.START_SLACK}'):
                     self.assertIn(guard, args)
-                self.assertFalse((root/'003'/'receipt.json').exists())
+                self.assertFalse((root/'002'/'receipt.json').exists())
                 with self.assertRaises(FileNotFoundError):
-                    e.account(root/'003')
+                    e.account(root/'002')
 
     def test_ram_signatures_and_direct_read(self):
         self.assertTrue(e.integrity(RAM_OK, 0))
