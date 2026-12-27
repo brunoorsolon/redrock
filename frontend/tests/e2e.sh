@@ -12,6 +12,7 @@ MODEL=${2:-$ROOT/third_party/llama.cpp/models/ggml-vocab-qwen35.gguf}
 PORT=${PORT:-18931}
 URL=http://127.0.0.1:$PORT
 LOG=$(mktemp "${TMPDIR:-/tmp}/us2-e2e-XXXXXX")   # no suffix after the Xs: BSD mktemp rejects it
+GEN_LOG=$(mktemp "${TMPDIR:-/tmp}/us2-e2e-gen-XXXXXX")
 fail=0
 check() { if [ "$1" = 0 ]; then echo "ok   $2"; else echo "FAIL $2"; fail=1; fi; }
 # j EXPR: evaluate a Python expression over the JSON on stdin (bound to `d`); the test needs python3 anyway, not jq.
@@ -21,7 +22,7 @@ j() { python3 -c 'import json,sys; d=json.load(sys.stdin); r=eval(sys.argv[1]); 
 export FAKE_TOKENS="${FAKE_TOKENS:-9707,11,1879,0}"   # "Hello, world!" in the Qwen vocabulary
 export FAKE_DELAY_MS=${FAKE_DELAY_MS:-0}
 
-"$BIN" --engine "$HERE/fake-engine.py" -m "$MODEL" --host 127.0.0.1 --port "$PORT" --alias fake -- --max-context 4096 > "$LOG" 2>&1 &
+FAKE_GEN_FILE="$GEN_LOG" "$BIN" --engine "$HERE/fake-engine.py" -m "$MODEL" --host 127.0.0.1 --port "$PORT" --alias fake -- --max-context 4096 > "$LOG" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null; wait $PID 2>/dev/null' EXIT
 
@@ -44,6 +45,11 @@ check $([ "$content" = "Hello, world!" ] && echo 0 || echo 1) "chat content: $(e
 check $([ "$(echo "$r" | j 'd["choices"][0]["finish_reason"]')" = stop ] && echo 0 || echo 1) "finish_reason stop"
 check $([ "$(echo "$r" | j 'd["usage"]["completion_tokens"]')" = 4 ] && echo 0 || echo 1) "usage.completion_tokens 4"
 
+# cache_prompt is for Qwen4 only: another engine receives no cache_prompt key for a false request.
+: > "$GEN_LOG"
+curl -s -o /dev/null "$URL/v1/chat/completions" -H 'content-type: application/json' -d '{"model":"fake","messages":[{"role":"user","content":"cache false"}],"max_tokens":1,"cache_prompt":false}'
+check $([ "$(wc -l < "$GEN_LOG")" = 1 ] && ! grep -q 'cache_prompt=' "$GEN_LOG" && echo 0 || echo 1) "a non-Qwen engine receives no cache_prompt key: $(tail -1 "$GEN_LOG")"
+
 # streaming chat: role chunk, content deltas, finish chunk, [DONE]
 s=$(curl -s -N "$URL/v1/chat/completions" -H 'content-type: application/json' -d '{"model":"fake","stream":true,"messages":[{"role":"user","content":"Say hello"}],"max_tokens":32}')
 n_data=$(echo "$s" | grep -c '^data: {')
@@ -62,7 +68,7 @@ check $([ "$(echo "$last" | j 'd["usage"]["completion_tokens"]')" = 4 ] && [ "$(
 SLOW_PORT=$((PORT + 1)); SLOW_URL=http://127.0.0.1:$SLOW_PORT; SLOW_LOG=$(mktemp "${TMPDIR:-/tmp}/us2-e2e-slow-XXXXXX")
 FAKE_N_TOKENS=100000 FAKE_TOKEN_ID=9707 FAKE_DELAY_MS=10 "$BIN" --engine "$HERE/fake-engine.py" -m "$MODEL" --host 127.0.0.1 --port "$SLOW_PORT" --alias fake -- --max-context 4096 > "$SLOW_LOG" 2>&1 &
 SLOW_PID=$!
-trap 'kill $PID $SLOW_PID 2>/dev/null; wait $PID $SLOW_PID 2>/dev/null; rm -f "$LOG" "$SLOW_LOG" "$BIG"' EXIT
+trap 'kill $PID $SLOW_PID 2>/dev/null; wait $PID $SLOW_PID 2>/dev/null; rm -f "$LOG" "$SLOW_LOG" "$BIG" "$GEN_LOG"' EXIT
 for i in $(seq 1 100); do
     if curl -s -o /dev/null -w '%{http_code}' "$SLOW_URL/health" 2>/dev/null | grep -q 200; then break; fi
     if ! kill -0 $SLOW_PID 2>/dev/null; then echo "FAIL slow server exited early"; cat "$SLOW_LOG"; exit 1; fi
@@ -100,7 +106,7 @@ rm -f "$IMG"
 TPL_PORT=$((PORT + 2)); TPL_URL=http://127.0.0.1:$TPL_PORT; TPL_LOG=$(mktemp "${TMPDIR:-/tmp}/us2-e2e-tpl-XXXXXX")
 FAKE_TOKENS=9707,220,126190,230,1879 "$BIN" --engine "$HERE/fake-engine.py" -m "$MODEL" --jinja --chat-template-file "$HERE/data/qwen3-chat-template.jinja" --host 127.0.0.1 --port "$TPL_PORT" --alias fake -- --max-context 4096 > "$TPL_LOG" 2>&1 &
 TPL_PID=$!
-trap 'kill $PID $SLOW_PID $TPL_PID 2>/dev/null; wait $PID $SLOW_PID $TPL_PID 2>/dev/null; rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG"' EXIT
+trap 'kill $PID $SLOW_PID $TPL_PID 2>/dev/null; wait $PID $SLOW_PID $TPL_PID 2>/dev/null; rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG" "$GEN_LOG"' EXIT
 for i in $(seq 1 100); do
     if curl -s -o /dev/null -w '%{http_code}' "$TPL_URL/health" 2>/dev/null | grep -q 200; then break; fi
     if ! kill -0 $TPL_PID 2>/dev/null; then echo "FAIL template server exited early"; cat "$TPL_LOG"; exit 1; fi
@@ -192,7 +198,7 @@ check $([ "$d" = "Hello, world!" ] && echo 0 || echo 1) "tokenize/detokenize rou
 # What each engine is started with, by its file name. strata-poly-qwen4 gets the -m file as its --model, and an engine
 # option that names another model is refused before the engine starts; the others get --serve and their own options.
 START=$(mktemp -d "${TMPDIR:-/tmp}/us2-e2e-start-XXXXXX")
-trap 'kill $PID $SLOW_PID $TPL_PID 2>/dev/null; wait $PID $SLOW_PID $TPL_PID 2>/dev/null; rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG"; rm -rf "$START"' EXIT
+trap 'kill $PID $SLOW_PID $TPL_PID 2>/dev/null; wait $PID $SLOW_PID $TPL_PID 2>/dev/null; rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG" "$GEN_LOG"; rm -rf "$START"' EXIT
 for name in strata strata-poly strata-ik2 strata-poly-qwen4; do ln -s "$HERE/fake-engine.py" "$START/$name"; done
 # engine_args NAME [engine options]: the arguments the engine received, one per line; nothing if it never started
 engine_args() {
@@ -240,7 +246,7 @@ for server_pid in "$PID" "$SLOW_PID" "$TPL_PID"; do
     wait "$server_pid"
     check $? "server $server_pid exits cleanly on SIGTERM"
 done
-trap 'rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG"; rm -rf "$START"' EXIT
+trap 'rm -f "$LOG" "$SLOW_LOG" "$TPL_LOG" "$BIG" "$GEN_LOG"; rm -rf "$START"' EXIT
 
 if [ $fail = 0 ]; then echo "e2e: all checks passed"; else echo "--- server log"; tail -40 "$LOG"; echo "--- slow server log"; tail -20 "$SLOW_LOG"; echo "--- template server log"; tail -20 "$TPL_LOG"; fi
 exit $fail
