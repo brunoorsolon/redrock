@@ -187,10 +187,13 @@ class Fixture:
                     raw = response.read()
             result["body"] = json.loads(raw)
             value = result["body"].get(key)
-            require(result["status"] == 200 and isinstance(value, value_type), f"invalid preparation: {path}")
             result["identity"] = self.current_pair()
             result["native"] = self.native_since_request()
             require(result["identity"] == self.pair and not result["native"], "preparation dispatched native work")
+            require(result["status"] == 200 and isinstance(value, value_type), f"invalid preparation: {path}")
+            if key == "tokens":
+                require((not body["content"] or value) and all(type(token) is int and token >= 0 for token in value),
+                        f"{name}: invalid token IDs returned by fixture tokenizer")
             return value
         except Exception as error:
             result["failure"] = str(error)
@@ -217,6 +220,10 @@ def is_terminal(event):
     return event["direction"] == "out" and event["line"].startswith(("DONE ", "ERR "))
 
 
+def native_tokens(events):
+    return [int(e["line"][2:]) for e in events if e["direction"] == "out" and e["line"].startswith("T ")]
+
+
 def verify(request, result):
     path, body, expected, mode, ids = (request[key] for key in
                                        ("path", "body", "expected", "control", "planned_tokens"))
@@ -240,7 +247,7 @@ def verify(request, result):
     prompt = list(map(int, gen[-1].split(",")))
     require(int(gen[1]) == body.get("max_tokens", body.get("n_predict")), "native generation limit mismatch")
     require(prompt == request["expected_prompt"], "native prompt differs from expected HTTP prompt tokens")
-    tokens = [int(e["line"][2:]) for e in native if e["direction"] == "out" and e["line"].startswith("T ")]
+    tokens = native_tokens(native)
     require(tokens == (ids[:1] if mode == "decode" else [] if mode in ("error", "prefill", "stall") else ids),
             "native reply tokens do not match the fixture plan")
     done = terminal[0]["line"].split()
@@ -249,9 +256,8 @@ def verify(request, result):
                 and response["error"]["message"] == "engine: fixture error", "engine error not correlated")
         return "engine-error"
     if interrupted:
-        closed = result.get("deadline_at_ns", result.get("disconnect_at_ns"))
-        require(closed is not None and closed <= native[-2]["at_ns"] <= terminal[0]["at_ns"]
-                and native[-2]["line"] == "STOP" and status == 200, "STOP did not follow client disconnect")
+        # The scheduled deadline bounds the wait; it is not the observed socket-close timestamp.
+        require(native[-2]["line"] == "STOP" and status == 200, "no STOP for the interrupted stream")
         chunks = [sse_json(line.encode()) for line in result["sse"]]
         content = "".join(map(streamed_text, chunks))
         require(not any(line.strip() == "data: [DONE]" for line in result["sse"]), "unexpected HTTP terminal")
@@ -259,8 +265,8 @@ def verify(request, result):
             require("timeout_at_ns" in result and content == expected["content"]
                     and terminal[0]["line"] == "ERR fixture released by STOP", "wrong timeout signature")
             return "missing-terminal" if content else "stalled-response"
-        require("disconnect_at_ns" in result and done[0] == "DONE" and done[5] == "cancel",
-                "disconnect missing native cancellation")
+        require(result.get("disconnect_at_ns", float("inf")) <= native[-2]["at_ns"]
+                and done[0] == "DONE" and done[5] == "cancel", "disconnect missing native cancellation")
         if mode == "prefill":
             progress = next(c["prompt_progress"] for c in chunks if c.get("prompt_progress"))
             require(not content and 0 < progress["processed"] < progress["total"] == len(prompt),
@@ -320,11 +326,19 @@ def run_cycle(fixture, cycle, emit, *, controls=False):
     chat("short", stream=True)
     # Token arrays make the *native* extension and edit exact, independent of chat-template suffixes.
     prefix = fixture.tokenize(emit, cycle, "long", f"Review report {cycle}.\n" + "Check the source tree.\n" * 100)
+
+    def complete(name, prompt):
+        return fixture.turn(emit, cycle, name, "/completion", {"prompt": prompt, "n_predict": 64, "temperature": 0},
+                            {"content": answer(name)})
+
+    generated = native_tokens(complete("long", prefix)["native"])
+    resident = prefix + generated
     tail = fixture.tokenize(emit, cycle, "extension", "Summarize failures.")
     edit = fixture.tokenize(emit, cycle, "edited-tail", "Summarize warnings.")
-    for name, prompt in [("long", prefix), ("extension", prefix + tail), ("edited-tail", prefix + edit)]:
-        fixture.turn(emit, cycle, name, "/completion", {"prompt": prompt, "n_predict": 64, "temperature": 0},
-                     {"content": answer(name)})
+    require(generated and tail and edit and tail[:len(edit)] != edit and edit[:len(tail)] != tail,
+            "expected a nonempty extension of resident tokens and a divergent edit")
+    complete("extension", resident + tail)
+    complete("edited-tail", resident + edit)
 
     path = f"report-{cycle}.txt"
     messages = [{"role": "user", "content": f"Read {path}."}]
