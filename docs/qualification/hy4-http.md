@@ -1,6 +1,6 @@
 # Hy4-Flash on the R9700 through Redrock HTTP (#42)
 
-**Status: qualification in progress.** The standalone HIP engine of [#40](hy4-native-candidate.md) is serving the released SQ-64/Engram-Q8 pair through `unbiased-strata`. All four occupied high-reasoning questions passed once at 262,144 tokens (seed 7). This is not a grade, a support decision, or the feasibility gate's no-go route. See the [run freeze](hy4-http/frozen-plan.md), [exact identity](hy4-http/identity.json), and [report card](report-cards/hy4-redrock-hip.md).
+**Status: qualification in progress.** The standalone HIP engine of [#40](hy4-native-candidate.md) is serving the released SQ-64/Engram-Q8 pair through `unbiased-strata`. All four occupied high-reasoning questions passed once at both 262,144 and 196,608 tokens (seed 7). This is not a grade, a support decision, or the feasibility gate's no-go route. See the [run freeze](hy4-http/frozen-plan.md), [exact identity](hy4-http/identity.json), and [report card](report-cards/hy4-redrock-hip.md).
 
 ## Setup and controls
 
@@ -21,15 +21,21 @@ These are the actual adapter-rendered prompt counts; the per-probe message, rend
 
 For the 262,144-token configuration, the four scored prompts generated 212, 238, 312 and 467 tokens through SSE. They all returned the exact requested answer, including `6acac35244-a35e80ecef-4ab3c2008d:688` for retrieve-and-add. All four had zero reused tokens, no draft tokens, no group swap, and clean adapter shutdown with memory returning to baseline.
 
-| At 262,144, high reasoning | Redrock SQ-64/Engram-Q8 | #32 llama.cpp Q2_K_XL |
-| --- | ---: | ---: |
-| Seed 7 answers correct | 4/4 | 4/4 |
-| First question, prompt tokens | 253,392 | 253,392 |
-| First question, native prefill | 302.50 s (838 tokens/s) | 824.61 s (307 tokens/s) |
-| First question, streamed TTFT | 302.82 s | 824.73 s |
-| First question, HTTP decode | 18.57 tokens/s | 7.58 tokens/s |
+| Context | Seed 7 correct | First prompt tokens | Native prefill, tokens/s | Streamed TTFT | HTTP decode, tokens/s |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 262,144 | 4/4 / 4/4 | 253,392 | 838 / 307 | 302.82 / 824.73 s | 18.57 / 7.58 |
+| 196,608 | 4/4 / 4/4 | 187,860 | 867 / 320 | 216.83 / 588.00 s | 20.22 / 9.19 |
 
-Only the first question at this rung is a fresh-prefill timing comparison: llama.cpp reused the ledger on later questions (not on the first), while Redrock started each probe from a new server. Report cache timings separately. The first generated token comes from the last prefill position; the engine's decode time and client sustained decode are different clocks.
+Each cell compares Redrock SQ-64/Engram-Q8 first, then #32 llama.cpp Q2_K_XL. Only the first question per rung is a fresh-prefill timing comparison: llama.cpp reused the ledger on later questions, while Redrock started each probe from a new server. Report cache timings separately. The first generated token comes from the last prefill position; the engine's decode time and client sustained decode are different clocks.
+
+Across the four Redrock attempts at each rung and the corresponding #32 v2 grouped attempt, measured peaks were:
+
+| Context | Whole GPU peak, GiB | Cgroup peak, GiB | Process RSS peak, GiB | Minimum MemAvailable, GiB | Largest disk-read counter, GB |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 262,144 | 22.71 / 24.53 | 52.14 / 72.00 | 51.02 / 61.07 | 32.72 / 53.93 | 68.2 / 51.6 |
+| 196,608 | 21.19 / 24.62 | 51.04 / 54.23 | 51.01 / 62.70 | 33.08 / 55.10 | 64.8 / 31.8 |
+
+Host headroom at admission differed. Disk read counters cover the whole measured attempt, not bytes allocated by a specific tier; startup OS cache was uncontrolled in these runs. The lower Redrock peak GPU memory and larger read counts do not isolate an engine effect.
 
 ## Comparison boundaries
 

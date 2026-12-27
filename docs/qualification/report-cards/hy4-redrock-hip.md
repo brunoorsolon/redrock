@@ -51,16 +51,25 @@ Only the scored size earns points. Cells show answers right out of runs.
 | Context | Start | Middle | End | Three and add | Prompt tokens/s | First token, new prompt | Decode tokens/s | Peak GPU GiB | Least free RAM GiB |
 | ---: | :---: | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
 | 262,144 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 826 | 307 s | 19.5 | 22.7 | 32.7 |
+| 196,608 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 862 | 218 s | 17.4 | 21.2 | 33.1 |
+| 131,072 | not run | not run | 1 of 1 | not run | 897 | 137 s | 20.6 | 19.7 | 33.9 |
 
 ## Startup and short prompts
 
-- **Other starts:** 0.4 to 0.4 s in 4 attempts. The page cache was not controlled.
 
 ## Everything that did not pass
 
 - `fit-high-262144` failed as a whole: monitoring failed: KeyError: 'swap'
 - `scored-262144-retrieval-10-7` failed as a whole: device memory above the 25 GiB limit
 - `fit-off-98304` failed as a whole: Refused: 22.70 GiB of device memory already in use
+- `scored-196608-retrieval-use-7` failed as a whole: RuntimeError: effective chat template differs from freeze
+- `scored-131072-retrieval-10-7` failed as a whole: RuntimeError: effective chat template differs from freeze
+- `scored-131072-retrieval-50-7` failed as a whole: RuntimeError: effective chat template differs from freeze
+- `scored-131072-retrieval-use-7` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
+- `scored-196608-retrieval-use-7-start-retry-1` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
+- `scored-131072-retrieval-10-7-start-retry-1` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
+- `scored-131072-retrieval-50-7-start-retry-1` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
+- `scored-131072-retrieval-use-7-start-retry-1` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
 
 ## Engine correctness
 
