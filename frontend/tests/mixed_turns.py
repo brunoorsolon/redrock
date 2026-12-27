@@ -19,10 +19,11 @@ import json
 import os
 from pathlib import Path
 import socket
-import subprocess
 import tempfile
 import threading
 import time
+
+from owned_run import OwnedRun
 
 HERE = Path(__file__).resolve().parent
 CHAT = "/v1/chat/completions"
@@ -370,55 +371,39 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("adapter", type=Path)
     parser.add_argument("vocabulary", type=Path)
-    parser.add_argument("trace", type=Path, help="new JSONL output file")
+    parser.add_argument("attempt", type=Path, help="new attempt directory for trace.jsonl and fixture output")
     args = parser.parse_args()
-    with args.trace.open("x", buffering=1) as trace, tempfile.TemporaryDirectory() as work:
-        work = Path(work)
+    attempt = args.attempt.resolve()
+    with tempfile.TemporaryDirectory() as shim:
         with socket.socket() as reserve:
             reserve.bind(("127.0.0.1", 0))
             port = reserve.getsockname()[1]
-        engine = work / "strata-poly-qwen4"
+        engine = Path(shim) / "strata-poly-qwen4"
         engine.symlink_to(HERE / "fake-engine.py")
-        plan, wire = work / "plan", work / "wire"
+        plan, wire = attempt / "plan", attempt / "wire"
         env = {k: v for k, v in os.environ.items() if not k.startswith("FAKE_")}
         env.update(FAKE_PLAN_FILE=str(plan), FAKE_WIRE_FILE=str(wire))
-        command = [str(args.adapter.resolve()), "--engine", str(engine), "-m", str(args.vocabulary), "--jinja",
-                   "--chat-template-file", str(HERE / "data/qwen4-chat-template.jinja"),
+        command = [args.adapter.resolve(), "--engine", engine, "-m", args.vocabulary.resolve(), "--jinja",
+                   "--chat-template-file", HERE / "data/qwen4-chat-template.jinja",
                    "--host", "127.0.0.1", "--port", str(port), "--alias", "fake", "--", "--max-context", "4096"]
-        with (work / "adapter.log").open("w+") as log:
-            adapter = subprocess.Popen(command, env=env, stdout=log, stderr=log)
-
+        with OwnedRun(attempt, command, env=env, mode="cpu-fixture") as run:
             def ready():
-                require(adapter.poll() is None, "adapter exited during startup")
-                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1)
                 try:
-                    conn.request("GET", "/health")
-                    with conn.getresponse() as response:
-                        return response.status == 200 and json.load(response)["status"] == "ok"
+                    with bounded_connection(port, 0.25) as conn:
+                        conn.request("GET", "/health")
+                        with conn.getresponse() as response:
+                            return response.status == 200 and json.load(response)["status"] == "ok"
                 except OSError:
                     return False
-                finally:
-                    conn.close()
 
-            try:
-                wait_for(ready, "adapter not ready")
-                fixture = Fixture(port, adapter.pid, plan, wire)
-                def emit(record):
-                    trace.write(json.dumps(record) + "\n")
-
-                emit({"event": "fixture-start", "at_ns": time.monotonic_ns(),
+            wait_for(ready, "adapter not ready")
+            fixture = Fixture(port, run.adapter_pid, plan, wire)
+            require(fixture.pair == run.identity, "HTTP fixture identity differs from owned pair")
+            run.emit({"event": "fixture-start", "at_ns": time.monotonic_ns(),
                       "identity": fixture.pair, "native": fixture.startup})
-                for cycle in (1, 2):
-                    run_cycle(fixture, cycle, emit, controls=cycle == 2)
-            except Exception:
-                log.seek(0)
-                print(log.read()[-6000:])
-                raise
-            finally:
-                adapter.terminate()
-                adapter.wait(timeout=15)
-            require(adapter.returncode == 0, f"adapter exited with {adapter.returncode}")
-    print(f"mixed turns: two cycles on one adapter/engine pair; trace: {args.trace}")
+            for cycle in (1, 2):
+                run_cycle(fixture, cycle, run.emit, controls=cycle == 2)
+    print(f"mixed turns: two cycles on one adapter/engine pair; trace: {run.trace}")
 
 
 if __name__ == "__main__":
