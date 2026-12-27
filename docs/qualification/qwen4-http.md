@@ -4,7 +4,7 @@ Status: **qualified, grade A (94.7 of 100).** Redrock serves Qwen4 on the R9700 
 
 This covers one request at a time, with drafting off, for exactly the files below. The coding tasks ran at 98,304 tokens only. Two requests out of several hundred lost their connection for an [unknown reason](#limitations); the client's retry worked both times.
 
-It tests Redrock the way a coding tool uses it: `unbiased-strata` serves the OpenAI-style HTTP interface, starts the Qwen4 engine and talks to it. The engine alone was compared with llama.cpp in [#41](qwen4-r9700.md).
+It tests Redrock the way a coding tool uses it: `unbiased-strata` serves the OpenAI-style HTTP interface, starts the Qwen4 engine and talks to it. The engine alone was compared with llama.cpp in [#41](qwen4-r9700.md). See the [R9700 reconstruction and comparison guide](r9700-coding.md) for the exact build boundary and the separate Hy4 result.
 
 ## Rules set before the runs
 
@@ -42,7 +42,7 @@ It tests Redrock the way a coding tool uses it: `unbiased-strata` serves the Ope
 
 ## Known differences from the llama.cpp runs
 
-- **Prompt reuse cannot be turned off.** The adapter ignores `cache_prompt: false`, and the engine always continues from the longest start it still has. The scored tests use reuse in both arms. Where #31 asked with a new prompt each time, only the first question here is new.
+- **Prompt reuse could not be turned off in the measured binaries.** The measured adapter ignored `cache_prompt: false`, and the engine continued from the longest start it still had. The scored tests use reuse in both arms. Where #31 asked with a new prompt each time, only the first question here is new. [#82 changed this for Qwen4](r9700-coding.md#qwen4-redrock-41-native-43-http); these measurements predate that change.
 - **Speeds:** the card's prompt and decode speeds are the adapter's clock around the engine. Each record also has the engine's own times for every request (`engine_requests`).
 - **Sampling order is the same** (top-k, top-p, min-p, temperature), but the random numbers are not, so one seed gives different text in the two engines.
 - **Device memory:** the engine keeps 2 GiB free (`--vram-reserve-mib 2048`), as in #41.

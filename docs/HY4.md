@@ -2,7 +2,7 @@
 
 `unbiased-strata` can launch a native `strata-hy4` child on NVIDIA CUDA or Apple Silicon Metal. Both read the same checkpoint. The child executes the graph and the front end loads the embedded BPE vocabulary, special-token IDs, merges and Jinja template into its vocabulary-only llama.cpp model. This path serves text, including streaming chat and parsed tool calls.
 
-The [Hy4 HIP feasibility decision](HY4_HIP_FEASIBILITY.md) and [native R9700 candidate](#r9700hip-native-candidate) are separate from the [llama.cpp control](qualification/hy4-hip-control.md), which uses different weights. None establishes HIP coding qualification.
+On one Radeon AI PRO R9700, the exact [SQ-64/Engram-Q8 HTTP configuration](qualification/hy4-http.md) also met the 96K coding minimum, text only and drafting off. Start with the [reconstruction and llama.cpp comparison](qualification/r9700-coding.md#hy4-redrock-40-native-42-http); the [native diagnostic](#r9700hip-native-candidate) below is not the coding run. The separate llama.cpp control uses different weights.
 
 ## Build and serve
 
@@ -128,7 +128,7 @@ python3 tools/redrock.py build --engine strata-hy4 --backend hip --arch gfx1201 
 
 This recipe selects one discrete `gfx1201` device, native SQ-64 plus its matching Engram-Q8 shard, text only and drafting off. Use the exact files and whole-file SHA-256 values in [`redrock.lock.json`](../redrock.lock.json) and the [feasibility decision](HY4_HIP_FEASIBILITY.md). Verify both before running; the runner checks the embedded shard linkage, not the whole-file digests. The weights derive from Tencent Hy4-Flash and remain under the [Tencent Hy License v1.0](https://huggingface.co/tencent/Hy4-flash/blob/d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959/LICENSE), separate from the code's MIT terms.
 
-Use the [repaired ROCr](../releases/1.0.0.md#repaired-rocr) for this host and the intended device UUID; do not make a host-wide runtime change. Under a supervising client and resource limits, a native diagnostic launches the packaged binary with the following placement controls (the two expert-budget environment variables use GiB and decimal GB, respectively):
+Use the [repaired ROCr](../releases/1.0.0.md#repaired-rocr) for this host and the intended device UUID; do not make a host-wide runtime change. Under a supervising client and resource limits, the 4,096-context native diagnostic used the following placement controls (GiB of GPU experts and decimal GB of CPU experts). Do not carry its 12 GiB expert arena into a long-context HTTP run: that startup failed at 262,144, and the [qualified HTTP configuration](qualification/hy4-http.md#setup-and-controls) uses 9 GiB instead.
 
 ```sh
 ROCR_VISIBLE_DEVICES="$R9700_UUID" HIP_VISIBLE_DEVICES=0 LD_LIBRARY_PATH="$REPAIRED_ROCR_LIB" \
