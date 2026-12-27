@@ -122,10 +122,11 @@ def freeze(workload='endurance'):
     git('merge-base', '--is-ancestor', CHECKOUT_BASE, 'HEAD')
     pins = inputs()
     plan = {'schema': 1, 'mode': 'live', 'head': git('rev-parse', 'HEAD'), 'source': sources(), 'host': host(),
-            'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(workload), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
+            'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(workload, e.VERIFY_FIRST), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
             'command': e.command(pins), 'ram_command': e.ram_command(pins), 'cuda_nodes': cuda_nodes()}
     plan['workload'] = workload
     plan['cpu_closure'] = 1
+    plan['admission'] = e.VERIFY_FIRST
     if workload == 'diagnostic-002':
         plan['historical'] = e.diagnostic_input(CAMPAIGN / '002', warm_chain=True)
     e.validate_plan(plan)
@@ -290,6 +291,8 @@ class Job:
         self.lock = threading.RLock()
         self.phase = None
         self.phase_started = start
+        self.quiet_span = None
+        self.quiet_admitted = False
         self.pair = None
         self.proc = None
         self.incomplete = False
@@ -400,14 +403,24 @@ class Job:
                         raise Stop('telemetry-gap')
                     if abs(sample['boottime_delta_ns'] - self.boottime_delta) >= .1*e.NS:
                         raise Stop('host-suspended')
-                    if time.monotonic_ns() - self.phase_started > e.PHASE_SECONDS[phase]*e.NS:
-                        raise Stop('phase-stall')
+                    verify_first = self.plan.get('admission') == e.VERIFY_FIRST
+                    phase_limits = self.plan.get('limits', {}).get('PHASE_SECONDS', e.PHASE_SECONDS)
+                    if time.monotonic_ns() - self.phase_started > phase_limits[phase]*e.NS:
+                        raise Stop('contended' if verify_first and phase == 'quiet' else 'phase-stall')
                     quiet = phase in ('quiet', 'verify')
                     retired = () if host_only else e.retired_gpu(sample, phase, self.targets)
                     post = not host_only and e.post_measurement(phase, sample)
                     activity = e.gpu_activity(sample, sample['owned'], quiet=quiet, retired=retired) if post else None
                     failure = (e.host_guard(sample) if host_only else
                                e.guard(sample, sample['owned'], quiet=quiet, retired=retired, cpu_closure=post))
+                    if verify_first and phase in ('verify', 'quiet'):
+                        e.need(self.proc is None and self.server_payload is None and not self.scope_pids(),
+                               'payload present before admission')
+                        failure, activity = e.pre_admission_guard(sample)
+                        if activity:
+                            sample['pre_admission_activity'] = activity
+                        if phase == 'quiet':
+                            self.quiet_span = e.quiet_span(self.quiet_span, sample)
                     if failure in e.ACTIVITY_STOPS and self.server_payload is not None:
                         # Stop the experiment before recording the event, then continue guarded CPU cleanup.
                         self.measurement_error = self.measurement_error or failure
@@ -543,22 +556,33 @@ class Job:
                    'closing check without verified cleanup')
             self.check(ignore_stop=closing)
             e.need(self.sample, 'no usable launch-phase witness')
-            if role == 'command':
+            if self.plan.get('admission') == e.VERIFY_FIRST and not closing:
+                expected_role = {'opening': 'ram_command', 'launch': 'command', 'restart': 'command'}
+                e.need(self.quiet_admitted and expected_role.get(self.phase) == role and not self.scope_pids()
+                       and not self.sample['owned'] and not e.guard(self.sample, [], quiet=True),
+                       'payload lacks fresh empty quiet admission')
+            elif role == 'command':
                 e.need(not e.gpu_activity(self.sample, self.sample['owned'], quiet=True), 'server launch lacks quiet admission')
             if closing:
                 e.need(not self.scope_pids() and not self.sample['owned'] and not self.sample.get('retired_clients')
                        and self.sample['device'] is None,
                        'closing scope or device ownership not empty')
+            if role == 'command':
+                check_port()
             witness = self.sample['begin_ns']
             offset = self.trace.size
             stamp = self.emit('payload', role=role, witness_ns=witness,
-                              cleanup_ns=self.cleanup_ns if closing else None)
+                              cleanup_ns=self.cleanup_ns if closing else None,
+                              scope_pids=[] if self.plan.get('admission') == e.VERIFY_FIRST and not closing else None,
+                              port_checked=e.PORT if role == 'command' else None)
             self.check(ignore_stop=closing)
             e.need(self.sample and self.sample['begin_ns'] == witness and time.monotonic_ns() - witness < e.GAP*e.NS,
                    'no usable launch-phase witness')
             if closing:
                 e.need(not self.scope_pids() and e.selected_witness_fresh(self.sample, time.monotonic_ns()),
                        'closing scope or selected witness changed during publication')
+            if self.plan.get('admission') == e.VERIFY_FIRST and not closing:
+                e.need(not self.scope_pids(), 'payload scope changed during publication')
             if role == 'command':
                 self.server_payload = stamp
             self.proc = sp.Popen([*PYTHON, '_exec', str(self.path), str(offset), self.trace.tail],
@@ -618,10 +642,6 @@ class Job:
 
     def connect(self, log_name):
         e.need(self.plan['inputs'] == inputs(), 'file identity changed before server launch')
-        # Catch a pre-existing endpoint; socket inode ownership is checked again after readiness.
-        with socket.socket() as test:
-            test.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            test.bind(('127.0.0.1', e.PORT))
         self.log = self.path / log_name
         with self.log.open('xb') as log:
             proc = self.launch('command', log)
@@ -767,6 +787,13 @@ class Job:
         raise Stop('unclean-teardown')
 
 
+def check_port():
+    # Readiness separately verifies the listening socket belongs to the new adapter.
+    with socket.socket() as test:
+        test.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        test.bind(('127.0.0.1', e.PORT))
+
+
 def listen_owned(pid):
     address = f'0100007F:{e.PORT:04X}'
     lines = [line.split() for line in Path('/proc/net/tcp').read_text().splitlines()[1:]]
@@ -801,23 +828,34 @@ def run_job(job):
     reason = None
     clean = False
     try:
-        start = job.stage('quiet')
+        verify_first = job.plan.get('admission') == e.VERIFY_FIRST
+        start = job.stage('verify' if verify_first else 'quiet')
         job.boot.start()
-        first = job.witness(start)
-        last = first
-        low = high = first['device']['used_bytes']
-        while last['begin_ns'] - first['begin_ns'] < e.QUIET*e.NS:
-            last = job.witness(last['begin_ns'])
-            used = last['device']['used_bytes']
-            low, high = min(low, used), max(high, used)
-            if high - low > e.DEVICE_BASELINE:
-                raise Stop('contended')
-        baseline = last
-        job.emit('baseline', sample=baseline)
-        job.stage('verify')
-        verify_pins(job.plan, job.check)
-        job.emit('pins', inputs=job.plan['inputs'])
-        job.witness(job.stage('opening'))
+        if verify_first:
+            job.witness(start)
+            verify_pins(job.plan, job.check)
+            job.emit('pins', inputs=job.plan['inputs'])
+            start = job.stage('quiet')
+            while True:
+                last = job.witness(start)
+                with job.lock:
+                    job.check()
+                    current = job.sample
+                    now = time.monotonic_ns()
+                    if (current is not None and job.quiet_span is not None
+                            and e.observation_ns(current) - job.quiet_span[0] >= e.QUIET*e.NS
+                            and e.selected_witness_fresh(current, now)
+                            and now - job.phase_started <= e.ADMISSION_WAIT*e.NS):
+                        baseline = current
+                        job.emit('baseline', sample=baseline)
+                        opening_phase = job.stage('opening')
+                        job.quiet_admitted = True
+                        break
+                start = last['begin_ns']
+        else:
+            baseline = legacy_admission(job, start)
+            opening_phase = job.stage('opening')
+        job.witness(opening_phase)
         job.ram()
         opening = True
         job.witness(job.stage('launch'))
@@ -839,7 +877,8 @@ def run_job(job):
                 job.abort_payload()
             job.emit('failure', reason=reason, detail=str(error))
         if refused:
-            clean = True
+            with job.lock:
+                clean = not job.incomplete and not job.scope_pids() if verify_first else True
         elif not job.error and not job.incomplete and baseline is not None:
             try:
                 job.cleanup(baseline, abort=True)
@@ -849,6 +888,24 @@ def run_job(job):
     finally:
         reason, clean = finish_job(job, baseline, opening, reason, clean)
     return reason, clean
+
+
+def legacy_admission(job, start):
+    first = job.witness(start)
+    last = first
+    low = high = first['device']['used_bytes']
+    while last['begin_ns'] - first['begin_ns'] < e.QUIET*e.NS:
+        last = job.witness(last['begin_ns'])
+        used = last['device']['used_bytes']
+        low, high = min(low, used), max(high, used)
+        if high - low > e.DEVICE_BASELINE:
+            raise Stop('contended')
+    baseline = last
+    job.emit('baseline', sample=baseline)
+    job.stage('verify')
+    verify_pins(job.plan, job.check)
+    job.emit('pins', inputs=job.plan['inputs'])
+    return baseline
 
 
 def run_endurance(job, baseline, checkpoints):
@@ -893,7 +950,7 @@ def finish_job(job, baseline, opening, reason, clean):
             clean = False
             reason = 'closing-integrity'
             job.emit('failure', reason=reason, detail=str(error))
-    if clean and not job.error:
+    if clean and not job.error and (opening or job.plan.get('admission') != e.VERIFY_FIRST):
         try:
             sample = job.witness(job.stage('finish'), ignore_stop=True)
             with job.lock:

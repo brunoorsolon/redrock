@@ -72,7 +72,11 @@ RAM_RESULT = re.compile(r'ram: 40 passes of 14\.0 GiB on the CPU, 8 threads, \d+
 RECOVERABLE = {'contended', 'headroom', 'stopped'}
 
 
-def limits(workload='diagnostic-002'):
+VERIFY_FIRST = 'verify-first-v1'
+ADMISSION_WAIT = 30
+
+
+def limits(workload='diagnostic-002', admission=None):
     result = {key: globals()[key] for key in ('WINDOW', 'CYCLES', 'CYCLE_LIMIT', 'STARTUP', 'RAM_TIME', 'HASH_TIME',
             'INTERVAL', 'GAP', 'QUIET', 'REQUEST', 'CADENCE', 'GROWTH', 'CLEAN', 'RETAIN',
             'SLOTS', 'FILE_BYTES', 'START_SLACK',
@@ -80,6 +84,8 @@ def limits(workload='diagnostic-002'):
             'DEVICE_BASELINE', 'HOST_BASELINE', 'PHASE_SECONDS')}
     if workload == 'endurance':
         result['CADENCE'] = ENDURANCE_CADENCE
+    if admission == VERIFY_FIRST:
+        result['PHASE_SECONDS'] = {**PHASE_SECONDS, 'quiet': ADMISSION_WAIT}
     return result
 
 
@@ -439,6 +445,27 @@ def guard(sample, owned, *, quiet=False, retired=(), cpu_closure=False):
     return host_guard(sample, quiet=quiet)
 
 
+def pre_admission_guard(sample):
+    """No payload: preserve soft activity without relaxing any resource guard."""
+    need(not sample['owned'] and not sample['processes'] and not sample.get('retired_clients'),
+         'unexpected payload in pre-admission scope')
+    activity = gpu_activity(sample, [], quiet=True)
+    failure = activity if activity and activity not in ACTIVITY_STOPS else host_guard(sample, quiet=True)
+    return failure, activity if activity in ACTIVITY_STOPS else None
+
+
+def quiet_span(span, sample):
+    if sample.get('pre_admission_activity'):
+        return None
+    used = sample['device']['used_bytes']
+    if span is not None:
+        first, low, high = span
+        low, high = min(low, used), max(high, used)
+        if high - low <= DEVICE_BASELINE:
+            return first, low, high
+    return observation_ns(sample), used, used
+
+
 def host_guard(sample, *, quiet=False):
     need(type(sample['host_swap_bytes']) is int and sample['host_swap_bytes'] >= 0, 'missing host swap reading')
     if sample['available_bytes'] < (RAM_CAP + AVAILABLE_TRIP if quiet else AVAILABLE_TRIP):
@@ -559,6 +586,7 @@ def _replay(directory, report):
     latencies = {}
     scores, progression = {}, {}
     cpu_closure = plan.get('cpu_closure') == 1
+    verify_first = plan.get('admission') == VERIFY_FIRST
     post_activity = []
     window_start = None
     report['model_quality'] = scores
@@ -587,7 +615,11 @@ def _replay(directory, report):
                 if observed_activity:
                     post_activity.append({'phase': row['phase'], 'ns': s['device']['observed_ns'],
                                           'reason': observed_activity, 'device': s['device']})
-            stop = host_guard(s) if host_only else guard(s, owned, quiet=quiet, retired=retired, cpu_closure=post)
+            if verify_first and row['phase'] in ('verify', 'quiet'):
+                stop, activity = pre_admission_guard(s)
+                need(activity == s.get('pre_admission_activity'), 'pre-admission activity mismatch')
+            else:
+                stop = host_guard(s) if host_only else guard(s, owned, quiet=quiet, retired=retired, cpu_closure=post)
             need(not stop, f'guard trip in trace: {stop}')
             need(all(p['identity']['pid'] in owned for p in s['processes']), 'unowned process sample')
             observed = observation_ns(s)
@@ -668,16 +700,50 @@ def _replay(directory, report):
         except StopIteration as end:
             return end.value
 
-    phase('quiet')
-    baseline = take('baseline', 'quiet')['sample']
+    def pins():
+        phase('verify')
+        need(take('pins', 'verify')['inputs'] == plan['inputs'], 'pins not verified')
+        if verify_first:
+            need(any(name == 'verify' for name, _ in all_samples), 'missing pin-phase telemetry')
+
+    if verify_first:
+        pins()
+    quiet_phase = phase('quiet')
+    baseline_row = take('baseline', 'quiet')
+    baseline = baseline_row['sample']
     quiet = [s for p, s in all_samples if p == 'quiet']
-    need(quiet and quiet[-1]['begin_ns'] - quiet[0]['begin_ns'] >= QUIET * NS and baseline in quiet
-         and max(s['device']['used_bytes'] for s in quiet) - min(s['device']['used_bytes'] for s in quiet)
-         <= DEVICE_BASELINE, 'quiet baseline missing/unstable')
-    phase('verify')
-    need(take('pins', 'verify')['inputs'] == plan['inputs'], 'pins not verified')
+    if verify_first:
+        span = None
+        for s in quiet:
+            need(s['begin_ns'] > quiet_phase, 'quiet witness predates admission')
+            span = quiet_span(span, s)
+        need(span is not None and quiet[-1] == baseline
+             and observation_ns(baseline) - span[0] >= QUIET*NS
+             and baseline_row['ns'] - quiet_phase <= ADMISSION_WAIT*NS
+             and selected_witness_fresh(baseline, baseline_row['ns']), 'missing continuous quiet admission')
+    else:
+        need(quiet and quiet[-1]['begin_ns'] - quiet[0]['begin_ns'] >= QUIET * NS and baseline in quiet
+             and max(s['device']['used_bytes'] for s in quiet) - min(s['device']['used_bytes'] for s in quiet)
+             <= DEVICE_BASELINE, 'quiet baseline missing/unstable')
+        pins()
+    def admission_payload(name, role):
+        payload = take('payload', name)
+        need(payload['role'] == role, f'{name} payload mismatch')
+        if verify_first:
+            witness = sample_by_stamp.get(payload['witness_ns'])
+            need(witness is not None and sample_phase.get(witness['begin_ns']) == name
+                 and witness['end_ns'] <= payload['ns'] and selected_witness_fresh(witness, payload['ns'])
+                 and not witness['owned'] and not guard(witness, [], quiet=True)
+                 and payload.get('scope_pids') == []
+                 and (role != 'command' or payload.get('port_checked') == PORT),
+                 'missing fresh empty quiet payload admission')
+        return payload
+
     phase('opening')
-    need(take('payload', 'opening')['role'] == 'ram_command', 'opening payload mismatch')
+    if verify_first:
+        need(next(s for p, s in reversed(all_samples) if p == 'quiet') == baseline,
+             'quiet sample changed after admission baseline')
+    admission_payload('opening', 'ram_command')
     row = take('ram', 'opening')
     need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'opening RAM failure')
     report['integrity'] = 'opening passed; closing unmeasured'
@@ -685,8 +751,7 @@ def _replay(directory, report):
 
     def ready(name):
         nonlocal logpos, server_payload, verified_pair
-        payload = take('payload', name)
-        need(payload['role'] == 'command', 'server payload mismatch')
+        payload = admission_payload(name, 'command')
         server_payload = payload['ns']
         row = take('ready', name)
         pair = row['pair']
@@ -952,7 +1017,7 @@ def validate_plan(plan):
             need(digest(completion_body(tokens(history['long']))) == history['long_digest']
                  == '4cb9268aea72206182ee69b5992724b63afdc8563877a8f7f95d58a52294f946',
                  'invalid historical long digest')
-    need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits(plan['workload'])
+    need(plan['schema'] == 1 and plan['mode'] == 'live' and plan.get('admission') in (None, VERIFY_FIRST) and plan['limits'] == limits(plan['workload'], plan.get('admission'))
          and plan.get('vram_policy') == VRAM_POLICY and plan['grant'] == GRANT and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
          'plan is not the authorized live envelope')
     nodes = plan.get('cuda_nodes', {})

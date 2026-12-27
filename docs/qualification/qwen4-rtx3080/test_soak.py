@@ -60,7 +60,7 @@ class Fixture:
         self.phase = name
         self.emit('phase')
 
-    def tick(self, increment=500_000_000):
+    def tick(self, increment=500_000_000, *, busy=False):
         self.ns += increment
         p = self.pair if self.phase in ('warmup', 'window', 'first-reply', 'diagnostic') else None
         s = sample(self.ns-2, p)
@@ -70,11 +70,15 @@ class Fixture:
             elif self.phase == 'diagnostic-cleanup':
                 s['device']['activity'][0] = 6
                 s['post_gpu_activity'] = 'contended'
+        if busy:
+            s['device']['pcie_mb_s'] = [0, 11]
+            s['pre_admission_activity'] = 'contended'
         self.emit('sample', sample=s)
         return s
 
     def ready(self, pid, filename):
-        self.server_payload = self.emit('payload', role='command')
+        witness = self.tick()['begin_ns'] if self.plan.get('admission') else None
+        self.server_payload = self.emit('payload', role='command', witness_ns=witness, scope_pids=[], port_checked=e.PORT)
         self.pair = {'adapter': {'pid': pid, 'ppid': 42, 'start_ticks': pid, 'exe': '/fake/adapter'},
                      'engine': {'pid': pid+1, 'ppid': pid, 'start_ticks': pid+1, 'exe': '/fake/engine'}}
         self.log = self.path / filename
@@ -176,16 +180,27 @@ class Fixture:
         self.pair = None
 
     def record(self, *, wrong=False, early_fault=False, memory_difference=False, orphan=False, gap=False, extra_tail=False, final_vram=None, missing_final=False, teardown_vram=False,
-               stale_cleanup=False, stale_closing=False):
+               stale_cleanup=False, stale_closing=False, short_quiet=False, use_prequiet=False):
         reservation = self.emit('reservation', plan=w.digest(self.plan), attempt=self.path.name)
         start = self.emit('start', boot='cpu-only')
+        verify_first = self.plan.get('admission') == e.VERIFY_FIRST
+        if verify_first:
+            self.stage('verify')
+            verify = self.tick(busy=True)['begin_ns']
+            self.emit('pins', inputs=self.plan['inputs'])
         self.stage('quiet')
         self.tick()
+        if verify_first:
+            self.tick(busy=True)
+            if not short_quiet:
+                self.tick()
         self.emit('baseline', sample=self.tick())
-        self.stage('verify')
-        self.emit('pins', inputs=self.plan['inputs'])
+        if not verify_first:
+            self.stage('verify')
+            self.emit('pins', inputs=self.plan['inputs'])
         self.stage('opening')
-        self.emit('payload', role='ram_command')
+        witness = (verify if use_prequiet else self.tick()['begin_ns']) if verify_first else None
+        self.emit('payload', role='ram_command', witness_ns=witness, scope_pids=[])
         self.emit('ram', command=self.plan['ram_command'], output=RAM_OK, returncode=0)
         self.stage('launch')
         self.ready(100, 'soak.log')
@@ -398,6 +413,42 @@ class TestSoak(unittest.TestCase):
             self.assertEqual(witness.call_count, 2)
             row, = e.rows(job.trace.path)
             self.assertEqual(row['sample'], fresh)
+
+    def test_verify_first_replay_requires_continuous_quiet_and_fresh_payload_witness(self):
+        for fault in (None, 'short_quiet', 'use_prequiet'):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as name:
+                path = Path(name)
+                fx = Fixture(path)
+                fx.plan.update(workload='diagnostic-002', admission=e.VERIFY_FIRST, cpu_closure=1,
+                    historical={'edit': [17]*33001, 'extension': [17]*33000+[20], 'historical_lines': []})
+                (path/'plan.json').unlink()
+                e.atomic(path/'plan.json', fx.plan)
+                fx.record(**({fault: True} if fault else {}))
+                with patch.multiple(e, validate_plan=lambda _: None, placement=lambda _: None, QUIET=.5,
+                                    TEMPLATE=__import__('hashlib').sha256(b'fixture').hexdigest()):
+                    result = e.replay(path)
+                self.assertEqual(result['trusted'], fault is None, result.get('rejected'))
+
+    def test_pre_admission_guard_keeps_hard_limits_and_never_grants_payload(self):
+        s = sample(time.monotonic_ns())
+        s['device']['pcie_mb_s'] = [0, 11]
+        self.assertEqual(e.pre_admission_guard(s), (None, 'contended'))
+        s['available_bytes'] = e.RAM_CAP + e.AVAILABLE_TRIP - 1
+        self.assertEqual(e.pre_admission_guard(s), ('headroom', 'contended'))
+        for limit, reason in ((e.VRAM_TRIP, 'vram-early-trip'), (e.VRAM_LIMIT, 'vram-limit-observed')):
+            s['device']['used_bytes'] = limit
+            self.assertEqual(e.pre_admission_guard(s), (reason, None))
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                job = soak.Job(path, {'admission': e.VERIFY_FIRST}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+            job.sample = sample(time.monotonic_ns())
+            with patch.object(job, 'scope_pids', return_value=[]), patch.object(soak.sp, 'Popen') as spawn:
+                for phase, role in (('opening', 'ram_command'), ('launch', 'command')):
+                    job.phase = phase
+                    with self.assertRaisesRegex(ValueError, 'fresh empty quiet admission'):
+                        job.launch(role, subprocess.DEVNULL)
+                spawn.assert_not_called()
 
     def test_synthetic_replay_and_cpu_never_live(self):
         cases = [({}, True, 'passed'), ({'wrong': True}, False, 'passed'),
