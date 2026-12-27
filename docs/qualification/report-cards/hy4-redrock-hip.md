@@ -1,6 +1,6 @@
 # Report card: Hy4-Flash SQ-64/Engram-Q8 with Redrock on the R9700
 
-**No grade yet: 27 of 36 scored runs are missing.** Points so far: 16.7 of 100.
+**No grade yet: 26 of 36 scored runs are missing.** Points so far: 20.0 of 100.
 
 - **Largest context with every long-context answer right:** 262,144 tokens, runs per question: 1
 - **Meets the 96K coding minimum:** not shown, runs are missing (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
@@ -16,10 +16,10 @@ All at 98,304 tokens of context, with reasoning on.
 | Coding | Fix three bugs (`bugfix`) | 1 of 1, 2 missing | 3.3 of 10 |
 | Coding | Write a command-line tool (`md-toc`) | 0 of 1, 2 missing | 0.0 of 10 |
 | Coding | Write an HTTP store that survives a restart (`kvstore`) | 0 of 1, 2 missing | 0.0 of 10 |
-| Coding | Find a cause that only the data shows (`investigate`) | 0 of 0, 3 missing | 0.0 of 10 |
+| Coding | Find a cause that only the data shows (`investigate`) | 1 of 1, 2 missing | 3.3 of 10 |
 | Coding | Avoid the obvious fix that breaks another caller (`trap`) | 0 of 0, 3 missing | 0.0 of 10 |
 | Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 0 of 0, 3 missing | 0.0 of 10 |
-| **Coding** | | | **3.3 of 60** |
+| **Coding** | | | **6.7 of 60** |
 | Long context | Find a record near the start (`retrieval-10`) | 1 of 1, 2 missing | 2.0 of 6 |
 | Long context | Find a record in the middle (`retrieval-50`) | 1 of 1, 2 missing | 2.0 of 6 |
 | Long context | Find a record near the end (`retrieval-90`) | 1 of 1, 2 missing | 2.0 of 6 |
@@ -29,7 +29,7 @@ All at 98,304 tokens of context, with reasoning on.
 | Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 1 of 1, 2 missing | 1.7 of 5 |
 | **Tools and recovery** | | | **3.3 of 10** |
 
-Mean time and tokens of a coding run: 4 min, 2,839 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
+Mean time and tokens of a coding run: 5 min, 3,988 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
 
 ## Hard tasks
 
@@ -66,6 +66,7 @@ Only the scored size earns points. Cells show answers right out of runs.
 | `bugfix` | 98,304 | 7 | passed | 97 s | 6 / 12 | 1,659 | 4,421 |
 | `md-toc` | 98,304 | 7 | failed | 301 s | 3 / 2 | 5,742 | 7,507 |
 | `kvstore` | 98,304 | 7 | failed | 302 s | 3 / 2 | 1,117 | 2,855 |
+| `investigate` | 98,304 | 7 | passed | 600 s | 15 / 19 | 7,433 | 28,208 |
 
 ## Everything that did not pass
 

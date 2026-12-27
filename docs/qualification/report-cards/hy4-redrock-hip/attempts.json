@@ -7808,7 +7808,8 @@
    "coding/coding-md-toc-7/runs/20261227T0154Z-hy4-md-toc/pi.log": "49a8c9915b5b4462433b2ba6398d8b079f2e10550f52812c2f275c96848802bb",
    "coding/coding-md-toc-7/runs/20261227T0154Z-hy4-md-toc/judge.json": "0169ac096a967996604b93cb2f5a071cc5849a9b03f7f48c4acf61c30cea8a0e",
    "coding/coding-md-toc-7/runs/20261227T0154Z-hy4-md-toc/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "coding/coding-md-toc-7/runs/20261227T0154Z-hy4-md-toc/meta.json": "5e87f7c0fe60b0ae2938a6576e60de9ad0a1780aaec4d44bab3d6319cb4f2327"
+   "coding/coding-md-toc-7/runs/20261227T0154Z-hy4-md-toc/meta.json": "5e87f7c0fe60b0ae2938a6576e60de9ad0a1780aaec4d44bab3d6319cb4f2327",
+   "coding/coding-md-toc-7/runs/20261227T0154Z-hy4-md-toc/harness-notes.txt": "4dbb5dad255e829ef6adb4a9f4c8e89f090cfe3a813831a7159c9773b36e0ec8"
   }
  },
  {
@@ -8051,7 +8052,370 @@
    "coding/coding-kvstore-7/runs/20261227T0200Z-hy4-kvstore/pi.log": "49a8c9915b5b4462433b2ba6398d8b079f2e10550f52812c2f275c96848802bb",
    "coding/coding-kvstore-7/runs/20261227T0200Z-hy4-kvstore/judge.json": "f0090a51e9a124446e27852f47aea7bd807dbb83ff09508a9986275b5ad5d757",
    "coding/coding-kvstore-7/runs/20261227T0200Z-hy4-kvstore/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "coding/coding-kvstore-7/runs/20261227T0200Z-hy4-kvstore/meta.json": "8bdd3fda8caf7e1de6a3a3e59f311ed90269d59b13a790c7c78266f6ab019832"
+   "coding/coding-kvstore-7/runs/20261227T0200Z-hy4-kvstore/meta.json": "8bdd3fda8caf7e1de6a3a3e59f311ed90269d59b13a790c7c78266f6ab019832",
+   "coding/coding-kvstore-7/runs/20261227T0200Z-hy4-kvstore/harness-notes.txt": "82cffc47f6d1dd14d11e4db5c3ea7b61f08388ef4cd8b8a8e78120147cd93ce9"
+  }
+ },
+ {
+  "label": "coding-investigate-7",
+  "command": [
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/unbiased-strata",
+   "--engine",
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/strata-hy4",
+   "-m",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "34567",
+   "--alias",
+   "hy4",
+   "--jinja",
+   "--min-p",
+   "0",
+   "--repeat-penalty",
+   "1",
+   "--",
+   "--engram",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+   "--ctx",
+   "98304",
+   "--chunk",
+   "4096",
+   "--draft",
+   "off",
+   "--session-reuse",
+   "1"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T02:05:58Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 25769803776,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 5340,
+   "candidate_authorized": 26843545600,
+   "device_authorized": 30064771072,
+   "host_model_tiers": 64424509440,
+   "available_start_floor": 80530636800,
+   "deadline": 1798358468
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "OMP_NUM_THREADS": "8",
+   "HY4_CPU_THREADS": "8",
+   "HY4_CPU_EXPERTS": "1",
+   "HY4_RAM_BUDGET_GB": "52",
+   "HY4_KV_HOST": "0",
+   "HY4_KV_NO_GROW": "1",
+   "HY4_ENGRAM_ODIRECT": "1",
+   "HY4_EXPERT_VRAM_GB": "9",
+   "LD_LIBRARY_PATH": "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 98304,
+  "session_reuse": true,
+  "fixture_only": false,
+  "runner_sha256": "674df7d41ef52dd8b658e28aa02fb3b5a3eb09de2f9515a092b25c4ccd88f544",
+  "shared_runner_sha256": "9a37c770effad80baaa9ba46fdd8ee352812f6eaf12c044b23c42d7bafb47c5c",
+  "identity_sha256": "9ee7970fd3dc0924b7f57255f7fefa0baef9ed1fee3d7696dc9addadbaeba910",
+  "verified_inputs": [
+   {
+    "file": "Hy4-Flash-SQ-64.strata",
+    "bytes": 62030467072,
+    "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+    "verified_at": "2026-12-27T00:06:13+01:00",
+    "device": 66305,
+    "inode": 71565314,
+    "mode": "0o400",
+    "mtime_ns": 1798326339314940294,
+    "ctime_ns": 1798326373330046022
+   },
+   {
+    "file": "Hy4-Flash-Engram-Q8.strata",
+    "bytes": 67584905216,
+    "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+    "verified_at": "2026-12-27T00:17:27+01:00",
+    "device": 66305,
+    "inode": 71565315,
+    "mode": "0o400",
+    "mtime_ns": 1798327011152058213,
+    "ctime_ns": 1798327047821174194
+   }
+  ],
+  "storage": "uncontrolled OS cache; native Engram direct I/O",
+  "coding_slice": "redrock42667941codinginvestigate7.slice",
+  "host_load_at_start": 2.732421875,
+  "task": "investigate",
+  "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "scored": [
+   {
+    "test": "investigate",
+    "context": 98304,
+    "seed": 7,
+    "passed": true
+   }
+  ],
+  "startup_seconds": 8.924,
+  "device_vram_ready": 20360024064,
+  "chat_template_sha256": "0a712d404c35a867804f0bdd7d0b346ed3d54e9590b633750812131db5f02318",
+  "build_info": "b11072-db1f382bb",
+  "mapped_libraries": {
+   "unbiased-strata": {
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   },
+   "strata-hy4": {
+    "/usr/lib64/libamd_comgr.so.3.0": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
+    "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib/libhsa-runtime64.so.1.18.0": "63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   }
+  },
+  "containers": [
+   "2026-12-27T02:06:07Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--cgroup-parent' 'redrock42667941codinginvestigate7.slice' '--read-only' '--read-only-tmpfs=false' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/container.ak18G6/tmp:/tmp' '--log-opt' 'path=/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/container.ak18G6/container.log' '--cap-drop' 'ALL' '--security-opt' 'no-new-privileges' '-e' 'HY4_CODING_PORT=34567' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runner-ab7be48/docs/qualification/hy4-http/docker-shim/bridge.py:/hy4-bridge.py:ro' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/.coding-investigate-7.sock:/hy4.sock:ro' '--memory-swap' '2g' '-d' '--name' 'us2-hy4-investigate-668043' '--add-host=host.docker.internal:127.0.0.1' '--network' 'none' '-e' 'PI_CODING_AGENT_DIR=/pi-config/agent' '-e' 'PI_OFFLINE=1' '-e' 'TOKEN_BUDGET=' '-e' 'MAX_TOKENS=24576' '-e' 'HOME=/home/node' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate/pi-config:/pi-config' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate/work:/work' '-w' '/work' '--memory' '2g' '--cpus' '2' '--entrypoint' '/bin/bash' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-c' $'python3 /hy4-bridge.py \"$HY4_CODING_PORT\" & relay=$!; echo \"$relay\" >/tmp/hy4-relay.pid;\\n           ready=; for i in {1..20}; do if (: >/dev/tcp/127.0.0.1/\"$HY4_CODING_PORT\") 2>/dev/null; then ready=1; break; fi; sleep .1; done;\\n           [ \"$ready\" ] || exit 125; exec pi -p --mode json --no-extensions  --no-skills --no-context-files --no-session --provider \\'UnbiasedStrata 2\\' --model \\'hy4\\' --thinking high \"$(cat /pi-config/prompt.md)\"'",
+   "2026-12-27T02:16:07Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--cgroup-parent' 'redrock42667941codinginvestigate7.slice' '--read-only' '--read-only-tmpfs=false' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/container.RgdfIm/tmp:/tmp' '--log-opt' 'path=/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/container.RgdfIm/container.log' '--network' 'none' '--cap-drop' 'ALL' '--security-opt' 'no-new-privileges' '--rm' '--entrypoint' 'python3' '-e' 'WORK=/work' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate/work:/work' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/tasks/investigate:/task:ro' '-w' '/work' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-m' 'pytest' '-q' '-p' 'no:cacheprovider' 'tests' '/task/hidden/test_hidden.py'"
+  ],
+  "harness_output": "run dir /mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate\nmodel hy4 on 127.0.0.1:34567, container us2-hy4-investigate-668043, temp 0.6 seed 7 thinking high\n{\"model\": \"hy4\", \"task\": \"investigate\", \"pi_exit\": 0, \"wall_s\": 600, \"assistant_turns\": 15, \"tool_calls\": 19, \"input_tokens\": 235326, \"output_tokens\": 7433} judge: {\"pass\": true, \"tests_and_data_untouched\": true, \"pytest\": \"10 passed in 0.02s\", \"failed\": []}\n",
+  "harness": {
+   "finished": true,
+   "last_stop": "stop",
+   "model": "hy4",
+   "served_id": "hy4",
+   "task": "investigate",
+   "port": 34567,
+   "pi_exit": 0,
+   "wall_s": 600,
+   "assistant_turns": 15,
+   "tool_calls": 19,
+   "input_tokens": 235326,
+   "output_tokens": 7433,
+   "peak_context_tokens": 28208,
+   "context_window": 98304,
+   "errors": [],
+   "temperature": 0.6,
+   "seed": 7,
+   "thinking": "high",
+   "judge": {
+    "pass": true,
+    "tests_and_data_untouched": true,
+    "pytest": "10 passed in 0.02s",
+    "failed": []
+   },
+   "judge_exit": 0
+  },
+  "harness_run": "coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate",
+  "engine_requests": [
+   {
+    "produced": 56,
+    "prompt": 1501,
+    "prompt_ms": 4373.6,
+    "decode_ms": 2356.4,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 70,
+    "prompt": 2062,
+    "prompt_ms": 3519.2,
+    "decode_ms": 2783.2,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 1556
+   },
+   {
+    "produced": 91,
+    "prompt": 2849,
+    "prompt_ms": 3852.1,
+    "decode_ms": 3975.3,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 2131
+   },
+   {
+    "produced": 942,
+    "prompt": 19382,
+    "prompt_ms": 18143.5,
+    "decode_ms": 40767.2,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 2939
+   },
+   {
+    "produced": 380,
+    "prompt": 20728,
+    "prompt_ms": 23544.7,
+    "decode_ms": 16485.0,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 314,
+    "prompt": 21184,
+    "prompt_ms": 24349.7,
+    "decode_ms": 13588.2,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 1072,
+    "prompt": 21941,
+    "prompt_ms": 24975.6,
+    "decode_ms": 45095.2,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 717,
+    "prompt": 23044,
+    "prompt_ms": 25748.1,
+    "decode_ms": 31015.0,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 1268,
+    "prompt": 23813,
+    "prompt_ms": 26287.2,
+    "decode_ms": 53996.7,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 262,
+    "prompt": 25103,
+    "prompt_ms": 28339.5,
+    "decode_ms": 11733.9,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 119,
+    "prompt": 25389,
+    "prompt_ms": 28683.7,
+    "decode_ms": 5611.8,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 1141,
+    "prompt": 25648,
+    "prompt_ms": 2559.9,
+    "decode_ms": 47999.3,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 25507
+   },
+   {
+    "produced": 685,
+    "prompt": 26922,
+    "prompt_ms": 29799.4,
+    "decode_ms": 30041.2,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 23,
+    "prompt": 27617,
+    "prompt_ms": 30268.1,
+    "decode_ms": 1059.4,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 293,
+    "prompt": 27915,
+    "prompt_ms": 3240.9,
+    "decode_ms": 13228.6,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 27639
+   }
+  ],
+  "exit_code_after_sigterm": 0,
+  "shutdown_seconds": 0.464,
+  "host_load_at_end": 5.76416015625,
+  "seconds": 611.841,
+  "process_started": true,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 20522586112,
+   "device_gtt": 27332608,
+   "cgroup_memory": 54929674240,
+   "process_rss": 54739185664,
+   "process_rss_anon": 53265190912,
+   "disk_read": 59835985920,
+   "swap": 0,
+   "host_model_proxy": 54739300352,
+   "device_vram_before": 59916288,
+   "device_vram_after": 59916288,
+   "available_at_start": 92590108672,
+   "available_lowest": 37443588096
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card, desktop included; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "evidence_sha256": {
+   "coding-investigate-7.log": "3dea8596f53cd5cc5139f7478515303a70e9608b6bf2a5998adbdcb36e827577",
+   "coding-investigate-7.samples.tsv": "8e7d521db4acc1ce71cc1ef1c8bf4a627073fd9ad2d3ac441b89ce6c6cc6492d",
+   "coding-investigate-7.bridge.log": "c7973330b28c2507ad09a588663ef8452629282067cc69171d485eb8d013eff0",
+   "coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate/pi.jsonl": "fe0954a564e0f74d1b834174cf771df726f528178eb8a5678beeda2548ca88b1",
+   "coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate/judge.json": "80236f55b7d443adaa617f9cad071fbaeb087f6b55d32d6002074f9ad372eb82",
+   "coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "coding/coding-investigate-7/runs/20261227T0206Z-hy4-investigate/meta.json": "15e4dd759e70d3eebaecb2701b804c8dde176c298d5c6150039483cca2dd18a8"
   }
  }
 ]

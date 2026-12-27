@@ -281,7 +281,8 @@ def collect(args):
         attachments = [path.with_suffix(".log"), *args.out.glob(f"{path.stem}.stream-*.sse"), *args.out.glob(f"{path.stem}.samples.tsv"),
                        args.out / f"{path.stem}.bridge.log"]
         if "harness_run" in record:
-            attachments.extend(args.out / record["harness_run"] / name for name in ("pi.jsonl", "pi.log", "judge.json", "judge.err", "meta.json"))
+            attachments.extend(args.out / record["harness_run"] / name for name in
+                               ("pi.jsonl", "pi.log", "judge.json", "judge.err", "meta.json", "harness-notes.txt"))
         record["evidence_sha256"] = {str(p.relative_to(args.out)): file_digest(p) for p in attachments if p.is_file()}
         records.append(record)
     records.sort(key=lambda r: r["started"])
