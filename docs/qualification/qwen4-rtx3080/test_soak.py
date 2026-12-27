@@ -429,6 +429,48 @@ class TestSoak(unittest.TestCase):
                     result = e.replay(path)
                 self.assertEqual(result['trusted'], fault is None, result.get('rejected'))
 
+    def test_pin_dependency_probe_serializes_with_monitor_scope_check(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+            job.phase = 'verify'
+            checked = []
+
+            def monitor_scope():
+                if job.lock.acquire(blocking=False):
+                    try:
+                        checked.append(job.scope_pids())
+                    finally:
+                        job.lock.release()
+                else:
+                    checked.append('serialized')
+
+            def loader(argv, *, timeout, env):
+                self.assertEqual(argv, ['/usr/bin/ldd', '/cpu-fixture'])
+                self.assertEqual(timeout, 1)
+                self.assertEqual(env['CUDA_VISIBLE_DEVICES'], '')
+                monitor = threading.Thread(target=monitor_scope)
+                monitor.start()
+                monitor.join(timeout=1)
+                self.assertFalse(monitor.is_alive())
+                return 'fixture dependencies'
+
+            with patch.object(job, 'scope_pids', return_value=[]) as scope, \
+                    patch.object(soak, 'command', side_effect=loader) as command:
+                self.assertEqual(job.pin_dependencies('/cpu-fixture'), 'fixture dependencies')
+                self.assertEqual(scope.call_count, 2)
+                monitor_scope()
+                self.assertEqual(checked, ['serialized', []])
+                scope.side_effect = [[], [123]]
+                with self.assertRaisesRegex(ValueError, 'after dependency verification'):
+                    job.pin_dependencies('/cpu-fixture')
+                scope.side_effect = None
+                scope.return_value = [123]
+                with self.assertRaisesRegex(ValueError, 'before dependency verification'):
+                    job.pin_dependencies('/cpu-fixture')
+                self.assertEqual(command.call_count, 2)
+
     def test_pre_admission_guard_keeps_hard_limits_and_never_grants_payload(self):
         s = sample(time.monotonic_ns())
         s['device']['pcie_mb_s'] = [0, 11]

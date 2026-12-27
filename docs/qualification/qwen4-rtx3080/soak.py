@@ -159,7 +159,8 @@ def direct_hash(path, size, deadline, check):
     return sha.hexdigest()
 
 
-def verify_pins(plan, check):
+def verify_pins(job):
+    plan, check = job.plan, job.check
     deadline = time.monotonic() + e.HASH_TIME
     pins = plan['inputs']
     e.need(pins == inputs(), 'input inode/size/time changed since freeze')
@@ -171,7 +172,7 @@ def verify_pins(plan, check):
         e.need(actual == item['sha256'], f'content pin mismatch: {role}')
     allowed = {p['path'] for role, p in pins.items() if role not in ('model', 'ngram')}
     for role in ('engine', 'adapter', 'ram'):
-        result = command(['/usr/bin/ldd', pins[role]['path']], env=ENV)
+        result = job.pin_dependencies(pins[role]['path'])
         for line in result.splitlines():
             line = line.strip()
             if line.startswith('linux-vdso.so.1 '):
@@ -456,6 +457,17 @@ class Job:
     def scope_pids(self):
         e.need(not any(entry.is_dir() for entry in self.group.iterdir()), 'unexpected nested attempt cgroup')
         return [int(pid) for pid in (self.group / 'cgroup.procs').read_text().split() if int(pid) != os.getpid()]
+
+    def pin_dependencies(self, path):
+        # Only the bounded loader probe shares the sampling lock, never content hashing.
+        with self.lock:
+            self.check()
+            e.need(self.phase == 'verify' and self.proc is None and not self.scope_pids(),
+                   'unexpected payload before dependency verification')
+            result = command(['/usr/bin/ldd', path], timeout=1, env={**ENV, 'CUDA_VISIBLE_DEVICES': ''})
+            e.need(not self.scope_pids(), 'unexpected payload after dependency verification')
+            self.check()
+            return result
 
     def observe_trip_teardown(self):
         deadline = time.monotonic_ns() + e.CLEAN*e.NS
@@ -833,7 +845,7 @@ def run_job(job):
         job.boot.start()
         if verify_first:
             job.witness(start)
-            verify_pins(job.plan, job.check)
+            verify_pins(job)
             job.emit('pins', inputs=job.plan['inputs'])
             start = job.stage('quiet')
             while True:
@@ -903,7 +915,7 @@ def legacy_admission(job, start):
     baseline = last
     job.emit('baseline', sample=baseline)
     job.stage('verify')
-    verify_pins(job.plan, job.check)
+    verify_pins(job)
     job.emit('pins', inputs=job.plan['inputs'])
     return baseline
 
