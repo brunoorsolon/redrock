@@ -52,7 +52,7 @@ Only the scored size earns points. Cells show answers right out of runs.
 | ---: | :---: | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
 | 262,144 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 826 | 307 s | 19.5 | 22.7 | 32.7 |
 | 196,608 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 862 | 218 s | 17.4 | 21.2 | 33.1 |
-| 131,072 | not run | not run | 1 of 1 | not run | 897 | 137 s | 20.6 | 19.7 | 33.9 |
+| 131,072 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 902 | 136 s | 21.9 | 19.7 | 33.9 |
 
 ## Startup and short prompts
 
