@@ -132,7 +132,7 @@ The attempts are in [repeat.json](qwen4-rtx3080/repeat.json) (before: 113, 638 s
 
 ## Limitations
 
-- **Prompt reuse cannot be turned off.** The adapter ignores `cache_prompt: false`, and the engine reuses whatever matches the previous prompt. The runs marked "without prompt cache" therefore send an unrelated request first and check that fewer than 16 tokens were reused.
+- **Prompt reuse cannot be turned off in the builds recorded here.** The adapter ignores `cache_prompt: false`, and the engine reuses whatever matches the previous prompt. The runs marked "without prompt cache" therefore send an unrelated request first and check that fewer than 16 tokens were reused. This limitation no longer applies from commit `253bb8a29bd421fdd43844303c078e2df58bed04` (#82), where the adapter forwards `cache_prompt: false` and the Qwen4 engine reads the whole prompt without reusing earlier tokens; the qualified binaries above predate that fix, and a new build containing it is not covered by this qualification until the #64 checks are run on it.
 - **Reuse is slower than llama.cpp's,** 0.83 s against 0.30 s to the first token, because the engine reads about 2,000 of the 129,000 tokens again and llama.cpp about 500.
 - **The memory reserve matters.** The engine fills the card up to its reserve, so a smaller `--vram-reserve-mib` than 2,048 is not covered.
 - **Not tested:** drafting, sampling above temperature 0, more than one request at a time, contexts between the sizes above, the protocol's coding tasks, and `reasoning_effort: medium`, which this model's template refuses.

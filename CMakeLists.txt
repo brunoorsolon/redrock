@@ -362,6 +362,11 @@ if(STRATA_BUILD_TESTS)
     target_link_options(qwen4_exit_test PRIVATE -no-pie LINKER:--unresolved-symbols=ignore-in-object-files)
     target_link_libraries(qwen4_exit_test PRIVATE Threads::Threads)
     add_test(NAME qwen4_exit_test COMMAND qwen4_exit_test)
+    # The imported engine's conversation cache (#82): reuse by default, cache_prompt=0 reads the whole prompt.
+    add_executable(qwen4_conversations_test ${_qwen4}/src/poly/conversations_test.cpp ${_qwen4}/src/poly/spill.cpp)
+    target_include_directories(qwen4_conversations_test PRIVATE ${_qwen4}/include)
+    target_link_libraries(qwen4_conversations_test PRIVATE Threads::Threads)
+    add_test(NAME qwen4_conversations_test COMMAND qwen4_conversations_test)
   endif()
 endif()
 

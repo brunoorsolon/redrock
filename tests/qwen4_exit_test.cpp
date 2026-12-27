@@ -111,7 +111,7 @@ static std::string read_all(int fd) {
 // The engine with `input` on its stdin, which stays open until it ended unless `eof`. It must exit with `code`, having
 // said every one of `said` on stdout or stderr.
 static bool ends(const char* name, Fault f, const std::string& input, bool eof, int code,
-                 std::initializer_list<const char*> said) {
+                 std::initializer_list<const char*> said, std::initializer_list<const char*> absent = {}) {
     int in[2], out[2];
     if (pipe(in) || pipe(out)) return false;
     const pid_t pid = fork();
@@ -137,6 +137,7 @@ static bool ends(const char* name, Fault f, const std::string& input, bool eof, 
     if (!eof) close(in[1]);
     ok = ok && WIFEXITED(status) && WEXITSTATUS(status) == code;
     for (const char* s : said) ok = ok && got.find(s) != std::string::npos;
+    for (const char* s : absent) ok = ok && got.find(s) == std::string::npos;
     std::printf("%s %s (wait status %d)\n", ok ? "ok" : "FAIL", name, status);
     if (!ok) std::printf("%s\n", got.c_str());
     return ok;
@@ -156,5 +157,11 @@ int main() {
                 "engine unloaded\n"});
     ok &= ends("end of input", Fault::none, "GEN 1 1,2,3\n", true, 0,
                {"DONE 1 3 ", "profile saved\nstrata-poly: the engine ends (exit code 0)\n", "engine unloaded\n"});
+    ok &= ends("cache_prompt=0 reads again, then true reuses it", Fault::none,
+               "GEN 1 1,2,3\nGEN 1 cache_prompt=0 1,2,3,4\nGEN 1 cache_prompt=1 1,2,3,4,5\nGEN 1 1,2,3,4,5,6\n", true, 0,
+               {"DONE 1 4 0.0 0.0 length 0 0 0 0 0 0 0 0.0 4 0\n",
+                "DONE 1 5 0.0 0.0 length 0 0 4 0 0 0 0 0.0 1 0\n",
+                "DONE 1 6 0.0 0.0 length 0 0 5 0 0 0 0 0.0 1 0\n"},
+               {"DONE 1 4 0.0 0.0 length 0 0 0 2 "});
     return ok ? 0 : 1;
 }

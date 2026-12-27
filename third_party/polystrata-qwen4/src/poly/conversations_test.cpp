@@ -79,8 +79,8 @@ struct Chat {
 
     // A request as the server makes it: the prompt, where its last turn begins, then `reply` generated tokens.
     // Returns where the prompt was taken up, and leaves the tokens the engine then holds in `ids`.
-    int64_t ask(std::vector<int32_t>& ids, int reply = 3, int64_t turn = -1) {
-        const int64_t n = (int64_t) ids.size(), from = kept.resume(ids);
+    int64_t ask(std::vector<int32_t>& ids, int reply = 3, int64_t turn = -1, bool reuse = true) {
+        const int64_t n = (int64_t) ids.size(), from = kept.resume(ids, reuse);
         kept.turn_at(turn);
         check(from >= 0 && from < n && e.at == from, "a prompt is taken up before its last token");
         for (int64_t i = from; i < n;) {
@@ -96,7 +96,7 @@ struct Chat {
                 e.h ^= 0x5EEDull;
                 const int64_t back = kept.rewind();
                 check(back <= i && e.at == back && e.holds(kept.seq()), "a read given up leaves the last checkpoint");
-                return ask(ids, reply, turn);
+                return ask(ids, reply, turn, reuse);
             }
             if (far > 0 && !last) {
                 kept.inside(i, m, due);
@@ -396,6 +396,41 @@ void pinned_prompt() {
     check(d.ask(q) == 0, "and the prompt is read from its start");
 }
 
+// cache_prompt=0: a request reads its whole prompt even when a kept or pinned conversation matches, and that
+// request becomes the current conversation for the next request to reuse.
+void no_reuse() {
+    for (const int64_t budget : {0, 64}) {
+        Chat c(options(budget));
+        const std::vector<int32_t> prompt = text(1, 3000);
+        std::vector<int32_t> sent = prompt;
+        check(c.ask(sent, 3, -1, false) == 0, "a request without reuse reads its prompt from the start");
+        sent = prompt;
+        const int64_t before = c.e.read;
+        check(c.ask(sent, 3, -1, false) == 0, "the same prompt again without reuse is read from the start");
+        check(c.e.read - before == (int64_t) prompt.size() + 3,
+              "the whole prompt and reply were read, nothing reused");
+        sent = prompt;
+        const int64_t reused = c.e.read;
+        check(c.ask(sent) == (int64_t) prompt.size() - 1,
+              "a later request without the field reuses the one that asked for no reuse");
+        check(c.e.read - reused == 1 + 3, "and reads only its last prompt token and reply");
+    }
+
+    const std::vector<int32_t> sys = text(10, 3000);
+    Chat maker(options(0));
+    std::vector<int32_t> pin = sys;
+    maker.ask(pin, 0);
+    Chat c(options(64));
+    check(pinned(c, saved(maker)) == Restored::ok, "a pinned prefix is loaded");
+    const std::vector<int32_t> q = sys + text(11, 40);
+    std::vector<int32_t> sent = q;
+    check(c.ask(sent, 3, -1, false) == 0,
+          "a request without reuse reads its whole prompt even when a pinned prefix matches");
+    sent = q;
+    check(c.ask(sent) == (int64_t) q.size() - 1,
+          "the request without reuse becomes the conversation the next request reuses");
+}
+
 void multi_slot_host_ram_pins() {
     const std::vector<int32_t> common = text(100, 1200);
     const std::vector<int32_t> meta = common + text(200, 1800);        // 3000 tokens
@@ -659,7 +694,9 @@ void any_order() {
                 ids = ids + text((int) rng(), (int) (rng() % 400));
             }
             const int64_t turn = rng() % 2 ? (int64_t) (rng() % ids.size()) : -1;
-            c.ask(ids, (int) (rng() % 5), turn);
+            const bool reuse = rng() % 3 != 0;
+            const int64_t from = c.ask(ids, (int) (rng() % 5), turn, reuse);
+            if (!reuse) check(from == 0, "a request without reuse always starts at token 0");
             chats.push_back(ids);
             check(c.kept.parked() <= (size_t) std::max(o.park_slots, 0), "no more parked than slots");
             check(c.kept.parked_bytes() <= ((size_t) o.park_mib << 20), "no more parked than the budget");
@@ -730,6 +767,7 @@ int main() {
     far = 0;
     session_files();
     pinned_prompt();
+    no_reuse();
     multi_slot_host_ram_pins();
     resident_pin_skips_spill_and_respects_budget();
     evict_to_ram_budget_cases();

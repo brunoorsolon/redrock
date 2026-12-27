@@ -31,7 +31,7 @@ def check(name, got, want):
 
 
 @contextlib.contextmanager
-def server(*options, template=None):
+def server(*options, template=None, extra_env=None):
     """A front end with these server options; yields (post, reply), reply(text) setting what the engine answers.
     `template`: a chat template file in place of the one given on the command line."""
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as s:
@@ -45,7 +45,8 @@ def server(*options, template=None):
             child = subprocess.Popen(
                 [BIN, "--engine", tmp / "strata-poly-qwen4", "-m", MODEL, "--jinja", *template, *options,
                  "--host", "127.0.0.1", "--port", url.rsplit(":", 1)[1]],
-                env={**os.environ, "FAKE_TOKENS_FILE": str(tmp / "ids")}, stdout=log, stderr=log)
+                env={**os.environ, "FAKE_TOKENS_FILE": str(tmp / "ids"), "FAKE_GEN_FILE": str(tmp / "gen"),
+                     **(extra_env or {})}, stdout=log, stderr=log)
 
             def post(path, body=None):
                 """POST the body, or GET without one"""
@@ -60,6 +61,8 @@ def server(*options, template=None):
             def reply(text):
                 tokens = json.loads(post("/tokenize", {"content": text, "parse_special": True}))["tokens"]
                 (tmp / "ids").write_text(",".join(map(str, tokens)))
+
+            post.gen_file = tmp / "gen"
 
             try:
                 for _ in range(300):
@@ -130,6 +133,20 @@ def chat(post, reply, text, **body):
 
 
 with server() as (post, reply):
+    # cache_prompt false reaches the Qwen4 engine as cache_prompt=0; true or absent adds no key.
+    reply("x")
+    for name, body, want_key in [
+        ("non-streamed false", {"cache_prompt": False}, True),
+        ("streamed false", {"cache_prompt": False, "stream": True}, True),
+        ("true", {"cache_prompt": True}, False),
+        ("omitted", {}, False),
+    ]:
+        post.gen_file.write_text("")
+        post("/v1/chat/completions", {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 1, **body})
+        lines = post.gen_file.read_text().splitlines()
+        check(f"cache_prompt reaches the Qwen4 engine: {name}",
+              len(lines) == 1 and (" cache_prompt=0 " in lines[0]) == want_key, True)
+
     # a request's effort and thinking flag; an explicit flag wins over an effort that disagrees
     for name, body, effort in [
         ("nothing set", {}, "high"),
@@ -224,6 +241,12 @@ with server() as (post, reply):
         whole, streamed = chat(post, reply, text, **body)
         check(f"reply: {name}", whole, want)
         check(f"streamed reply: {name}", streamed, want)
+
+# the engine's reused count reaches the response timing and usage fields
+with server(extra_env={"FAKE_REUSED": "3"}) as (post, reply):
+    reply("x")
+    answer = json.loads(post("/v1/chat/completions", {"messages": [{"role": "user", "content": "hi"}], "max_tokens": 1}))
+    check("the reused token count is reported", (answer["timings"]["cache_n"], answer["usage"]["prompt_tokens_details"]["cached_tokens"]), (3, 3))
 
 # the server's defaults, and a request that overrides them
 for options, cases in [
