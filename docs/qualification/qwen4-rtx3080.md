@@ -1,6 +1,6 @@
 # Qwen4 on the RTX 3080 through Redrock (issue #64)
 
-Status: **qualified at 131,072 tokens, for the exact setup below.** Redrock's Qwen4 engine runs the pinned model entirely on the 20 GB GeForce RTX 3080 in z20, apart from the n-gram table, which is mapped from disk. Every HTTP check passed, both numerical gates passed in two complete runs, and all three retrieval questions were right with a prompt filling 98.4% of the context. This covers one request at a time, temperature 0 and drafting off. It says nothing about coding quality, other settings or other cards. The figures were measured on a day when reads of the model file on this host were [not reliable](#does-the-output-repeat-81).
+Status: **qualified at 131,072 tokens, for the exact setup below.** Redrock's Qwen4 engine runs the pinned model entirely on the 20 GB GeForce RTX 3080 in z20, apart from the n-gram table, which is mapped from disk. Every HTTP check passed, both numerical gates passed in two complete runs, and all three retrieval questions were right with a prompt filling 98.4% of the context. This covers one request at a time, temperature 0 and drafting off. It says nothing about coding quality, other settings or other cards. The [#87 numerical rerun](#numerical-rerun-87) on 2026-12-27 confirmed both numerical gates after #81 found that reads of the model file had been unreliable. The HTTP, speed and context results are still from the original run.
 
 Measured on 2026-12-22, unattended. The owner approved the limits and unattended runs as evidence that day, in the working session. The [rules](#rules-set-before-the-runs) were committed in `96bafb0` and [posted on #64](https://github.com/brunoorsolon/redrock/issues/64#issuecomment-7958969044) before the first model run. All 61 attempts, including the 7 marked failed, are in [attempts.json](qwen4-rtx3080/attempts.json); they used 33 minutes of the 4 hours allowed.
 
@@ -52,9 +52,22 @@ Redrock against llama.cpp, with exactly the same prompt token IDs. llama.cpp's f
 - **The add question** fails at every size where it was reached, here and in llama.cpp, so under the rules it does not decide. It is the only reason the runs at 131,072 and below are marked `failed` in `attempts.json`; their `retrieval_correct` is true.
 - **262,144** ran with a 1,536 MiB reserve and crossed the 19 GiB limit after 151 s.
 
+## Numerical rerun (#87)
+
+**The earlier numerical verdict holds.** On 2026-12-27, both memory checks found 0 differing blocks in 40 passes over the first 14 GiB. All 24 CUDA and 23 CPU reference files matched the original full logits bit for bit. Both fresh engine passes on the same 24 forced answers reported identical top-20 outputs at all 3,072 steps. No CUDA greedy choice changed. The new references give exactly the old limits, and both passes clear both gates under either set of limits.
+
+| 23 paired sequences, 2,944 steps | Old and new limit | 2026-12-27, both passes | 2026-12-22, first / second |
+| --- | ---: | ---: | ---: |
+| Mean KL, top 20 plus rest | 0.036735 | **0.021870** | 0.021923 / 0.022711 |
+| Different top token with CUDA lead at least 0.5 nats, of 2,659 | 46 | **31** | 31 / 29 |
+| Largest such lead, nats | 3.05115 | **2.0062** | 2.0062 / 2.0062 |
+| Same top token | reported | 96.67% | 96.71% / 96.37% |
+
+The unpaired `text-84k` sequence had mean KL 0.0531 and 95.3% top-token agreement. The strict, unrelaxed T1 gate still fails; it is not the #64 acceptance gate. See the [rerun evidence](qwen4-rtx3080/numerical-repeat/) for both scores, all attempts, input hashes, and the reference comparison.
+
 ## Numerical comparison
 
-The same 24 sequences of 128 steps as #67, with its prompt and answer token IDs, through the engine alone at 131,072 tokens of context:
+The original, superseded 2026-12-22 measurement used the same 24 sequences of 128 steps as #67, with its prompt and answer token IDs, through the engine alone at 131,072 tokens of context:
 
 | 23 paired sequences, 2,944 steps | Limit | First run | Second run | llama.cpp CPU against CUDA |
 | --- | ---: | ---: | ---: | ---: |
@@ -66,7 +79,7 @@ The same 24 sequences of 128 steps as #67, with its prompt and answer token IDs,
 - **Both gates pass.** By these measures Redrock is as close to llama.cpp's CUDA run as llama.cpp's own CPU run is. The frozen T1 gate, which allows no difference at all, fails, as it does for llama.cpp's own two backends.
 - **Largest single steps** in the first run: 2.95 nats in `chat-ja`, where llama.cpp's CPU run is 2.17 away as well, and 2.17 nats in `chat-fr`, where it is only 0.09 away. All others are below 0.9. The second run's largest are the same two steps, at 3.10 and 2.07, and then 1.32.
 - **The 85,888-token sequence** (`text-84k`, not gated): mean KL 0.0532 and 95.3% the same top token, in line with the 36,736-token one (0.0553; llama.cpp's own floor there is 0.0586).
-- **The two runs do not match each other.** Only 4 of the 24 sequences gave identical figures twice. The mean difference between the two runs is 0.0048 nats, about a fifth of the floor, with a largest step of 0.52, and 35 of 3,072 top tokens changed. #81 found that reads of the model file on this host were not reliable that day, which is the leading explanation. See [Does the output repeat?](#does-the-output-repeat-81). The figures above have not been measured again.
+- **The two runs do not match each other.** Only 4 of the 24 sequences gave identical figures twice. The mean difference between the two runs is 0.0048 nats, about a fifth of the floor, with a largest step of 0.52, and 35 of 3,072 top tokens changed. #81 found that reads of the model file on this host were not reliable that day, which is the leading explanation. See [Does the output repeat?](#does-the-output-repeat-81) and the [superseding rerun](#numerical-rerun-87).
 
 Scores per sequence: [first run](qwen4-rtx3080/score.json), [second run](qwen4-rtx3080/score-repeat.json).
 

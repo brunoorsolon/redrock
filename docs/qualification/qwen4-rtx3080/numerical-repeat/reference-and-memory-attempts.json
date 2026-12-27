@@ -1,0 +1,2677 @@
+[
+ {
+  "label": "ram-before",
+  "command": [
+   "~/.local/share/redrock/evidence-87.lpf4vx/ram",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "14",
+   "40",
+   "8"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:10:38Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 120
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 1.03466796875,
+  "host_load_at_end": 4.55126953125,
+  "seconds": 39.151,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426835968,
+   "cgroup_memory": 15050604544,
+   "process_rss": 15049388032,
+   "process_rss_anon": 14852096,
+   "disk_read": 15002460160,
+   "device_vram_before": 426835968,
+   "available_at_start": 60646924288,
+   "available_lowest": 60361793536
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "cc35dbe8c27be1b6c6761cbc113235a048dcb7abdc50b7c0cb6e356888a2b5c7"
+ },
+ {
+  "label": "reference-chat-zh-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-zh.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-zh.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-zh.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:17Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 4.55126953125,
+  "full_logits_sha256": "1d59fbfa57bbb3f840561300c632984799c44ccb97f0aeb9818dceed46ec3147",
+  "host_load_at_end": 4.58740234375,
+  "seconds": 5.575,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 1912979456,
+   "process_rss": 16068145152,
+   "process_rss_anon": 802824192,
+   "disk_read": 818561024,
+   "device_vram_before": 426835968,
+   "available_at_start": 60569120768,
+   "available_lowest": 59384918016
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "fc7827944bc081db49900f215e253de46e6a42da73e7921e6ded8e4e1a02ad77"
+ },
+ {
+  "label": "reference-chat-law-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-law.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-law.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-law.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:22Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 4.58740234375,
+  "full_logits_sha256": "ef1073f8a1008cb1d385f964a8a3a18d39426d69467848df0eb82675322f9a1a",
+  "host_load_at_end": 4.2998046875,
+  "seconds": 3.575,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 979333120,
+   "process_rss": 16068935680,
+   "process_rss_anon": 802914304,
+   "disk_read": 7380992,
+   "device_vram_before": 426901504,
+   "available_at_start": 60122071040,
+   "available_lowest": 59370872832
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "13482ccea8647ef55d290541b831abcf69f867cc071df5fb7da357f7c8eb3495"
+ },
+ {
+  "label": "reference-chat-history-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-history.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-history.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-history.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:26Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 4.2998046875,
+  "full_logits_sha256": "6ab65bcb644b5894bb9f05fe7e530e5cf3c7b7083502b9663c5a69e86451cf6a",
+  "host_load_at_end": 4.03515625,
+  "seconds": 3.489,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 977244160,
+   "process_rss": 16068861952,
+   "process_rss_anon": 802918400,
+   "disk_read": 6717440,
+   "device_vram_before": 426901504,
+   "available_at_start": 60183683072,
+   "available_lowest": 59331059712
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "bdaeb72882fb9c356b2df4b1871a00d6e44fc998c15e34dc0649e858bbd295dd"
+ },
+ {
+  "label": "reference-chat-fr-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-fr.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-fr.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-fr.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:30Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 4.03515625,
+  "full_logits_sha256": "b974409a5f452952a30a5b8c1ee0caac70bae1700836bfe8ac529613731c2f4a",
+  "host_load_at_end": 3.7919921875,
+  "seconds": 3.508,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 979042304,
+   "process_rss": 16068964352,
+   "process_rss_anon": 802861056,
+   "disk_read": 6410240,
+   "device_vram_before": 426901504,
+   "available_at_start": 60010397696,
+   "available_lowest": 59313500160
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "fb305efd9428ab1fde261bde3da9edfc87e606124dd5c6766d30a6b20bd4e4cc"
+ },
+ {
+  "label": "reference-chat-data-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-data.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-data.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-data.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:33Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 3.7919921875,
+  "full_logits_sha256": "bc7ad6858c103ba76047660410cf2379e193aa55424403ec9f09303e18cd7aa7",
+  "host_load_at_end": 3.7919921875,
+  "seconds": 3.45,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 979345408,
+   "process_rss": 16068988928,
+   "process_rss_anon": 803319808,
+   "disk_read": 5283840,
+   "device_vram_before": 426901504,
+   "available_at_start": 59836551168,
+   "available_lowest": 59097886720
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "372c5efd15613898172a17fe296552058570e65f1ba1336d61435ec770c08a9a"
+ },
+ {
+  "label": "reference-chat-es-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-es.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-es.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-es.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:37Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 3.7919921875,
+  "full_logits_sha256": "71f71bf341e5da873c5f3fdfd3f967abd58cb8c6bb5f47056ec3c8a0deb37ebe",
+  "host_load_at_end": 3.568359375,
+  "seconds": 3.545,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 979730432,
+   "process_rss": 16068960256,
+   "process_rss_anon": 802861056,
+   "disk_read": 6438912,
+   "device_vram_before": 426901504,
+   "available_at_start": 59829874688,
+   "available_lowest": 59142459392
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "622413f8da37e9aa7220ee8f7c38357b23a6e88c631bad2d3cef04a69571808f"
+ },
+ {
+  "label": "reference-chat-ja-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-ja.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-ja.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-ja.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:40Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 3.568359375,
+  "full_logits_sha256": "006102203f1684516384b0594de2e1042222cb6db5f256c2b445af8f58a5a41b",
+  "host_load_at_end": 3.3623046875,
+  "seconds": 3.474,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 977522688,
+   "process_rss": 16068866048,
+   "process_rss_anon": 802779136,
+   "disk_read": 4202496,
+   "device_vram_before": 426901504,
+   "available_at_start": 59849650176,
+   "available_lowest": 59239522304
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "d337e6a0c671bcceca511e376fa8682ce781e26c7090dea1f6dff937d0626911"
+ },
+ {
+  "label": "reference-chat-trivia-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-trivia.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-trivia.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-trivia.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:44Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 3.3623046875,
+  "full_logits_sha256": "96c482a3f6f755880150a32fc4179b961d963d7862959c4ce33f56843691cb0b",
+  "host_load_at_end": 3.3623046875,
+  "seconds": 3.555,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 979820544,
+   "process_rss": 16068861952,
+   "process_rss_anon": 802869248,
+   "disk_read": 5832704,
+   "device_vram_before": 426901504,
+   "available_at_start": 59528384512,
+   "available_lowest": 58942959616
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "871dbe7ca937adac07c0e30dc28eac3ae0d12c6885c5a87515390c9f3fc94052"
+ },
+ {
+  "label": "reference-chat-essay-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-essay.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-essay.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-essay.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:47Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 3.3623046875,
+  "full_logits_sha256": "d06c8b443d07d659db170aa450ef6df663c1cfd92c9f8a49189e24b27df781d8",
+  "host_load_at_end": 3.1728515625,
+  "seconds": 3.468,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 979599360,
+   "process_rss": 16068960256,
+   "process_rss_anon": 802848768,
+   "disk_read": 4845568,
+   "device_vram_before": 426901504,
+   "available_at_start": 59364052992,
+   "available_lowest": 58932260864
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "d77f9d2c8216d7a4201505ecf0ec5a304028a379307c994954e9abd875d8d149"
+ },
+ {
+  "label": "reference-chat-chat-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-chat.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-chat.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-chat.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:51Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 3.1728515625,
+  "full_logits_sha256": "1714b9844feff11700e9bebc2ca2ce7cddd64b0fe97dc6b85df3ccc0f08c5d77",
+  "host_load_at_end": 2.99853515625,
+  "seconds": 3.434,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 979468288,
+   "process_rss": 16068960256,
+   "process_rss_anon": 802824192,
+   "disk_read": 5050368,
+   "device_vram_before": 426901504,
+   "available_at_start": 59700162560,
+   "available_lowest": 58987372544
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "30eef969ff1e9cb12ffeccd411e95383a65a53ac04a0cb497fba7e72bb41370c"
+ },
+ {
+  "label": "reference-chat-ru-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-ru.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-ru.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-ru.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:11:54Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.99853515625,
+  "full_logits_sha256": "d076615d2ae28a1d76f0818d20bd589cebb51105750eda9e5270fbc5f1e1e4b0",
+  "host_load_at_end": 2.91845703125,
+  "seconds": 5.432,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 979075072,
+   "process_rss": 16068984832,
+   "process_rss_anon": 802856960,
+   "disk_read": 4882432,
+   "device_vram_before": 426901504,
+   "available_at_start": 59824492544,
+   "available_lowest": 59078770688
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "690e873d6f619d0ec88f4872f010ff79da0d9cc497b1f6d89fa753cf2384d6c7"
+ },
+ {
+  "label": "reference-chat-creative-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-creative.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-creative.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-creative.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:00Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.91845703125,
+  "full_logits_sha256": "fb2c06977519f371e8e8a13d61592e2af8838f1263c26e23cd28cb2f5892d8a2",
+  "host_load_at_end": 2.7646484375,
+  "seconds": 3.51,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 980381696,
+   "process_rss": 16068980736,
+   "process_rss_anon": 802922496,
+   "disk_read": 5230592,
+   "device_vram_before": 426901504,
+   "available_at_start": 59863416832,
+   "available_lowest": 59236798464
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "4850a5cac194ba9769aa5348a039d7f686bfd843c7e037ae5044530fe2657f29"
+ },
+ {
+  "label": "reference-chat-business-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-business.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-business.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-business.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:03Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.7646484375,
+  "full_logits_sha256": "cc7a98246b150c10cb93c11116a41f0f8ddb104371f1482c343cee9a955c4b4d",
+  "host_load_at_end": 2.7646484375,
+  "seconds": 3.505,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 981020672,
+   "process_rss": 16068964352,
+   "process_rss_anon": 802951168,
+   "disk_read": 5734400,
+   "device_vram_before": 426901504,
+   "available_at_start": 59978747904,
+   "available_lowest": 59255136256
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "e16c4d7d00c205df25b8b049a770212391289cc621ca28e51289cfab98be7501"
+ },
+ {
+  "label": "reference-chat-code-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-code.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-code.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-code.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:07Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.7646484375,
+  "full_logits_sha256": "2842860a5b2ac9cc1aa628646e1609a703eb5c32d61f20db9325f80cd3a1580d",
+  "host_load_at_end": 2.623046875,
+  "seconds": 3.49,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 977145856,
+   "process_rss": 16068886528,
+   "process_rss_anon": 802938880,
+   "disk_read": 3686400,
+   "device_vram_before": 426901504,
+   "available_at_start": 60035887104,
+   "available_lowest": 59306987520
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "daaecbef7c8b310c38ddf0739a5268a40f625ef0855b3cd04fa0e37b047e677e"
+ },
+ {
+  "label": "reference-chat-science-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-science.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-science.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-science.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:10Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.623046875,
+  "full_logits_sha256": "6dac562543c9231578d9483e9cbb56a222ad2795d7abbc5576cf11ad3eee97c2",
+  "host_load_at_end": 2.49267578125,
+  "seconds": 3.574,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 981188608,
+   "process_rss": 16068915200,
+   "process_rss_anon": 803102720,
+   "disk_read": 5992448,
+   "device_vram_before": 426901504,
+   "available_at_start": 59994849280,
+   "available_lowest": 59139645440
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "48db8103a03a8edb57be726005eb735daedb1b9cf647d4eefd798cbcae3ce1b3"
+ },
+ {
+  "label": "reference-chat-de-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-de.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-de.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-de.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:14Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.49267578125,
+  "full_logits_sha256": "af1d43f91b05f0342fd548bcf0e21d3cff1b0f4c356ddf551f2074847ecff990",
+  "host_load_at_end": 2.49267578125,
+  "seconds": 3.473,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 978706432,
+   "process_rss": 16068861952,
+   "process_rss_anon": 802914304,
+   "disk_read": 4657152,
+   "device_vram_before": 426901504,
+   "available_at_start": 60016308224,
+   "available_lowest": 59293896704
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "70ea43e254954bfd0637e8175afd069dfcaf90c5cab96dcc866d633102b447ab"
+ },
+ {
+  "label": "reference-chat-reason-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-reason.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-reason.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-reason.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:17Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.49267578125,
+  "full_logits_sha256": "6416077cebbb421ff9025f25d91ff1398cd5538c5faf6a6ed33814e7996d16ed",
+  "host_load_at_end": 2.373046875,
+  "seconds": 3.47,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 980209664,
+   "process_rss": 16068890624,
+   "process_rss_anon": 804343808,
+   "disk_read": 6356992,
+   "device_vram_before": 426901504,
+   "available_at_start": 60132278272,
+   "available_lowest": 59272015872
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "12e678d607c0e082b83f3cc15a6d083e26b4e872d48751bd5e355bde0fca227c"
+ },
+ {
+  "label": "reference-chat-tool-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-tool.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-tool.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-tool.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:21Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.373046875,
+  "full_logits_sha256": "f6d8f4226a6a3ee3c53872f0705fe1613894d2838601e3599620ddd9a37047ee",
+  "host_load_at_end": 2.2626953125,
+  "seconds": 3.454,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 983531520,
+   "process_rss": 16068972544,
+   "process_rss_anon": 804429824,
+   "disk_read": 7258112,
+   "device_vram_before": 426901504,
+   "available_at_start": 60073918464,
+   "available_lowest": 59343753216
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "71a1422424684a67126347a52baa9a3d386f846b4e733d42664ddf799a58b30a"
+ },
+ {
+  "label": "reference-chat-math-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-math.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-math.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-math.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:24Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.2626953125,
+  "full_logits_sha256": "72acd0e8f1f00a0447a3dc8938542313a837269cafae7f7345ccac82bf10406e",
+  "host_load_at_end": 2.2626953125,
+  "seconds": 3.409,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 981037056,
+   "process_rss": 16068988928,
+   "process_rss_anon": 804438016,
+   "disk_read": 4419584,
+   "device_vram_before": 426901504,
+   "available_at_start": 59988291584,
+   "available_lowest": 59217633280
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "21acaf7a233cff6d78725bdc3a88a65e1a2880374b386bdb85865e123ac1461d"
+ },
+ {
+  "label": "reference-chat-summ-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-summ.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-summ.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-summ.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:28Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.2626953125,
+  "full_logits_sha256": "6a9b03d0505571c04117642644ae2677f00ce1a9fde58e692519a270831189c6",
+  "host_load_at_end": 2.1611328125,
+  "seconds": 3.434,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15111028736,
+   "cgroup_memory": 983154688,
+   "process_rss": 16068923392,
+   "process_rss_anon": 804511744,
+   "disk_read": 5853184,
+   "device_vram_before": 426901504,
+   "available_at_start": 59521011712,
+   "available_lowest": 58993430528
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "b301fc35a9d01b231b2629cfe96f5a8667a85fa7d5075c8c87741d723e1a7699"
+ },
+ {
+  "label": "reference-text-4k-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-4k.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/text-4k.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-4k.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:31Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 4352,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.1611328125,
+  "full_logits_sha256": "1f67fee340ecd38924ed5d0eaf71ff90cd99d6d3815529f7a42ca77175793755",
+  "host_load_at_end": 2.06787109375,
+  "seconds": 5.32,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15528361984,
+   "cgroup_memory": 1131175936,
+   "process_rss": 16068923392,
+   "process_rss_anon": 810364928,
+   "disk_read": 82255872,
+   "device_vram_before": 426901504,
+   "available_at_start": 59509723136,
+   "available_lowest": 58795642880
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "b6a9cfed2fe5a09258b3678c4e8eefcb32441e185ff61d2cb77b424e6ed6dfbc"
+ },
+ {
+  "label": "reference-text-16k-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-16k.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/text-16k.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-16k.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:36Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 16640,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.06787109375,
+  "full_logits_sha256": "bb3d9e5f7932d4e18527e6edd7a3256105534e7491e99b7f75fdd3718148b391",
+  "host_load_at_end": 1.90283203125,
+  "seconds": 10.187,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 15842934784,
+   "cgroup_memory": 1273806848,
+   "process_rss": 19371188224,
+   "process_rss_anon": 815869952,
+   "disk_read": 219066368,
+   "device_vram_before": 426901504,
+   "available_at_start": 59535740928,
+   "available_lowest": 58848034816
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "63a7f7b1dd1ea52bbed592eac006e0b03c4c6624c26d2f43a861419dca3e9ba4"
+ },
+ {
+  "label": "reference-text-36k-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-36k.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/text-36k.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-36k.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:12:47Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 37120,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 1.90283203125,
+  "full_logits_sha256": "ec49e19904d324a945e175a50892f7ccd5cc5ee5605b110e0c3a918020b8c816",
+  "host_load_at_end": 1.7080078125,
+  "seconds": 18.029,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 16367222784,
+   "cgroup_memory": 1393684480,
+   "process_rss": 25686757376,
+   "process_rss_anon": 824406016,
+   "disk_read": 341831680,
+   "device_vram_before": 426901504,
+   "available_at_start": 59958755328,
+   "available_lowest": 59222810624
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "55e5638041cac7ae5a410b8f71d1985f5f1b80bd853a8eae47a66069a6f01cd9"
+ },
+ {
+  "label": "reference-text-84k-gpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-84k.prompt.ids",
+   "--ngl",
+   "99",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/text-84k.gpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-84k.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:13:05Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c",
+   "STRATA_DUMP_CTX": 86272,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 1.7080078125,
+  "full_logits_sha256": "895f09db1f76a0e9a9dc0f94503e600000042d64965bb6d3e896b36f629c4eb7",
+  "host_load_at_end": 1.39306640625,
+  "seconds": 37.311,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 17638096896,
+   "cgroup_memory": 1592643584,
+   "process_rss": 27829710848,
+   "process_rss_anon": 844058624,
+   "disk_read": 548560896,
+   "device_vram_before": 426901504,
+   "available_at_start": 60063637504,
+   "available_lowest": 59219738624
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "5ee01b1c3a7fa6116bfa4f755f849189b244727542360e4c37c1cde2716369aa"
+ },
+ {
+  "label": "reference-chat-zh-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-zh.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-zh.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-zh.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:13:42Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 1.39306640625,
+  "full_logits_sha256": "4f449fde121e6374f8bd8818ab09711fe34d37103dffb6ffc5994b39d20e8fa5",
+  "host_load_at_end": 2.5693359375,
+  "seconds": 7.952,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 643481600,
+   "process_rss": 15991197696,
+   "process_rss_anon": 472596480,
+   "disk_read": 827392,
+   "device_vram_before": 426901504,
+   "available_at_start": 60023939072,
+   "available_lowest": 59567620096
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "4b8cd4a14aae24079aef227579c2fd0c4782fe53a5c03be769b8d98ba78ea3b3"
+ },
+ {
+  "label": "reference-chat-law-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-law.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-law.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-law.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:13:50Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 2.5693359375,
+  "full_logits_sha256": "c2fbe4476cf1d86e081093ad8ba8201367e8195672c3fea0144befd1bab9e281",
+  "host_load_at_end": 3.40478515625,
+  "seconds": 8.107,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 646295552,
+   "process_rss": 16020578304,
+   "process_rss_anon": 475033600,
+   "disk_read": 696320,
+   "device_vram_before": 426901504,
+   "available_at_start": 59950837760,
+   "available_lowest": 59599011840
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "0766134ec42abecb85a0ddc03ac284cad9f223dc763f7bcc31e8abf7c29e32b7"
+ },
+ {
+  "label": "reference-chat-history-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-history.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-history.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-history.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:13:58Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 3.40478515625,
+  "full_logits_sha256": "60f1ad134288866e6400f3d06a401551d9dff4c3ea15ba2a5026e261cf74140d",
+  "host_load_at_end": 3.93310546875,
+  "seconds": 8.113,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 645681152,
+   "process_rss": 16002457600,
+   "process_rss_anon": 474746880,
+   "disk_read": 913408,
+   "device_vram_before": 426901504,
+   "available_at_start": 59997933568,
+   "available_lowest": 59624955904
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "80850e307109eaee1779e2c641a32b39e5301840157e400f6346ea8725916e69"
+ },
+ {
+  "label": "reference-chat-fr-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-fr.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-fr.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-fr.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:14:06Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 3.93310546875,
+  "full_logits_sha256": "c9271b2c3cf960b4aae951d4a8afc50895f70ef2e825e140e183eefd4733faa6",
+  "host_load_at_end": 4.638671875,
+  "seconds": 8.089,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 644718592,
+   "process_rss": 15991791616,
+   "process_rss_anon": 474505216,
+   "disk_read": 458752,
+   "device_vram_before": 426901504,
+   "available_at_start": 59850645504,
+   "available_lowest": 59510267904
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "69a381754c75b402f69047d08ed0e52220d2583937ca450985c79665fb8e0af2"
+ },
+ {
+  "label": "reference-chat-data-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-data.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-data.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-data.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:14:14Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 4.638671875,
+  "full_logits_sha256": "dd1d00ecbf9ab62b30dee594c2ccd7051dfb0f479e71f2ada2dd903c0a43f689",
+  "host_load_at_end": 4.908203125,
+  "seconds": 8.225,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 646283264,
+   "process_rss": 15991250944,
+   "process_rss_anon": 475033600,
+   "disk_read": 487424,
+   "device_vram_before": 426901504,
+   "available_at_start": 59589488640,
+   "available_lowest": 59394400256
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "97d381ae1b01ff0076de034b37404d5d447158d9eebce4248ffd734f2058bd72"
+ },
+ {
+  "label": "reference-chat-es-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-es.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-es.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-es.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:14:23Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 4.908203125,
+  "full_logits_sha256": "da4ca66d8ab75b6e57ef20895bb43ed28df1c20ff921e20ed6ce1908922be9a1",
+  "host_load_at_end": 4.8681640625,
+  "seconds": 8.08,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 644653056,
+   "process_rss": 16003018752,
+   "process_rss_anon": 474222592,
+   "disk_read": 512000,
+   "device_vram_before": 426901504,
+   "available_at_start": 59599020032,
+   "available_lowest": 59391074304
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "5566f0618597783f03b6e49baddb27994d034206d5121773ab24f8e705bdd169"
+ },
+ {
+  "label": "reference-chat-ja-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-ja.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-ja.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-ja.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:14:31Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 4.8681640625,
+  "full_logits_sha256": "83f535482c4ac15ee1b8ec9a8f11f8035ffaa96f461af0da182464ccdde7a416",
+  "host_load_at_end": 5.43017578125,
+  "seconds": 8.044,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 643940352,
+   "process_rss": 15987912704,
+   "process_rss_anon": 473767936,
+   "disk_read": 331776,
+   "device_vram_before": 426901504,
+   "available_at_start": 59494531072,
+   "available_lowest": 59242610688
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "668f33bfa6fa15ad225cfd53f6c376052b435f36fb8ae530a7fcd7c0ab6b1970"
+ },
+ {
+  "label": "reference-chat-trivia-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-trivia.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-trivia.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-trivia.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:14:39Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 5.43017578125,
+  "full_logits_sha256": "b30a8f264191c188fdbb14abf980c9a68821e43a8fc20ef688db3ac90cb5568a",
+  "host_load_at_end": 5.63623046875,
+  "seconds": 8.115,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 646258688,
+   "process_rss": 16008376320,
+   "process_rss_anon": 475344896,
+   "disk_read": 491520,
+   "device_vram_before": 426901504,
+   "available_at_start": 59659452416,
+   "available_lowest": 59213537280
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "f5b482278c6125b82be0b23ae1290e9064684b89e6edd6c08648e12947c5e238"
+ },
+ {
+  "label": "reference-chat-essay-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-essay.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-essay.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-essay.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:14:47Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 5.63623046875,
+  "full_logits_sha256": "bae9cbe66df6a7bc781a6e14d17636d5b9be889b3bd83a1c881471a0310737c4",
+  "host_load_at_end": 6.16015625,
+  "seconds": 8.2,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 647188480,
+   "process_rss": 16023379968,
+   "process_rss_anon": 475926528,
+   "disk_read": 507904,
+   "device_vram_before": 426901504,
+   "available_at_start": 59879571456,
+   "available_lowest": 59597025280
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "8a38ca33debe6f3928577a18ff3e465844ea6ac3e40c3164d7a30283209509ce"
+ },
+ {
+  "label": "reference-chat-chat-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-chat.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-chat.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-chat.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:14:55Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 6.16015625,
+  "full_logits_sha256": "9d41133c89653b4251a38fa894d028ce92eeb644b3600c364dee4eccf08d9dcf",
+  "host_load_at_end": 6.443359375,
+  "seconds": 8.199,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 647229440,
+   "process_rss": 16021348352,
+   "process_rss_anon": 475922432,
+   "disk_read": 528384,
+   "device_vram_before": 426901504,
+   "available_at_start": 60118626304,
+   "available_lowest": 59716575232
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "4df31718dbe79c4366d4a89edac6e8228eddcf1b3eb3fdf8add9d04cd2706c0e"
+ },
+ {
+  "label": "reference-chat-ru-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-ru.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-ru.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-ru.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:15:03Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 6.443359375,
+  "full_logits_sha256": "1d6efda50a6c718fae6a45d09de8c22023af0e92cc73e104c594b12f47224b46",
+  "host_load_at_end": 6.568359375,
+  "seconds": 8.101,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 646418432,
+   "process_rss": 15996641280,
+   "process_rss_anon": 474746880,
+   "disk_read": 499712,
+   "device_vram_before": 426901504,
+   "available_at_start": 60024913920,
+   "available_lowest": 59598340096
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "e86481fd3c5e355b6be35cb54d8f56403ec833932d8610a31d8ad0592d6d26c1"
+ },
+ {
+  "label": "reference-chat-creative-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-creative.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-creative.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-creative.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:15:11Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 6.568359375,
+  "full_logits_sha256": "645945f1bc06acd2d00c23f7965437acc629f082be1da2be03ac4ea618907098",
+  "host_load_at_end": 6.78857421875,
+  "seconds": 8.246,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 648175616,
+   "process_rss": 16034250752,
+   "process_rss_anon": 477155328,
+   "disk_read": 495616,
+   "device_vram_before": 426901504,
+   "available_at_start": 60026830848,
+   "available_lowest": 59550797824
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "785f429cc68d5838bb8a72d464c2af55cd38fe43d8033a5d96851f7426825d9a"
+ },
+ {
+  "label": "reference-chat-business-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-business.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-business.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-business.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:15:20Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 6.78857421875,
+  "full_logits_sha256": "bc65af6d540ad3d417406b43c62e2384e7f815e800998d45088b41fda890afee",
+  "host_load_at_end": 6.494140625,
+  "seconds": 8.21,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 648675328,
+   "process_rss": 16030646272,
+   "process_rss_anon": 477147136,
+   "disk_read": 483328,
+   "device_vram_before": 426901504,
+   "available_at_start": 60092841984,
+   "available_lowest": 59653394432
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "480ddfacb3e0cc1ed56b19213646d80cd9fc437eeeefbe31518aaadba11aec49"
+ },
+ {
+  "label": "reference-chat-code-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-code.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-code.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-code.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:15:28Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 6.494140625,
+  "full_logits_sha256": "e36e92d543ec35566672eb11e45ef9be12dd3db95cbb16773533a88aa1db153b",
+  "host_load_at_end": 6.61474609375,
+  "seconds": 8.212,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 646725632,
+   "process_rss": 15990206464,
+   "process_rss_anon": 476495872,
+   "disk_read": 344064,
+   "device_vram_before": 426901504,
+   "available_at_start": 60138450944,
+   "available_lowest": 59663536128
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "d55fa25052b1c384e24fbb199642fcfc1098e47c04d39395adce3b3cd4b77c48"
+ },
+ {
+  "label": "reference-chat-science-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-science.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-science.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-science.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:15:36Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 6.61474609375,
+  "full_logits_sha256": "bcfd89805e9ace9723fc8de844893639b76e5164d2294debdff92d2566f6cd5a",
+  "host_load_at_end": 6.90185546875,
+  "seconds": 8.226,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 648937472,
+   "process_rss": 16037285888,
+   "process_rss_anon": 477671424,
+   "disk_read": 430080,
+   "device_vram_before": 426901504,
+   "available_at_start": 60120403968,
+   "available_lowest": 59681210368
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "4ef46e4eda85968bc8d3fb4c4ee8064eca1cce9f90c1a8174c230c6698356ea4"
+ },
+ {
+  "label": "reference-chat-de-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-de.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-de.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-de.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:15:44Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 6.90185546875,
+  "full_logits_sha256": "a726aa70e5a73557d658c3e6d6fa6fbd72d4da7b09b7893632cc9ccd1e9b70d1",
+  "host_load_at_end": 7.0703125,
+  "seconds": 8.216,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 648261632,
+   "process_rss": 15977721856,
+   "process_rss_anon": 477405184,
+   "disk_read": 1175552,
+   "device_vram_before": 426901504,
+   "available_at_start": 60124225536,
+   "available_lowest": 59678834688
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "ad8048b87ea2fb921468ae03f8847f16713399240a910cfe41e4d235c910ee86"
+ },
+ {
+  "label": "reference-chat-reason-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-reason.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-reason.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-reason.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:15:53Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 7.0703125,
+  "full_logits_sha256": "a108a7ee563bbb11e2f6321c8401cbffc234b8218a7f90d56998f9380830e9f0",
+  "host_load_at_end": 6.69775390625,
+  "seconds": 8.368,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 654479360,
+   "process_rss": 16023740416,
+   "process_rss_anon": 482304000,
+   "disk_read": 1585152,
+   "device_vram_before": 426901504,
+   "available_at_start": 59986587648,
+   "available_lowest": 59639726080
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "9f99587f22d8e7535af3f16a516cfed4f29704cd81f8be08bde82d0774a677f0"
+ },
+ {
+  "label": "reference-chat-tool-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-tool.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-tool.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-tool.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:16:01Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 6.69775390625,
+  "full_logits_sha256": "e4a784e49b119fcf21e8da71a24e6c1d94ddbf4178b6b7ad712370e38359a5ef",
+  "host_load_at_end": 7.4267578125,
+  "seconds": 9.3,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 655204352,
+   "process_rss": 16065110016,
+   "process_rss_anon": 482689024,
+   "disk_read": 720896,
+   "device_vram_before": 426901504,
+   "available_at_start": 60137046016,
+   "available_lowest": 59335876608
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "8ea8f364feafedb2493ee48520e9fdd08e3e8a2efd4649fece11dcb1c6427e16"
+ },
+ {
+  "label": "reference-chat-math-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-math.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-math.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-math.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:16:10Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 7.4267578125,
+  "full_logits_sha256": "1798cee9bf32aa489b65c41d28762478fce867a9b5f3c022d60a390d066523c9",
+  "host_load_at_end": 8.1435546875,
+  "seconds": 9.776,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 656285696,
+   "process_rss": 16040919040,
+   "process_rss_anon": 484978688,
+   "disk_read": 491520,
+   "device_vram_before": 426901504,
+   "available_at_start": 59854843904,
+   "available_lowest": 59181068288
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "1c04efff84c758373f34eb01ee6dcc9b92527649243b09b5c070390e6eb7f166"
+ },
+ {
+  "label": "reference-chat-summ-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-summ.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/chat-summ.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/chat-summ.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:16:20Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 256,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 8.1435546875,
+  "full_logits_sha256": "38a232c12354da5942f6ff65e7cb844ddf978a7de95b9e8a561233a40847cca3",
+  "host_load_at_end": 9.1181640625,
+  "seconds": 9.838,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 660164608,
+   "process_rss": 16067190784,
+   "process_rss_anon": 487452672,
+   "disk_read": 557056,
+   "device_vram_before": 426901504,
+   "available_at_start": 59603927040,
+   "available_lowest": 59100647424
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "86d05b46aa734acbdf8370893eab415834d37fa76b54e469e3a27f4eb1d2c3a1"
+ },
+ {
+  "label": "reference-text-4k-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-4k.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/text-4k.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-4k.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:16:30Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 4352,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 9.1181640625,
+  "full_logits_sha256": "61bf6f804b7c24e233f26c70c9dd990a56e0f6204b83a7ebf244a92d0893a816",
+  "host_load_at_end": 12.12939453125,
+  "seconds": 51.546,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 911360000,
+   "process_rss": 21399097344,
+   "process_rss_anon": 667205632,
+   "disk_read": 12705792,
+   "device_vram_before": 426901504,
+   "available_at_start": 59573460992,
+   "available_lowest": 58845360128
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "3374166b4793a820d8e7ae908be665883c93f7db1f5f5bc17f9460f346e2513f"
+ },
+ {
+  "label": "reference-text-16k-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-16k.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/text-16k.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-16k.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:17:22Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 16640,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 12.12939453125,
+  "full_logits_sha256": "99a2c5836b4379dd902bb991465992135e94aaf7c52dfc146e8e0265ac0282bc",
+  "host_load_at_end": 10.86376953125,
+  "seconds": 182.79,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 1275875328,
+   "process_rss": 31402491904,
+   "process_rss_anon": 994603008,
+   "disk_read": 38526976,
+   "device_vram_before": 426901504,
+   "available_at_start": 59399827456,
+   "available_lowest": 58362920960
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "b81e114de2fc508b15bdb73a0664549dcc054bc7bdaa017a16984c72fcee8537"
+ },
+ {
+  "label": "reference-text-36k-cpu",
+  "command": [
+   "~/.local/share/redrock/llama-reference-cuda/build/bin/llama-dump",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--tokens",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-36k.prompt.ids",
+   "--ngl",
+   "0",
+   "--dump-full-logits",
+   "~/.local/share/redrock/evidence-87.lpf4vx/text-36k.cpu.full",
+   "--force",
+   "@~/.local/share/redrock/evidence-87.lpf4vx/inputs/text-36k.force.ids"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:20:24Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 900
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "",
+   "STRATA_DUMP_CTX": 37120,
+   "STRATA_DUMP_UBATCH": 512,
+   "STRATA_DUMP_THREADS": 8
+  },
+  "host_load_at_start": 10.86376953125,
+  "full_logits_sha256": "18e000afc6639c32f5974d3d096abc2990b8f53d95ff1ec3d58721adf4f0d9d1",
+  "host_load_at_end": 8.859375,
+  "seconds": 359.013,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 1904889856,
+   "process_rss": 34673676288,
+   "process_rss_anon": 1540530176,
+   "disk_read": 126676992,
+   "device_vram_before": 426901504,
+   "available_at_start": 59344527360,
+   "available_lowest": 54971191296
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "45cf7deb8509b8140d7693ccd260b9db892118467c7163474f0b58eb0bbf1f27"
+ },
+ {
+  "label": "ram-after",
+  "command": [
+   "~/.local/share/redrock/evidence-87.lpf4vx/ram",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "14",
+   "40",
+   "8"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:33:04Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 120
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 1.49951171875,
+  "host_load_at_end": 2.49951171875,
+  "seconds": 10.516,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 426901504,
+   "cgroup_memory": 194138112,
+   "process_rss": 15049388032,
+   "process_rss_anon": 14856192,
+   "disk_read": 146165760,
+   "device_vram_before": 426901504,
+   "available_at_start": 60259524608,
+   "available_lowest": 60259524608
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "584f56c285324e8328f3fa01666b1b36d2b4003fad5512c1878f507b81933a12"
+ }
+]

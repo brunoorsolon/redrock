@@ -1,5 +1,11 @@
 {
   "vocabulary": 248320,
+  "measurement": {
+    "date": "2026-12-27",
+    "issue": 87,
+    "reason": "Remeasured after #81 found inconsistent reads of the model file on z20. All full logits matched the 2026-12-21 reference files bit for bit.",
+    "evidence": "../../qwen4-rtx3080/numerical-repeat/README.md"
+  },
   "sequences": {
     "chat-business": {
       "source": "bench/profile_corpus.json[31]",
