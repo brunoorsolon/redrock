@@ -101,6 +101,8 @@ Only the scored size earns points. Cells show answers right out of runs.
 - `coding-md-toc-7` failed as a whole: RuntimeError: the agent did not finish: exit 137, last reply error, errors ['terminated']
 - `coding-kvstore-7` failed as a whole: RuntimeError: the agent did not finish: exit 137, last reply error, errors ['terminated']
 - `scored-98304-retrieval-90-9` failed as a whole: R9700 is busy
+- `long-greedy-262144` failed as a whole: RuntimeError: wrong answers: retrieval-use (cached): '15c9ca3eed-7efee5b46d-975b77c9ab:1808'
+- `long-greedy-196608` failed as a whole: RuntimeError: wrong answers: retrieval-50 (cached): 'f0b2900521'; retrieval-use (cached): 'f820431b37-3603fcd3c3-d7f9a81f8e:1677'
 
 ## Engine correctness
 

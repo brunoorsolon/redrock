@@ -55,6 +55,17 @@ Across the four Redrock attempts at each rung and the corresponding #32 v2 group
 
 At 98,304 the Redrock values cover the four separate seed-7 probes; #32 recorded seeds 7–9 together (including tools and recovery), so its seed-7-only resources are unavailable. Host headroom at admission differed. Disk read counters cover the whole measured attempt, not bytes allocated by a specific tier; startup OS cache was uncontrolled in these runs. The lower Redrock peak GPU memory and larger read counts do not isolate an engine effect.
 
+## Greedy timing and reuse (ungraded)
+
+These runs use temperature 0 and template `no_think`, with the frozen 2,048-token reserve and the same ledger prefix counts as #32 v1. Redrock's native reuse is only for a token-for-token extension of its resident sequence; changing the question or repeating a request after it has generated an answer is not such an extension. Thus the cache-requested ledger replays and the demonstrably reused threaded follow-up above measure different paths. The adapter does not independently control `cache_prompt`; the fresh requests and native reuse settings in the ledger are recorded rather than inferring a cache hit from the flag.
+
+| Context | First prompt tokens | Native prefill, tokens/s | Fresh TTFT | Middle replay TTFT | Full-context HTTP decode, tokens/s | Greedy replay answers correct |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 262,144 | 260,067 | 828 / 307 | 314.60 / 848.00 s | 312.69 / 0.82 s | 21.88 / 8.13 | 3/4 / 3/4 |
+| 196,608 | 194,518 | 860 / 317 | 226.43 / 613.71 s | 224.41 / 0.67 s | 22.76 / 9.71 | 2/4 / 3/4 |
+
+Redrock first, then [#32 v1](hy4-hip-control.md#context). Redrock ledger replays reused zero tokens. The #32 replay reused as many as 260,066 positions. The greedy retrieve-and-add answer was wrong in both arms, unlike the high-reasoning results. None of these timings or answers earns points.
+
 ## Coding tasks
 
 All 36 scored first results exist: 33 passed. The six coding tasks passed 15/18 vs #32's 17/18; all 12 floor retrievals and six tool/recovery runs passed in both. The coding means were 7 minutes and 5,966 output tokens for Redrock, 8 minutes and 6,926 tokens for #32. Read these as whole-configuration observations, not a model ranking or an engine-only speed test.
