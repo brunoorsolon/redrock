@@ -14,8 +14,8 @@
 
 | ID | Requires | Result |
 |---|---|---|
-| C1 | — | CPU: reconcile file identities, licenses, template, Engram, expert codecs, CPU/HIP placement, KV growth and staging. Produce separate control and native feasibility decisions. |
-| C2 | Safe C1 control and authorization | Pin an isolated upstream llama.cpp/HIP build. Prove load and bounded text/tool generation on the R9700 or report the concrete failure. |
+| C1 | — | [CPU feasibility record](../qualification/hy41-c1.md): artifact identities, licenses, template, Engram, expert codecs, CPU/HIP placement, KV growth and staging. Separate control and native decisions. |
+| C2 | Bounded C1 control proposal, pre-run admission gates and separate prior authorization | Pin an isolated upstream llama.cpp/HIP build. Prove load and bounded text/tool generation on the R9700 or report the concrete failure. |
 | C3 | Viable C2 | Run the occupied ladder, full graded core and service checks. Compare with both existing Hy4 cards. Identify a measurable reason to pursue native work or stop. |
 | C4 | C3 positive decision and bounded native path | Integrate the exact input through an explicit offline package. Verify affected operators, independent same-weight references, template, generation and state continuation. |
 | C5 | C4 if pursued, otherwise the last evidenced decision | Apply the same HTTP and coding checks to a viable candidate. Publish exact reconstruction, recommendation, failures, migration costs and remaining uncertainties. |
