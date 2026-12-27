@@ -29,7 +29,7 @@ A disconnect during an occupied prefill reached the native engine, which returne
 | Immediate warm/uncontrolled repeat | 9.104 s | 0.431 s | 57.6 GB |
 | #32 v1 cold GGUF | 17.2 s | Not directly compared | 61.4 GB |
 
-`POSIX_FADV_DONTNEED` was applied to the two model files for the cold-advised run, not to the system cache; it is an advisory best effort, not proof of cold media. The next run still copied the expert tier and used native direct Engram I/O. Fit-only READY times do not measure model startup. The #32 warm starts were uncontrolled.
+`POSIX_FADV_DONTNEED` was applied to the two model files for the cold-advised run, not to the system cache; it is an advisory best effort, not proof of cold media. The next run still copied the expert tier and used native direct Engram I/O. Fit-only READY times do not measure model startup. The #32 warm starts were uncontrolled. In three short greedy 256-token requests at 98,304, Redrock sustained 18.28, 19.46 and 21.69 tokens/s at the client vs 21.6, 22.3 and 22.4 for #32; the native Redrock decode times were 13.95, 13.11 and 11.76 s.
 
 ## Observed upper-rung results
 
