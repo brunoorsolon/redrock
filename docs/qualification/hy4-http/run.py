@@ -48,7 +48,8 @@ class Server(http.Server):
             "--host", "127.0.0.1", "--port", self.port, "--alias", run.ALIAS, "--jinja",
             "--", "--engram", self.engram, "--ctx", ctx, "--chunk", CHUNK,
             "--draft", "off", "--session-reuse", cache,
-        ], env={**PLACEMENT, "LD_LIBRARY_PATH": str(args.rocr)}, gpu=not self.fixture, **options)
+        ], env={**PLACEMENT, "HY4_EXPERT_VRAM_GB": str(args.expert_vram), "LD_LIBRARY_PATH": str(args.rocr)},
+            gpu=not self.fixture, **options)
         self.peak.update(swap=0, host_model_proxy=0)
         self.record.update(context=ctx, session_reuse=bool(cache), fixture_only=self.fixture)
         self.record["limits"].update(device_authorized=28 * run.GIB, host_model_tiers=60 * run.GIB,
@@ -184,6 +185,7 @@ def main():
     parser.add_argument("--deadline", type=int, required=True)
     parser.add_argument("--label", required=True)
     parser.add_argument("--ctx", type=int, required=True)
+    parser.add_argument("--expert-vram", type=int, choices=(9, 12), default=9)
     parser.add_argument("--freeze", type=Path)
     parser.add_argument("--fit-engine", type=Path)
     parser.add_argument("--no-reuse", action="store_true")
