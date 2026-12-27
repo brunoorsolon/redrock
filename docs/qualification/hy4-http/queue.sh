@@ -42,15 +42,12 @@ if [[ $phase == timing ]]; then
     exit 0
 fi
 if [[ $phase == supplemental ]]; then
-    # #43 timings were 7–74 min; allow ≥2 h for a hard job on Hy4, ≥3 h for the open jobs.
-    for seed in 7 8 9; do
-        for task in hard-queue hard-stock hard-speed; do
-            q_ coding --label "$task-$seed" --ctx 98304 --seed "$seed" --task "$task" --image "$IMG" --expected-seconds 7200
-        done
-    done
-    for task in hard-pack hard-route; do
-        q_ coding --label "$task-7" --ctx 98304 --seed 7 --task "$task" --image "$IMG" --expected-seconds 10800
-    done
+    : "${SUPPLEMENTAL_FINISH_BY:?epoch leaving time for review}"
+    # #43 hard-queue used 33k–34k output tokens. At ~20 tokens/s this is ~30 min
+    # before prefill/tools/judging; allow 75 min without changing protocol caps.
+    if (( $(date +%s) + 4500 <= SUPPLEMENTAL_FINISH_BY )); then
+        q_ coding --label hard-queue-7 --ctx 98304 --seed 7 --task hard-queue --image "$IMG" --expected-seconds 4500
+    fi
     exit 0
 fi
 [[ $phase == core ]] || exit 2
