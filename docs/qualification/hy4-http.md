@@ -17,6 +17,20 @@ The first 262,144-token startup used 12 GiB expert VRAM and was stopped at 25.59
 
 These are the actual adapter-rendered prompt counts; the per-probe message, rendered-prompt and token-ID hashes were frozen before their runs. Allocating a rung is not proof of passing at its occupied size. The four standard rungs are evaluated descending. The model's absolute 1M limit is outside the demonstrated placement envelope.
 
+## HTTP interface, restart and storage
+
+All nine #43 interface checks passed at 98,304 tokens. A streamed `ready` matched the whole reply; the high-reasoning multiplication answer was `391` with a separate nonempty reasoning field and no template markers. The count request stopped at exactly 16 completion tokens with `finish_reason=length`. A prompt that rendered to 98,429 tokens was refused with HTTP 400 (`exceed_context_size_error`; 98,304 allocated, 1 reserved); the next request answered `ready`. The native runner reused 40,003 of 40,020 positions for a follow-up: 0.38 s client TTFT after 42.64 s for the initial 40,002-token prompt.
+
+A disconnect during an occupied prefill reached the native engine, which returned `DONE … cancel` with zero generated tokens; a clean follow-up answered in 2.50 s from the client disconnect boundary. The separate tool fixture streamed exactly one `lookup({"key":"redrock-check"})`, then the appended result caused the next request to return `739281`. That run also cancelled while generating (22 tokens before native `cancel`) and returned `ready` to its following request. The interface process shut down through SIGTERM in 0.464 s with exit 0. A separate fresh adapter/engine pair on a new port then returned `ready`, and also exited 0 (`restart-after-interface`). No template validation, GPU guard or fake engine stands in for these HTTP observations.
+
+| Startup at 98,304 | Adapter READY | First short streamed token | Observed process disk reads |
+| --- | ---: | ---: | ---: |
+| Cold-advised, both target files only | 9.619 s | 0.458 s | 62.0 GB |
+| Immediate warm/uncontrolled repeat | 9.104 s | 0.431 s | 57.6 GB |
+| #32 v1 cold GGUF | 17.2 s | Not directly compared | 61.4 GB |
+
+`POSIX_FADV_DONTNEED` was applied to the two model files for the cold-advised run, not to the system cache; it is an advisory best effort, not proof of cold media. The next run still copied the expert tier and used native direct Engram I/O. Fit-only READY times do not measure model startup. The #32 warm starts were uncontrolled.
+
 ## Observed upper-rung results
 
 For the 262,144-token configuration, the four scored prompts generated 212, 238, 312 and 467 tokens through SSE. They all returned the exact requested answer, including `6acac35244-a35e80ecef-4ab3c2008d:688` for retrieve-and-add. All four had zero reused tokens, no draft tokens, no group swap, and clean adapter shutdown with memory returning to baseline.
