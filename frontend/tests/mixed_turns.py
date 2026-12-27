@@ -372,6 +372,7 @@ def main():
     parser.add_argument("adapter", type=Path)
     parser.add_argument("vocabulary", type=Path)
     parser.add_argument("attempt", type=Path, help="new attempt directory for trace.jsonl and fixture output")
+    parser.add_argument("--guarded", action="store_true", help="require hard limits in a transient user cgroup")
     args = parser.parse_args()
     attempt = args.attempt.resolve()
     with tempfile.TemporaryDirectory() as shim:
@@ -386,7 +387,8 @@ def main():
         command = [args.adapter.resolve(), "--engine", engine, "-m", args.vocabulary.resolve(), "--jinja",
                    "--chat-template-file", HERE / "data/qwen4-chat-template.jinja",
                    "--host", "127.0.0.1", "--port", str(port), "--alias", "fake", "--", "--max-context", "4096"]
-        with OwnedRun(attempt, command, env=env, mode="cpu-fixture") as run:
+        mode = "guarded-cpu-fixture" if args.guarded else "cpu-fixture"
+        with OwnedRun(attempt, command, env=env, mode=mode) as run:
             def ready():
                 try:
                     with bounded_connection(port, 0.25) as conn:

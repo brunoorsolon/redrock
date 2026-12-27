@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """CPU supervision failure paths, using only small processes launched by this test."""
 
+from contextlib import contextmanager
 from dataclasses import replace
 import json
 import os
@@ -12,8 +13,9 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
-from owned_run import Limits, MIB, OwnedRun, RunFailed
+from owned_run import Limits, MIB, OwnedRun, RunFailed, _identity, _signal
 
 COMMAND = [sys.executable, "-c", """
 import signal, subprocess, sys, time
@@ -22,21 +24,28 @@ engine_code = '''
 import time
 from pathlib import Path
 allocated = None
-while True:
+until = time.monotonic() + 15
+while time.monotonic() < until:
     if allocated is None and Path('grow').is_file():
-        allocated = bytearray(48 * 1024**2)
+        allocated = bytearray(int(Path('grow').read_text()) * 1024**2)
     if Path('write').is_file() and not Path('scratch').exists():
         Path('scratch').write_bytes(b'x' * (2 * 1024**2))
     time.sleep(.01)
 '''
 child = subprocess.Popen([sys.executable, '-c', engine_code], start_new_session=True)
 def finish(*_):
+    if sys.argv[1] == 'write-on-term':
+        for i in range(3):
+            with open(f'teardown-{i}', 'wb') as f:
+                f.write(b'x' * (400 * 1024))
+        time.sleep(.2)
     if sys.argv[1] != 'leak':
         child.terminate()
         child.wait(timeout=.5)
     sys.exit(0)
 signal.signal(signal.SIGTERM, finish)
-while True:
+until = time.monotonic() + 15
+while time.monotonic() < until:
     time.sleep(.01)
 """]
 LIMITS = Limits(seconds=5, startup_seconds=2, interval_seconds=.05, max_gap_seconds=.45,
@@ -56,6 +65,20 @@ def wait_event(run, event):
                 return item
         time.sleep(.01)
     raise AssertionError(f"missing {event}: {records(run.trace)}")
+
+
+@contextmanager
+def fault_worker(source):
+    launch = subprocess.Popen
+
+    def substitute(command, **kwargs):
+        code = f"import sys; sys.path.insert(0, {str(Path(__file__).parent.resolve())!r})\n" \
+               "import owned_run\n" + source + "\n" \
+               "sys.exit(owned_run._worker(owned_run.Limits(**owned_run.json.loads(sys.argv[2])), sys.argv[3:], guarded=False))"
+        return launch([command[0], "-c", code, *command[2:]], **kwargs)
+
+    with patch("owned_run.subprocess.Popen", side_effect=substitute):
+        yield
 
 
 class OwnedRunTests(unittest.TestCase):
@@ -80,6 +103,14 @@ class OwnedRunTests(unittest.TestCase):
                 self.assertFalse((run.directory / "adapter.log").exists())
         with self.assertRaises(FileExistsError), attempts[0]:
             self.fail("overwrote a failed attempt")
+
+    def test_guarded_mode_does_not_fall_back_when_scope_launcher_is_missing(self):
+        run = OwnedRun(self.path / "no-systemd", [*COMMAND, "normal"], mode="guarded-cpu-fixture",
+                       limits=LIMITS, env={**os.environ, "PATH": ""})
+        with self.assertRaises(RunFailed), run:
+            self.fail("started without required kernel guards")
+        self.assertIn("systemd-run", wait_event(run, "refused")["reason"])
+        self.assertFalse(any(r["event"] == "adapter-start" for r in records(run.trace)))
 
     def test_clean_run_reports_guard_resources_and_ordered_workload(self):
         with self.run_fixture() as run:
@@ -115,7 +146,7 @@ class OwnedRunTests(unittest.TestCase):
                         # Stay below the per-file cap, but cross the aggregate scratch tripwire.
                         (run.directory / "existing").write_bytes(b"x" * (2 * MIB))
                     if marker:
-                        (run.directory / marker).touch()
+                        (run.directory / marker).write_text("48")
                     wait_event(run, "teardown")
                 failure = wait_event(run, "guard-failure")
                 self.assertEqual(failure["reason"], f"{label} limit reached")
@@ -137,6 +168,86 @@ class OwnedRunTests(unittest.TestCase):
         self.assertEqual({a["identity"]["pid"] for a in result["actions"] if a["sent"]},
                          {p["pid"] for p in pair.values()})
         self.assertIsNone(sentinel.poll())
+
+    def test_scratch_guard_stays_active_during_graceful_teardown(self):
+        with self.assertRaises(RunFailed), self.run_fixture(mode="write-on-term") as run:
+            pass
+        stop = wait_event(run, "teardown")
+        self.assertTrue(stop["cleaned"])
+        self.assertIn("scratch limit reached during teardown", stop["guard_failure"])
+        self.assertTrue(any(action["signal"] == "SIGKILL" and action["sent"] for action in stop["actions"]))
+
+    def test_pre_ready_exit_records_failure_and_reaps(self):
+        run = OwnedRun(self.path / "exit", [sys.executable, "-c", "raise SystemExit(4)"],
+                       mode="cpu-fixture", limits=LIMITS)
+        with self.assertRaises(RunFailed), run:
+            self.fail("launcher returned before it owned a pair")
+        wait_event(run, "guard-failure")
+        stop = wait_event(run, "teardown")
+        self.assertTrue(stop["cleaned"])
+        self.assertEqual(stop["adapter_returncode"], 4)
+        self.assertFalse(any(r["event"] == "owned-pair" for r in records(run.trace)))
+
+    def test_missing_counter_before_readiness_is_not_a_zero_sample(self):
+        run = self.run_fixture()
+        with fault_worker("def unavailable(_): raise PermissionError('synthetic proc counter denial')\n"
+                          "owned_run._usage = unavailable"):
+            with self.assertRaises(RunFailed), run:
+                self.fail("launcher returned without complete counters")
+        self.assertIn("counter denial", wait_event(run, "sample-gap")["reason"])
+        self.assertFalse(any(r["event"] == "sample" for r in records(run.trace)))
+        self.assertTrue(wait_event(run, "teardown")["cleaned"])
+
+    def test_signal_refuses_stale_or_foreign_identity(self):
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"])
+        self.addCleanup(child.wait, 2)
+        self.addCleanup(child.kill)
+        ident, _ = _identity(child.pid)
+        self.assertFalse(_signal(os.getpid(), {**ident, "start_ticks": ident["start_ticks"] + 1}, signal.SIGKILL))
+        self.assertFalse(_signal(os.getppid(), ident, signal.SIGKILL))
+        self.assertIsNone(child.poll())
+
+    def test_final_cleanup_failure_records_owned_survivor(self):
+        run = self.run_fixture(mode="leak")
+        with fault_worker("real_signal = owned_run._signal\n"
+                          "def deny_kill(owner, ident, sig):\n"
+                          "    if sig == owned_run.signal.SIGKILL: raise PermissionError('synthetic signal denial')\n"
+                          "    return real_signal(owner, ident, sig)\n"
+                          "owned_run._signal = deny_kill"):
+            with self.assertRaises(RunFailed), run:
+                engine = run.identity["engine"]
+                child_fd = os.pidfd_open(engine["pid"])
+                self.addCleanup(os.close, child_fd)
+                def kill_survivor():
+                    if not select.select([child_fd], [], [], 0)[0]:
+                        signal.pidfd_send_signal(child_fd, signal.SIGKILL)
+                        self.assertTrue(select.select([child_fd], [], [], 2)[0])
+
+                self.addCleanup(kill_survivor)
+        self.assertFalse(select.select([child_fd], [], [], 0)[0], "survivor was not live at failure")
+        stop = wait_event(run, "teardown")
+        self.assertFalse(stop["cleaned"])
+        self.assertEqual([(p["pid"], p["start_ticks"]) for p in stop["survivors"]],
+                         [(engine["pid"], engine["start_ticks"])])
+        self.assertLess((stop["recorded_at_ns"] - stop["start_ns"]) / 1e9, 2)
+        self.assertTrue(any("signal denial" in a.get("error", "") for a in stop["actions"]))
+
+    @unittest.skipUnless(os.environ.get("REDROCK_TEST_SYSTEMD_GUARDS") == "1", "requires opt-in user cgroup scope")
+    def test_kernel_no_swap_and_hard_memory(self):
+        limits = replace(LIMITS, cgroup_memory_bytes=64 * MIB, rss_bytes=63 * MIB,
+                         interval_seconds=.25, max_gap_seconds=.75)
+        run = OwnedRun(self.path / "guarded", [*COMMAND, "normal"], mode="guarded-cpu-fixture", limits=limits)
+        with self.assertRaises(RunFailed), run:
+            guards = wait_event(run, "kernel-guards")
+            cgroup = Path(guards["cgroup"])
+            self.assertEqual((cgroup / "memory.swap.max").read_text().strip(), "0")
+            self.assertEqual((cgroup / "memory.max").read_text().strip(), str(64 * MIB))
+            # Charge a single large allocation rapidly enough to hit the hard cap, regardless of sampling.
+            (run.directory / "grow").write_text("96")
+            wait_event(run, "teardown")
+        data = records(run.trace)
+        self.assertTrue(any(r.get("cgroup_memory_events", {}).get("oom_kill", 0) > 0 for r in data))
+        self.assertTrue(data[-1]["cleaned"])
 
     def test_controller_death_still_reaps_owned_scope(self):
         run = self.run_fixture()
