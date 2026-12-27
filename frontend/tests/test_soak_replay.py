@@ -81,6 +81,8 @@ def synthetic(cycles=10, seconds=7200):
         sample(110)
     t = start + seconds * NS - 1
     workload("window-end")
+    sample(110)
+    emit("window-sealed", sample_at_ns=rows[-1]["at_ns"], identity=PAIR)
     emit("teardown", start_ns=t + 1, cleaned=True, adapter_returncode=0, leaked=[], survivors=[], guard_failure=None,
          cgroup_populated=None, actions=[{"identity": PAIR["adapter"], "signal": "SIGTERM", "at_ns": t + 2, "sent": True}],
          last_host_sample={"at_ns": t + 3, "scratch_bytes": 0, "free_bytes": 10**9, "available_bytes": 10**9})
@@ -114,9 +116,22 @@ class ReplayTest(unittest.TestCase):
         prefix = replay(valid[:-1], verify_cycle=verify_synthetic)
         self.assertEqual(prefix, {**report, "post_window": {"teardown_confirmed": False, "failures": []}})
         self.assertTrue(report["post_window"]["teardown_confirmed"])
-        incomplete = check(valid[:-2], "missing window end")
+        incomplete = check(valid[:-4], "missing window end")
         self.assertEqual(incomplete["duration_ns"], 0)
         self.assertGreater(incomplete["verified_progress_ns"], 0)
+        check(valid[:-2], "missing watchdog coverage")
+        rows = deepcopy(valid)
+        rows[-3].update(event="sample-gap", at_ns=rows[-4]["at_ns"] - 1, reason="late pre-boundary gap")
+        check(rows, "late pre-boundary gap")
+        rows = deepcopy(valid)
+        rows[-3]["at_ns"] = rows[-4]["at_ns"] - 1
+        rows[-3]["processes"][1]["identity"] = {**PAIR["engine"], "start_ticks": 90}
+        check(rows, "identity missing or replaced")
+        rows = deepcopy(valid)
+        rows[-1].update(event="guard-failure", reason="later cleanup failed")
+        later = replay(rows, verify_cycle=verify_synthetic)
+        self.assertEqual(later, {**prefix, "post_window": {"teardown_confirmed": False,
+                                                           "failures": ["guard-failure: later cleanup failed"]}})
         rows = deepcopy(valid)
         rows[0]["soak"]["source"] = "cpu-rehearsal"
         check(rows, "bounded CPU rehearsal")
@@ -169,7 +184,8 @@ class ReplayTest(unittest.TestCase):
         check(rows, "identity missing or replaced")
         rows = deepcopy(valid)
         rows[0]["soak"]["growth"]["private_bytes"] = 9
-        check(rows, "growth exceeds")
+        growing = check(rows, "growth exceeds")
+        self.assertLess(growing["verified_progress_ns"], growing["idle_trend"][-1]["at_ns"] - find(rows, "window-start")["at_ns"])
         rows = deepcopy(valid)
         rows[0]["soak"]["first_token_max_ns"] = 1
         check(rows, "latency bound")

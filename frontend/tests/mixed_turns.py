@@ -374,7 +374,9 @@ def run_cycle(fixture, cycle, emit, *, controls=False):
 def rehearse(run, fixture):
     """Record an explicitly short CPU interval without changing the replay gate."""
     def mark(event, **fields):
-        run.emit({"event": event, "at_ns": time.monotonic_ns(), "identity": fixture.current_pair(), **fields})
+        stamp = time.monotonic_ns()
+        run.emit({"event": event, "at_ns": stamp, "identity": fixture.current_pair(), **fields})
+        return stamp
 
     def cycle(number):
         mark("cycle-start", cycle=number)
@@ -391,7 +393,14 @@ def rehearse(run, fixture):
     for number in (1, 2):
         cycle(number)
         idle()
-    mark("window-end")
+    boundary = mark("window-end")
+    run.request_window_seal()
+
+    def witnessed():
+        rows = run.trace.read_bytes().split(b"\n")[:-1]  # the writer may still be appending the last line
+        return any(row["event"] == "window-sealed" and row["sample_at_ns"] >= boundary for row in map(json.loads, rows))
+
+    wait_for(witnessed, "no watchdog observation after the window boundary")
 
 
 def main():
