@@ -2,6 +2,8 @@
 
 For roadmap planning, selecting a delivery specification or deciding which host can validate a change, start at [the roadmap](docs/roadmap/README.md). Check the linked GitHub issues for the approved scope and live blockers.
 
+Before planning or running a hardware check, apply [desktop GPU and disk admission](docs/roadmap/evidence.md#desktop-gpu-and-disk-admission).
+
 ## Current host platform
 
 Work on the host's running kernel; adapt and validate Redrock there. Kernel rollback requires documented catastrophic, repeatable failures and the human's authorization. Before assessing kernel selection, interpreting historical kernel results or handling a kernel/driver incident, read `docs/KERNEL_POLICY.md` for the accepted rationale, evidence threshold and incident-recording requirements. Historical qualification is not a kernel pin or a recurring status warning.

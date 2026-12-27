@@ -24,7 +24,7 @@ The letters are stable references within the roadmap. Numbers such as C1 identif
 |---|---|---|
 | CPU only | C1 compatibility and B1 trace analysis can proceed independently | A1–A2 recovery harness, E2 evidence audit or F1/F3 budgets |
 | RTX 3080 host, CPU only | Prepare E1 and reproduce scorecards from pinned inputs | Offline builds and deterministic adapter and isolation tests |
-| Exclusive RTX 3080 | E1 on the original z20 host: verify memory, rebuild references and repeat the engine comparison | A3 Qwen4 soak, local E2/E3 comparisons or capable CUDA backend tests |
+| [Idle RTX 3080](evidence.md#desktop-gpu-and-disk-admission) | E1 on the original z20 host: verify memory, rebuild references and repeat the engine comparison | A3 Qwen4 soak, local E2/E3 comparisons or capable CUDA backend tests |
 | Short R9700 window | A4 after A2 if a full uninterrupted interval plus setup and cleanup fits; otherwise a matched E2 storage test | B3–B4 if the reuse gate passes |
 | Long R9700 window | C2–C3 after C1 proves feasibility | C4–C5 if justified, otherwise finish the decision before starting D |
 | Attended RTX A3000 | E4 after #87 closes and measured source pins are reconciled | Report the actual occupied maximum on that device |
