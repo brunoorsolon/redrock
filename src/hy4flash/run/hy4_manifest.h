@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "hy4_json.h"
+#include "hy4_line_input.h"
 #include "strata/artifact/strata_reader.hpp"
 
 namespace hy4 {
@@ -69,7 +70,7 @@ struct Manifest {
         auto it = T.find(n);
         if (it == T.end()) {
             fprintf(stderr, "missing tensor %s\n", n.c_str());
-            exit(2);
+            std::exit(LineInput::exit_if_reading(2));
         }
         return it->second;
     }

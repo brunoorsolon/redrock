@@ -1,6 +1,6 @@
 # Hy4-Flash on one R9700: adaptation gate
 
-**Go for a bounded, text-only native HIP adaptation (T19–T21), with draft off.** Redrock already has the text graph, model loader and headless adapter, and pinned Strata source contains a native `gfx1201` HIP runner for the same pack contract. The resource budget requires split placement and on-demand Engram reads, not a second GPU. This is a source and resource decision for [#24](https://github.com/brunoorsolon/redrock/issues/24), not a build, acquisition authorization, performance claim or coding qualification. Qwen4 is independent.
+**Go for a bounded, text-only native HIP adaptation (T19–T21), with draft off.** Redrock already has the text graph, model loader and headless adapter, and pinned Strata source contains a native `gfx1201` HIP runner for the same pack contract. The resource budget requires split placement and on-demand Engram reads, not a second GPU. This is a source and resource decision for [#24](https://github.com/brunoorsolon/redrock/issues/24), not a build, acquisition authorization, performance claim or coding qualification. Qwen4 is independent. The later [HTTP qualification](qualification/hy4-http.md) used a 9 GiB GPU expert arena after the attempted 12 GiB startup failed at 262,144 context. For reconstruction use the [measured configuration guide](qualification/r9700-coding.md#hy4-redrock-40-native-42-http), not the estimates below.
 
 ## Reuse boundary
 
