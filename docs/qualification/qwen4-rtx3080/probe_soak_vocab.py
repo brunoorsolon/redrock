@@ -93,6 +93,13 @@ def probe(directory):
             rendered = http('/apply-template', body)['response']['prompt']
             ids = http('/tokenize', {'content': rendered, 'add_special': True, 'parse_special': True})['response']['tokens']
             lengths[turn] = len(ids)
+        msgs = [*w.long_body(1)['messages'], {'role': 'assistant', 'content': 'ready 001'},
+                {'role': 'user', 'content': 'Reply with exactly: revised 001'}]
+        multi = http('/apply-template', w.chat('', messages=msgs))['response']['prompt']
+        tail = w.authoritative_tail(multi, 'revised 001', '')
+        tail_tokens = http('/tokenize', {'content': tail, 'add_special': False, 'parse_special': True})['response']['tokens']
+        multi_tokens = http('/tokenize', {'content': multi, 'add_special': True, 'parse_special': True})['response']['tokens']
+        e.need(multi_tokens[-len(tail_tokens):] == tail_tokens, 'authoritative tail token boundary differs')
         reply = http(w.CHAT, w.chat('word ' * (w.CONTEXT + 1024)), 'refusal')
         reply['native'] = log.read_bytes()[before_log:].decode()
         check = w.exchange('oversize', w.CHAT, {}, 'refusal')
@@ -117,7 +124,8 @@ def probe(directory):
         e.need(28000 <= lengths['long'] <= 50000 and 50000 <= lengths['prefill'] <= 75000, 'probe workload outside frozen range')
         print(json.dumps({'metadata_prefix_bytes': metadata_bytes, 'tensors': 0, 'prompt_tokens': lengths,
                           'refusal_status': reply['status'], 'native_dispatch_terminal': 'paired',
-                          'token_ids': token_ids, 'adapter_pid': run.adapter_pid}, sort_keys=True))
+                          'token_ids': token_ids, 'multi_ids_digest': w.digest(multi_tokens),
+                          'tail_ids': len(tail_tokens), 'adapter_pid': run.adapter_pid}, sort_keys=True))
 
 
 if __name__ == '__main__':

@@ -12,6 +12,7 @@ import os
 import re
 from pathlib import Path
 import resource
+import select
 import shutil
 import signal
 import socket
@@ -29,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'frontend/tests'))
 from mixed_turns import bounded_connection, identity  # noqa: E402
-from owned_run import _cgroup, _fields, _group_usage, _headroom, _kb, _usage  # noqa: E402
+from owned_run import RunFailed, _cgroup, _fields, _group_usage, _headroom, _identity, _kb, _usage  # noqa: E402
 
 ENV = {'HOME': str(Path.home()), 'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TZ': 'UTC',
        'CUDA_VISIBLE_DEVICES': e.GPU, 'CUDA_CACHE_DISABLE': '1', 'TMPDIR': '/nonexistent'}
@@ -103,13 +104,16 @@ def cuda_nodes():
     return result
 
 
-def freeze():
+def freeze(workload='endurance'):
     e.need(not git('status', '--porcelain', '--untracked-files=normal'), 'freeze needs a clean executable head')
     git('merge-base', '--is-ancestor', CHECKOUT_BASE, 'HEAD')
     pins = inputs()
     plan = {'schema': 1, 'mode': 'live', 'head': git('rev-parse', 'HEAD'), 'source': sources(), 'host': host(),
             'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
             'command': e.command(pins), 'ram_command': e.ram_command(pins), 'cuda_nodes': cuda_nodes()}
+    plan['workload'] = workload
+    if workload == 'diagnostic-002':
+        plan['historical'] = e.diagnostic_input(CAMPAIGN / '002')
     e.validate_plan(plan)
     return plan
 
@@ -219,10 +223,18 @@ def safe_signal(proc, sig):
     with suppress(ProcessLookupError, FileNotFoundError):
         fd = os.pidfd_open(proc['pid'])
         try:
-            current = identity(proc['pid'])
-            if current['start_ticks'] == proc['start_ticks'] and current['ppid'] == proc['ppid']:
-                signal.pidfd_send_signal(fd, sig)
-                return True
+            if select.select([fd], [], [], 0)[0]:
+                return False
+            try:
+                current = identity(proc['pid'])
+            except RuntimeError:
+                if select.select([fd], [], [], 0)[0]:
+                    return False
+                raise
+            e.need(current['start_ticks'] == proc['start_ticks'] and current['ppid'] == proc['ppid'],
+                   'refusing signal to mismatched live process')
+            signal.pidfd_send_signal(fd, sig)
+            return True
         finally:
             os.close(fd)
     return False
@@ -260,13 +272,13 @@ class Stop(ValueError):
 
 
 class Job:
-    def __init__(self, path, plan, trace, start, deadline=None):
+    def __init__(self, path, plan, trace, start):
         self.path, self.plan, self.trace, self.start = path, plan, trace, start
-        self.deadline = deadline if deadline is not None else start + e.BATCH*e.NS
         self.group = _cgroup(os.getpid())
         e.need(self.group.name == unit(path) and self.group != Path('/sys/fs/cgroup'), 'not in its delegated service')
         self.lock = threading.RLock()
         self.phase = None
+        self.phase_started = start
         self.pair = None
         self.proc = None
         self.incomplete = False
@@ -290,7 +302,8 @@ class Job:
             self.check(ignore_stop=name in ('closing', 'finish'))
             self.phase = name
             self.sample = None
-            return self.emit('phase')
+            self.phase_started = self.emit('phase')
+            return self.phase_started
 
     def get_sample(self, device, began):
         # During warmup/window/reply the exact pair must stay present and in this unit.
@@ -299,7 +312,7 @@ class Job:
         owned = []
         if proc is not None and proc.poll() is None:
             owned.append(proc.pid)
-            if pair and phase in ('warmup', 'window', 'first-reply'):
+            if pair and phase in ('warmup', 'window', 'first-reply', 'diagnostic'):
                 for target in pair.values():
                     e.need(pidexe(target['pid']) == target and _cgroup(target['pid']) == self.group,
                            'adapter/engine identity or scope changed')
@@ -315,7 +328,16 @@ class Job:
                     if pid in (os.getpid(), threading.get_native_id()):
                         continue
                     with suppress(ProcessLookupError, FileNotFoundError):
-                        item = _usage(identity(pid))
+                        ident, state = _identity(pid)
+                        if state == 'Z':
+                            continue
+                        try:
+                            item = _usage(ident)
+                        except (RunFailed, OSError):
+                            now, state = _identity(pid)
+                            if now != ident or state != 'Z':
+                                raise
+                            continue
                         processes.append(item)
                         owned.append(pid)
         group = _group_usage(self.group)
@@ -347,8 +369,12 @@ class Job:
                         raise Stop('telemetry-gap')
                     if abs(sample['boottime_delta_ns'] - self.boottime_delta) >= .1*e.NS:
                         raise Stop('host-suspended')
+                    if time.monotonic_ns() - self.phase_started > e.PHASE_SECONDS[phase]*e.NS:
+                        raise Stop('phase-stall')
                     if (self.path / 'stop').exists() and phase not in ('abort', 'closing', 'finish'):
+                        self.stage_abort()
                         self.emergency_kill()
+                        continue
                     failure = e.guard(sample, sample['owned'], quiet=phase in ('quiet', 'verify'))
                     if failure:
                         raise Stop(failure)
@@ -370,7 +396,7 @@ class Job:
         return [int(pid) for pid in (self.group / 'cgroup.procs').read_text().split() if int(pid) != os.getpid()]
 
     def observe_trip_teardown(self):
-        deadline = min(time.monotonic_ns() + e.CLEAN*e.NS, self.deadline)
+        deadline = time.monotonic_ns() + e.CLEAN*e.NS
         known = {p['pid'] for p in self.targets}
         previous = self.last_sample or self.start
         while time.monotonic_ns() < deadline:
@@ -407,17 +433,19 @@ class Job:
             self.emit('guard-error', reason=self.error, detail=str(error), sample=sample, device=measured)
 
     def emergency_kill(self):
-        for target in reversed(self.targets):
-            with suppress(ValueError, OSError):
+        try:
+            for target in reversed(self.targets):
                 safe_signal(target, signal.SIGKILL)
-        if self.proc is not None and self.proc.poll() is None:
-            with suppress(OSError):
+        finally:
+            if self.proc is not None and self.proc.poll() is None:
                 self.proc.kill()  # subprocess owns this direct child and hasn't reaped it
 
     def stage_abort(self):
         with self.lock:
-            self.phase = 'abort'
-            self.emit('phase')
+            if self.phase != 'abort':
+                self.phase = 'abort'
+                self.sample = None
+                self.phase_started = self.emit('phase')
 
     def check(self, ignore_stop=False):
         if self.error:
@@ -426,8 +454,6 @@ class Job:
             raise Stop('telemetry-gap')
         if not ignore_stop and (self.path / 'stop').exists():
             raise Stop('stopped')
-        if time.monotonic_ns() >= self.deadline - e.CLEAN*e.NS:
-            raise Stop('time-limit')
 
     def witness(self, since, *, timeout=e.GAP, ignore_stop=False):
         deadline = time.monotonic() + timeout
@@ -451,8 +477,6 @@ class Job:
             stamp = self.emit('payload', role=role, witness_ns=witness,
                               cleanup_ns=self.cleanup_ns if closing else None)
             self.check(ignore_stop=closing)
-            e.need(not closing or time.monotonic_ns() + (e.RAM_TIME + e.CLEAN)*e.NS < self.deadline,
-                   'closing check does not fit the reservation')
             e.need(self.sample and self.sample['begin_ns'] == witness and time.monotonic_ns() - witness < e.GAP*e.NS,
                    'no usable launch-phase witness')
             if role == 'command':
@@ -620,7 +644,8 @@ class Job:
             except sp.TimeoutExpired:
                 self.emergency_kill()
                 proc.wait(timeout=e.CLEAN/4)
-                raise Stop('unclean-teardown') from None
+                if not abort:
+                    raise Stop('unclean-teardown') from None
             e.need(abort or fault or proc.returncode == 0, 'adapter did not exit cleanly')
         with self.lock:
             self.proc = None
@@ -703,82 +728,102 @@ def run_job(job):
         opening = True
         job.witness(job.stage('launch'))
         job.connect('soak.log')
-        job.stage('warmup')
-        warmup = time.monotonic_ns()
-        job.workload(w.cycle(0))
-        e.need(time.monotonic_ns() - warmup <= e.CYCLE_LIMIT*e.NS, 'warmup limit')
-        job.stage('window')
-        boundary = job.emit('window-start')
-        n = 0
-        while True:
-            n += 1
-            began = job.emit('cycle-start', cycle=n, pair=job.pair)
-            occupancy = job.workload(w.cycle(n))
-            idle = time.monotonic_ns()
-            sample = job.witness(max(idle, began + e.CADENCE*e.NS), timeout=e.CADENCE+e.GAP)
-            e.need(time.monotonic_ns() - began <= e.CYCLE_LIMIT*e.NS, 'cycle timeout')
-            checkpoints.append((occupancy, sample))
-            e.window_growth(checkpoints)
-            end = job.emit('cycle-end', cycle=n, pair=job.pair, occupancy=occupancy, idle_since_ns=idle, sample=sample)
-            if end - boundary >= e.WINDOW*e.NS and n >= e.CYCLES:
-                break
-        job.witness(end)
-        job.emit('window-seal', cycles=n, pair=job.pair, boundary_ns=boundary)
-        job.stage('fault')
-        job.cleanup(baseline, fault=True)
-        job.witness(job.stage('restart'))
-        job.connect('restart.log')
-        job.stage('first-reply')
-        job.workload(w.first_reply())
-        job.stage('restart-cleanup')
-        job.cleanup(baseline)
+        if job.plan.get('workload') == 'diagnostic-002':
+            job.stage('diagnostic')
+            job.workload(w.diagnostic(job.plan['historical']))
+            job.stage('diagnostic-cleanup')
+            job.cleanup(baseline)
+        else:
+            run_endurance(job, baseline, checkpoints)
         clean = True
     except Exception as error:
         reason = (str(error) if isinstance(error, Stop) else
                   'stopped' if (job.path / 'stop').exists() else 'workload-or-admission')
         with job.lock:
-            job.emergency_kill()
-            job.emit('failure', reason=reason, detail=str(error))
+            try:
+                job.emit('failure', reason=reason, detail=str(error))
+                if baseline is not None and not job.error and opening:
+                    job.stage_abort()  # stop sampling the live pair before killing it
+            finally:
+                job.emergency_kill()
         if job.phase in ('quiet', 'verify') and not opening and job.proc is None:
-            clean = True  # refused before any experimental process was launched
+            clean = True
         elif not job.error and baseline is not None:
-            job.stage_abort()
+            if job.phase != 'abort':
+                job.stage_abort()
             try:
                 job.cleanup(baseline, abort=True)
                 clean = not job.incomplete
             except Exception as cleanup_error:
                 job.emit('failure', reason='cleanup-unconfirmed', detail=str(cleanup_error))
     finally:
-        if opening and clean:
-            try:
-                job.witness(job.stage('closing'), ignore_stop=True)
-                job.ram()
-            except Exception as error:
-                clean = False
-                reason = 'closing-integrity'
-                job.emit('failure', reason=reason, detail=str(error))
-        if clean and not job.error:
-            try:
-                sample = job.witness(job.stage('finish'), ignore_stop=True)
-                with job.lock:
-                    job.check(ignore_stop=True)
-                    scope = job.scope_pids()
-                    clients = {p['pid'] for p in sample['device']['clients']}
-                    e.need(baseline is not None and not scope and not sample['owned']
-                           and not clients.intersection(job.cleaned_pids)
-                           and e.match_baseline(baseline, sample), 'final teardown witness missing or unsafe')
-                    job.emit('device-final', sample_ns=sample['begin_ns'], scope_pids=scope)
-            except Exception as error:
-                clean = False
-                reason = job.error or 'final-teardown-unconfirmed'
-                job.emit('failure', reason=reason, detail=str(error))
-        job.stop_event.set()
-        if job.boot.ident is not None:
-            job.boot.join(e.CLEAN + e.GAP if job.error else e.GAP)
-        reason = job.error or reason
-        if job.error and opening:
+        reason, clean = finish_job(job, baseline, opening, reason, clean)
+    return reason, clean
+
+
+def run_endurance(job, baseline, checkpoints):
+    job.stage('warmup')
+    warmup = time.monotonic_ns()
+    job.workload(w.cycle(0, graded=True))
+    e.need(time.monotonic_ns() - warmup <= e.CYCLE_LIMIT*e.NS, 'warmup limit')
+    job.stage('window')
+    boundary = job.emit('window-start')
+    n = 0
+    while True:
+        n += 1
+        began = job.emit('cycle-start', cycle=n, pair=job.pair)
+        occupancy = job.workload(w.cycle(n, graded=True))
+        idle = time.monotonic_ns()
+        sample = job.witness(max(idle, began + e.CADENCE*e.NS), timeout=e.CADENCE+e.GAP)
+        e.need(time.monotonic_ns() - began <= e.CYCLE_LIMIT*e.NS, 'cycle timeout')
+        checkpoints.append((occupancy, sample))
+        e.window_growth(checkpoints)
+        end = job.emit('cycle-end', cycle=n, pair=job.pair, occupancy=occupancy, idle_since_ns=idle, sample=sample)
+        if end - boundary >= e.WINDOW*e.NS and n >= e.CYCLES:
+            break
+    job.witness(end)
+    job.emit('window-seal', cycles=n, pair=job.pair, boundary_ns=boundary)
+    job.stage('fault')
+    job.cleanup(baseline, fault=True)
+    job.witness(job.stage('restart'))
+    job.connect('restart.log')
+    job.stage('first-reply')
+    job.workload(w.first_reply(graded=True))
+    job.stage('restart-cleanup')
+    job.cleanup(baseline)
+
+
+def finish_job(job, baseline, opening, reason, clean):
+    if opening and clean:
+        try:
+            job.witness(job.stage('closing'), ignore_stop=True)
+            job.ram()
+        except Exception as error:
             clean = False
-        e.need(not job.boot.is_alive(), 'monitor did not stop; reservation remains charged')
+            reason = 'closing-integrity'
+            job.emit('failure', reason=reason, detail=str(error))
+    if clean and not job.error:
+        try:
+            sample = job.witness(job.stage('finish'), ignore_stop=True)
+            with job.lock:
+                job.check(ignore_stop=True)
+                scope = job.scope_pids()
+                clients = {p['pid'] for p in sample['device']['clients']}
+                e.need(baseline is not None and not scope and not sample['owned']
+                       and not clients.intersection(job.cleaned_pids)
+                       and e.match_baseline(baseline, sample), 'final teardown witness missing or unsafe')
+                job.emit('device-final', sample_ns=sample['begin_ns'], scope_pids=scope)
+        except Exception as error:
+            clean = False
+            reason = job.error or 'final-teardown-unconfirmed'
+            job.emit('failure', reason=reason, detail=str(error))
+    job.stop_event.set()
+    if job.boot.ident is not None:
+        job.boot.join(e.CLEAN + e.GAP if job.error else e.GAP)
+    reason = job.error or reason
+    if job.error and opening:
+        clean = False
+    e.need(not job.boot.is_alive(), 'monitor did not stop; reservation remains charged')
     return reason, clean
 
 
@@ -838,19 +883,25 @@ def submit(root, plan_path, candidate_digest):
             plan = e.read_json(plan_path.read_bytes())
             e.atomic(path / 'plan.json', plan)
             e.validate_plan(plan)
-            e.need(candidate_digest == w.digest(plan) and plan == freeze(), 'exact plan/head digest mismatch')
+            e.need(candidate_digest == w.digest(plan) and plan == freeze(plan['workload']), 'exact plan/head digest mismatch')
             for old in dirs:
                 state = command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '--value', unit(old)])
                 e.need(state in ('inactive', 'failed'), 'previous batch service is still active or unknown')
-            e.check_budget(sum(e.account(d) for d in dirs), len(dirs), used)
-            reservation = trace.emit('reservation', attempt=path.name, plan=candidate_digest, seconds=e.BATCH,
+            for old in dirs:
+                e.account(old)  # sealed/eligible prerequisite, never a cumulative time limit
+            e.check_retention(len(dirs), used)
+            if plan['workload'] == 'endurance':
+                reports = (e.replay(old) for old in dirs[2:])
+                e.need(any(r.get('trusted') and r.get('diagnostic') == 'completed' for r in reports),
+                       'complete and replay the guarded 002 diagnostic before endurance')
+            reservation = trace.emit('reservation', attempt=path.name, plan=candidate_digest,
                                      boot=e.EPOCH.read_text().strip())
             e.need(time.monotonic_ns() - reservation < e.START_SLACK*e.NS, 'reservation expired before submission')
             submitted = True
             command(['/usr/bin/systemd-run', '--user', '--no-block', '--quiet', f'--unit={unit(path)}',
                      '-p', 'UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT',
                      '-p', 'Type=exec', '-p', f'TimeoutStartSec={e.START_SLACK}',
-                     '-p', f'RuntimeMaxSec={e.BATCH-e.CLEAN-e.START_SLACK}', '-p', f'TimeoutStopSec={e.CLEAN}',
+                     '-p', f'TimeoutStopSec={e.CLEAN}',
                      '-p', 'KillMode=control-group', '-p', 'Restart=no', '-p', 'OOMPolicy=kill',
                      '-p', 'WatchdogSec=3s', '-p', 'WatchdogSignal=SIGKILL', '-p', 'TimeoutAbortSec=2s',
                      '-p', 'NotifyAccess=main', '-p', 'LimitCORE=0',
@@ -863,7 +914,7 @@ def submit(root, plan_path, candidate_digest):
                 raise
             if not trace.index:
                 reservation = trace.emit('reservation', attempt=path.name, plan=w.digest(plan) if plan is not None else None,
-                                         seconds=e.BATCH, boot=e.EPOCH.read_text().strip())
+                                         boot=e.EPOCH.read_text().strip())
             trace.emit('refused', detail=str(error))
             trace.emit('end', started_ns=None, reservation_ns=reservation, clean=True, failure='refused')
             e.atomic(path / 'receipt.json', {'hash': trace.tail, 'seq': trace.index-1})
@@ -878,15 +929,14 @@ def worker(path, candidate_digest):
     reserve, = e.rows(trace.path)
     e.need(reserve['event'] == 'reservation'
            and candidate_digest == reserve['plan'] == w.digest(plan)
-           and reserve['boot'] == e.EPOCH.read_text().strip() and plan == freeze()
-           and reserve['deadline_ns'] == reserve['ns'] + e.BATCH*e.NS
+           and reserve['boot'] == e.EPOCH.read_text().strip() and plan == freeze(plan['workload'])
            and 0 <= time.monotonic_ns() - reserve['ns'] < e.START_SLACK*e.NS,
            'stale reservation or altered executable/policy')
     trace.index, trace.tail, trace.size = 1, reserve['hash'], trace.path.stat().st_size
     started = trace.emit('start', boot=reserve['boot'], utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
     e.need(int(os.environ.get('WATCHDOG_USEC', '0')) == 3_000_000, 'independent sampling watchdog is not active')
     e.need(started - reserve['ns'] < e.START_SLACK*e.NS, 'service missed reservation start horizon')
-    job = Job(path, plan, trace, started, reserve['deadline_ns'])
+    job = Job(path, plan, trace, started)
     reason, clean = run_job(job)
     logs = e.log_digests(path, persist=True)
     trace.emit('end', phase=job.phase, started_ns=started, reservation_ns=reserve['ns'],
@@ -907,7 +957,6 @@ def pre_exec(path, offset, chain):
         trace.close()
     e.need(reserve['event'] == 'reservation' and reserve['plan'] == w.digest(plan)
            and reserve['attempt'] == path.name and reserve['boot'] == start['boot'] == e.EPOCH.read_text().strip()
-           and reserve['deadline_ns'] == reserve['ns'] + e.BATCH*e.NS
            and start['event'] == 'start' and 0 < start['ns'] - reserve['ns'] < e.START_SLACK*e.NS,
            'missing intact active reservation')
     # Read the exact launch record without walking an hours-long trace in the child.
@@ -924,8 +973,7 @@ def pre_exec(path, offset, chain):
 
     def check():
         now = time.monotonic_ns()
-        remaining = e.CLEAN + (e.RAM_TIME if phase == 'closing' else 0)
-        e.need(start['ns'] <= payload['witness_ns'] <= payload['ns'] <= now < reserve['deadline_ns'] - remaining*e.NS
+        e.need(start['ns'] <= payload['witness_ns'] <= payload['ns'] <= now
                and now - payload['witness_ns'] < e.GAP*e.NS and not (path / 'receipt.json').exists(),
                'expired payload witness or reservation')
         e.need(phase == 'closing' or not (path / 'stop').exists(), 'payload stopped before exec')
@@ -947,6 +995,7 @@ def main():
     subs = parser.add_subparsers(dest='operation', required=True)
     freeze_parser = subs.add_parser('freeze', help='stat-only candidate and workload manifest')
     freeze_parser.add_argument('plan', type=Path)
+    freeze_parser.add_argument('--workload', choices=['diagnostic-002', 'endurance'], default='diagnostic-002')
     launch = subs.add_parser('launch', help='submit exactly one independently authorized batch')
     launch.add_argument('root', type=Path)
     launch.add_argument('plan', type=Path)
@@ -957,7 +1006,7 @@ def main():
     if arg.operation != 'replay':
         signal.alarm(105)  # interrupted submission leaves an unsealed, non-retryable reservation
     if arg.operation == 'freeze':
-        plan = freeze()
+        plan = freeze(arg.workload)
         e.atomic(arg.plan, plan)
         print(w.digest(plan))
     elif arg.operation == 'launch':
@@ -975,7 +1024,9 @@ def main():
         plan_path = arg.attempt / 'plan.json'
         if plan_path.is_file():
             plan = e.read_json(plan_path.read_bytes())
-            e.need(plan.get('source') == sources(), 'use the exact executable evidence revision for replay')
+            historical = (arg.attempt.name == '001' and e.retained_matches(arg.attempt, e.RECONCILED_001)
+                          or arg.attempt.name == '002' and e.retained_matches(arg.attempt, e.RECONCILED_002))
+            e.need(historical or plan.get('source') == sources(), 'use the exact executable evidence revision for replay')
         result = e.replay(arg.attempt)
         print(json.dumps(result, indent=2, sort_keys=True))
         return int(not result['trusted'])

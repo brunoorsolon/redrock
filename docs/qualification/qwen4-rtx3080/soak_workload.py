@@ -72,9 +72,12 @@ def tokens(value):
     return value
 
 
-def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, prompt_count=None):
+def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, prompt_count=None, graded=False):
     # Full large inputs are derived again from the frozen workload and recorded tokenizer replies.
-    result = yield {'turn': name, 'path': path, 'body_sha256': digest(body), 'mode': mode}, body
+    spec = {'turn': name, 'path': path, 'body_sha256': digest(body), 'mode': mode}
+    if graded:
+        spec['rubric'] = answer
+    result = yield spec, body
     raw_log = result['native']
     log = native(raw_log)
     launches = dispatch(raw_log)
@@ -126,21 +129,24 @@ def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, 
         # llama.cpp's native /completion stream has a stop object (with or without [DONE]).
         need(len(ends) == 1 and frames[-1] == ends[0] and len(ids) == produced
              and ends[0]['tokens_evaluated'] == prompt and ends[0]['tokens_predicted'] == produced
-             and content.strip() == answer, f'{name}: wrong native completion: {content[:100]!r}')
-        return ids
+             and (graded or content.strip() == answer), f'{name}: invalid native completion: {content[:100]!r}')
+        return (ids, content) if graded else ids
     if streamed:
         usages = [frame['usage'] for frame in frames if frame.get('usage')]
         need(len(usages) == 1 and usages[0]['prompt_tokens'] == prompt
              and usages[0]['completion_tokens'] == produced, f'{name}: stream usage does not match native counts')
         finishes = [choice['finish_reason'] for frame in frames for choice in frame['choices']
                     if choice.get('finish_reason')]
-        need(ended and finishes == ['stop'] and len({frame['id'] for frame in frames}) == 1,
+        need(ended and (finishes == ['stop'] or graded and finishes == ['length']) and len({frame['id'] for frame in frames}) == 1,
              f'{name}: invalid chat stream finish')
     else:
         choice, = payload['choices']
         msg = choice['message']
         need(payload['usage']['prompt_tokens'] == prompt and payload['usage']['completion_tokens'] == produced,
              f'{name}: HTTP/native token count mismatch')
+        if mode == 'tool' and graded:
+            need(choice['finish_reason'] in ('stop', 'length', 'tool_calls'), 'invalid tool terminal')
+            return msg if choice['finish_reason'] == 'tool_calls' and tool_ok(msg) else None
         if mode == 'tool':
             call, = msg['tool_calls']
             expected = TOOL['expected_tool_call']
@@ -148,9 +154,9 @@ def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, 
                  and call['function']['name'] == expected['name']
                  and json.loads(call['function']['arguments']) == expected['arguments'], 'wrong tool call')
             return msg
-        need(choice['finish_reason'] == 'stop', f'{name}: wrong chat finish')
+        need(choice['finish_reason'] == 'stop' or graded and choice['finish_reason'] == 'length', f'{name}: wrong chat finish')
         content = msg.get('content') or ''
-    need(content.strip() == answer, f'{name}: wrong reply: {content[:100]!r}')
+    need(graded or content.strip() == answer, f'{name}: wrong reply: {content[:100]!r}')
     return prompt + produced
 
 
@@ -159,8 +165,37 @@ def deadline(mode):
             'decode': 30, 'completion': 120}[mode]
 
 
-def first_reply():
-    yield from exchange('first-reply', CHAT, chat('Reply with exactly: ready'), 'chat', answer='ready')
+def first_reply(*, graded=False):
+    yield from exchange('first-reply', CHAT, chat('Reply with exactly: ready'), 'chat', answer='ready', graded=graded)
+
+
+def tool_ok(msg):
+    try:
+        call, = msg['tool_calls']
+        expected = TOOL['expected_tool_call']
+        return (call['type'] == 'function' and re.fullmatch(r'[A-Za-z0-9_-]{1,128}', call['id'])
+                and call['function']['name'] == expected['name']
+                and json.loads(call['function']['arguments']) == expected['arguments'])
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
+def quality(spec, raw):
+    if 'rubric' not in spec or spec['rubric'] is None and spec['mode'] != 'tool':
+        return None
+    n = native(raw['native'])[0]
+    if spec['turn'] == 'tool-fallback':
+        return None  # not a tool round trip, even if the fallback reply is good
+    if spec['mode'] == 'tool':
+        choice = raw['response']['choices'][0]
+        ok = choice['finish_reason'] == 'tool_calls' and tool_ok(choice['message'])
+    else:
+        choice = raw['response']['choices'][0] if raw['response'] and 'choices' in raw['response'] else None
+        content = (choice['message'].get('content') or '') if choice else ''.join(map(text, chunks(raw)[0]))
+        thought = choice['message'].get('reasoning_content') if choice else any(
+            c.get('delta', {}).get('reasoning_content') for frame in chunks(raw)[0] for c in frame.get('choices', []))
+        ok = not thought and content.strip() == spec['rubric'] and n[5] == 'stop'
+    return 'pass' if ok else 'miss'
 
 
 def long_body(number):
@@ -175,13 +210,38 @@ def prefill_body(number):
 COUNT = 'Count from 1 to 1000, printing every integer in order.'
 
 
-def cycle(number):
+def completion_body(ids):
+    return {'prompt': ids, 'n_predict': 32, 'temperature': 0, 'stream': True, 'return_tokens': True,
+            'response_fields': ['content', 'tokens', 'stop', 'tokens_evaluated', 'tokens_predicted']}
+
+
+def diagnostic(history):
+    """Two matched edit requests per lane, with a reset and the original extension precursor."""
+    for number in (1, 2):
+        yield from exchange(f'reset-{number}', CHAT, chat('Reply with exactly: reset'), 'chat', graded=True)
+        yield from exchange(f'fresh-{number}', '/completion', completion_body(history['edit']), 'completion',
+                            answer='revised 001', prompt_count=len(history['edit']), graded=True)
+        yield from exchange(f'precursor-reset-{number}', CHAT, chat('Reply with exactly: reset'), 'chat', graded=True)
+        yield from exchange(f'precursor-{number}', '/completion', completion_body(history['extension']), 'completion',
+                            prompt_count=len(history['extension']), graded=True)
+        yield from exchange(f'reused-{number}', '/completion', completion_body(history['edit']), 'completion',
+                            answer='revised 001', prompt_count=len(history['edit']), graded=True)
+
+
+def authoritative_tail(rendered, word, close):
+    marker = '\n<|im_start|>user\nReply with exactly: ' + word
+    head, sep, suffix = rendered.rpartition(marker)
+    need(sep and head.endswith('<|im_end|>'), 'cannot locate authoritative user tail')
+    return close + sep + suffix
+
+
+def cycle(number, *, graded=False):
     def expected(word):
         return f'{word} {number:03d}'
 
     def request(name, word, **options):
         answer = expected(word)
-        return exchange(name, CHAT, chat(f'Reply with exactly: {answer}', **options), 'chat', answer=answer)
+        return exchange(name, CHAT, chat(f'Reply with exactly: {answer}', **options), 'chat', answer=answer, graded=graded)
 
     def tokenize(name, text, *, special=False):
         res = yield from exchange(name, '/tokenize', {'content': text, 'add_special': special,
@@ -194,13 +254,12 @@ def cycle(number):
     need(28000 <= len(prefix) <= 50000, 'long prompt outside frozen workload range')
 
     def complete(name, ids, answer, reuse):
-        return exchange(name, '/completion', {'prompt': ids, 'n_predict': 32, 'temperature': 0,
-                                              'stream': True, 'return_tokens': True,
-                                              'response_fields': ['content', 'tokens', 'stop', 'tokens_evaluated',
-                                                                  'tokens_predicted']}, 'completion',
-                        answer=answer, reuse=reuse, prompt_count=len(ids))
+        return exchange(name, '/completion', completion_body(ids), 'completion',
+                        answer=answer, reuse=reuse, prompt_count=len(ids), graded=graded)
 
     generation = yield from complete('long', prefix, expected('ready'), (0, 64))
+    if graded:
+        generation, answer_text = generation
     resident = prefix + generation
     delimiter = yield from tokenize('delimiter', '<|im_end|>')
     need(len(delimiter) == 1, 'wrong turn delimiter')
@@ -210,8 +269,19 @@ def cycle(number):
         return tokenize(name, close + '\n<|im_start|>user\nReply with exactly: ' + expected(word)
                         + '<|im_end|>\n<|im_start|>assistant\n<think></think>')
 
-    extension = yield from tail('tokenize-extension', 'onward')
-    edit = yield from tail('tokenize-edit', 'revised')
+    if graded:
+        def authoritative(name, word):
+            msgs = [*long_body(number)['messages'], {'role': 'assistant', 'content': answer_text},
+                    {'role': 'user', 'content': 'Reply with exactly: ' + expected(word)}]
+            rendered = yield from exchange('render-'+name, '/apply-template', chat('', messages=msgs))
+            # This is an exact native token extension, not a claim that arbitrary model text
+            # round-trips through the chat template. Borrow only the authoritative user tail.
+            return (yield from tokenize('tokenize-'+name, authoritative_tail(rendered['prompt'], expected(word), close)))
+        extension = yield from authoritative('extension', 'onward')
+        edit = yield from authoritative('edit', 'revised')
+    else:
+        extension = yield from tail('tokenize-extension', 'onward')
+        edit = yield from tail('tokenize-edit', 'revised')
     common = next((i for i, (a, b) in enumerate(zip(extension, edit)) if a != b), None)
     need(common is not None, 'edit does not diverge')
     # The pinned engine can roll back to a checkpoint (up to 2048 tokens in #64).
@@ -220,14 +290,23 @@ def cycle(number):
                         (len(resident) + common - 2048, len(resident) + common))
 
     original = {**TOOL['request'], 'stream': False}
-    msg = yield from exchange('tool-call', CHAT, original, 'tool')
+    msg = yield from exchange('tool-call', CHAT, original, 'tool', graded=graded)
     follow = {k: v for k, v in TOOL['followup'].items() if k != 'expected_content_substring'}
     frozen_code = TOOL['followup']['expected_content_substring']
     code = str(int(frozen_code) + number)
-    follow.update(tools=original['tools'], messages=[*original['messages'], msg,
+    if msg is None:
+        yield from exchange('tool-fallback', CHAT, chat('Reply with exactly: fallback'), 'chat',
+                            answer='fallback', graded=True)
+    else:
+        if graded:
+            expected_tool = TOOL['expected_tool_call']
+            msg = {'role': 'assistant', 'content': '', 'tool_calls': [{'id': msg['tool_calls'][0]['id'],
+                'type': 'function', 'function': {'name': expected_tool['name'],
+                                                 'arguments': json.dumps(expected_tool['arguments'])}}]}
+        follow.update(tools=original['tools'], messages=[*original['messages'], msg,
                   {'role': 'tool', 'tool_call_id': msg['tool_calls'][0]['id'],
                    'content': TOOL['tool_result_content'].replace(frozen_code, code)}, *follow['messages']])
-    yield from exchange('tool-result', CHAT, follow, 'chat', answer=code)
+        yield from exchange('tool-result', CHAT, follow, 'chat', answer=code, graded=graded)
     yield from exchange('oversize', CHAT, chat('word ' * (CONTEXT + 1024)), 'refusal')
     yield from request('after-refusal', 'accepted')
     long_stop = prefill_body(number)
@@ -238,4 +317,22 @@ def cycle(number):
     yield from request('after-prefill', 'recovered')
     yield from exchange('stop-decode', CHAT, chat(COUNT, stream=True, max_tokens=4096), 'decode')
     final = yield from request('after-decode', 'finished')
+    if graded:
+        for name, question, answer, followup, expected in (
+                ('format', 'Return the sorted values 9, 2, 5 as compact JSON.', '[2,5,9]',
+                 'Remove the middle value. Return compact JSON.', '[2,9]'),
+                ('boundary', 'For a half-open range [2,5), return its integer count only.', '3',
+                 'What if the range is [5,5)? Return the count only.', '0'),
+                ('review', 'Should a zero-based bounds check reject index == length? Answer yes or no.', 'yes',
+                 'Should it reject index zero when length is one? Answer yes or no.', 'no')):
+            yield from exchange(name, CHAT, chat(question), 'chat', answer=answer, graded=True)
+            # Gold assistant turn isolates the follow-up from a bad prior answer.
+            messages = [{'role': 'user', 'content': question}, {'role': 'assistant', 'content': answer},
+                        {'role': 'user', 'content': followup}]
+            yield from exchange(name+'-followup', CHAT, chat('', messages=messages), 'chat', answer=expected, graded=True)
+        # A fixed one-token output keeps idle comparison independent of answer length.
+        idle = yield from exchange('idle-control', '/completion', dict(completion_body([9707]), n_predict=1),
+                                  'completion', prompt_count=1, graded=True)
+        need(len(idle[0]) == 1, 'idle control did not reach fixed occupancy')
+        final = 2
     return {'long_prompt': len(prefix), 'idle_occupancy': final}

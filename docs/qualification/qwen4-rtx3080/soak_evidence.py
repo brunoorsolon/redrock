@@ -8,7 +8,8 @@ import re
 import stat
 import time
 
-from soak_workload import CONTEXT, TEMPLATE, cycle, deadline, digest, first_reply, native, need, no_native, text
+from soak_workload import (CONTEXT, TEMPLATE, completion_body, cycle, deadline, diagnostic, digest, first_reply,
+                           native, need, no_native, quality, text, tokens)
 
 GIB = 1024**3
 MIB = 1024**2
@@ -37,10 +38,14 @@ STARTUP = 120
 RAM_TIME = 120
 HASH_TIME = 480
 CLEAN = 20
-BATCH = 9600
 START_SLACK = 10
-GRANT = 'redrock-108/8125671451:z20-cuda86-131072/14400s'
-TOTAL = 14400
+PHASE_SECONDS = {'quiet': QUIET + 2*GAP, 'verify': HASH_TIME + 60,
+                 'opening': RAM_TIME+CLEAN+GAP, 'closing': RAM_TIME+CLEAN+GAP,
+                 'launch': STARTUP+2*GAP, 'restart': STARTUP+2*GAP, 'warmup': CYCLE_LIMIT,
+                 'window': WINDOW+CYCLE_LIMIT+GAP, 'diagnostic': 1100, 'fault': CLEAN+GAP,
+                 'abort': CLEAN+GAP, 'diagnostic-cleanup': CLEAN+GAP, 'restart-cleanup': CLEAN+GAP,
+                 'first-reply': 15+CLEAN+GAP, 'finish': CLEAN+GAP}
+GRANT = 'redrock-108-owner-override:z20-cuda86-131072/no-cumulative-expiry'
 FILE_BYTES = 192 * MIB
 SLOTS = 8
 RETAIN = 10 * GIB
@@ -68,10 +73,10 @@ RECOVERABLE = {'contended', 'headroom', 'stopped'}
 
 def limits():
     return {key: globals()[key] for key in ('WINDOW', 'CYCLES', 'CYCLE_LIMIT', 'STARTUP', 'RAM_TIME', 'HASH_TIME',
-            'INTERVAL', 'GAP', 'QUIET', 'REQUEST', 'CADENCE', 'GROWTH', 'CLEAN', 'BATCH', 'TOTAL', 'RETAIN',
+            'INTERVAL', 'GAP', 'QUIET', 'REQUEST', 'CADENCE', 'GROWTH', 'CLEAN', 'RETAIN',
             'SLOTS', 'FILE_BYTES', 'START_SLACK',
             'SLOT_BYTES', 'VRAM_TRIP', 'VRAM_LIMIT', 'RAM_CAP', 'RAM_TRIP', 'AVAILABLE_TRIP',
-            'DEVICE_BASELINE', 'HOST_BASELINE')}
+            'DEVICE_BASELINE', 'HOST_BASELINE', 'PHASE_SECONDS')}
 
 
 def strict_dict(pairs):
@@ -149,8 +154,6 @@ class Trace:
         row = dict(event=event, seq=self.index, prev=self.tail, ns=time.monotonic_ns(), **fields)
         if event == 'end':
             row['elapsed_ns'] = row['ns'] - row['reservation_ns'] if row['started_ns'] else 0
-        if event == 'reservation':
-            row['deadline_ns'] = row['ns'] + BATCH * NS
         chain = digest(row)
         raw = (json.dumps(dict(row, hash=chain), separators=(',', ':'), allow_nan=False) + '\n').encode()
         need(self.size + len(raw) <= FILE_BYTES, 'trace byte limit')
@@ -209,12 +212,48 @@ RECONCILED_001 = {
 }
 
 
+# Owner-authorized continuation, not a passed cleanup, integrity check or replay.
+RECONCILED_002 = {
+    'plan.json': '3de516b1cddab374a869bf1d95cb296a8488f8b11bf43290302eb8222e1dfcb4',
+    'trace.jsonl': '7dc96913993fe732938fae23ea6407edd99637331ebf7e3de26424e5b44d232c',
+    'receipt.json': '12664f6782c74bfa1bd26d65c41a181e10f2c6e265e0d19624a4f8a980c4b6ee',
+    'soak.log': '8e38728ac44bbd1232b28050284344a3413240d15f513fb104f610d13ae5cd56',
+}
+
+
+def retained_matches(directory, expected):
+    return {p.name for p in directory.iterdir()} == expected.keys() and all(
+        (path := directory / name).is_file() and not path.is_symlink() and path.stat().st_size <= 2*MIB
+        and sha_file(path) == value for name, value in expected.items())
+
+
+EDIT_002 = '15cb2962159f846cbb508dfcd508b930bc717c568abc4868d5d288010b96c6d0'
+
+
+def diagnostic_input(directory):
+    need(directory.name == '002' and retained_matches(directory, RECONCILED_002), 'historical 002 differs')
+    events = [row for row in rows(directory / 'trace.jsonl') if row.get('phase') == 'window']
+    by_turn = {row['spec']['turn']: row for row in events if row['event'] == 'result'}
+    ids = lambda turn: tokens(by_turn[turn]['raw']['response']['tokens'])
+    generation = [t for _, line in by_turn['long']['raw']['lines'] if line.startswith('data: {')
+                  for t in read_json(line[6:]).get('tokens', [])]
+    resident = ids('tokenize-long') + tokens(generation)
+    edit, extension = resident + ids('tokenize-edit'), resident + ids('tokenize-extension')
+    requests = {row['spec']['turn']: row['spec']['body_sha256'] for row in events if row['event'] == 'request'}
+    need(digest(completion_body(edit)) == requests['edit'] == EDIT_002
+         and digest(completion_body(extension)) == requests['extension'], 'historical request digest mismatch')
+    old = by_turn['edit']['raw']
+    terminal, = native(old['native'])
+    return {'edit': edit, 'extension': extension, 'edit_digest': EDIT_002, 'historical_reused': int(terminal[-1]),
+            'historical_finish': terminal[5], 'historical_lines': old['lines']}
+
+
 def account(directory):
-    """Returns a conservative charge. Unsealed launches never release time or authorize retry."""
-    if directory.name == '001' and {p.name for p in directory.iterdir()} == RECONCILED_001.keys() and all(
-            (path := directory / name).is_file() and not path.is_symlink() and path.stat().st_size <= MIB
-            and sha_file(path) == expected for name, expected in RECONCILED_001.items()):
-        return 163  # ceil(162.743770744 s), including submission and cleanup
+    """Check eligibility to continue; return rounded elapsed seconds for reporting only."""
+    if directory.name == '001' and retained_matches(directory, RECONCILED_001):
+        return 163
+    if directory.name == '002' and retained_matches(directory, RECONCILED_002):
+        return 205
     trace = iter(rows(directory / 'trace.jsonl'))
     reserve = next(trace)
     need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name, 'wrong reservation')
@@ -264,12 +303,12 @@ def account(directory):
     receipt = read_json((directory / 'receipt.json').read_bytes())
     need(receipt == {'hash': tail['hash'], 'seq': tail['seq']} and tail['event'] == 'end', 'unsealed ledger')
     need(tail['started_ns'] == started and tail['reservation_ns'] == reserve['ns']
-         and reserve['deadline_ns'] == reserve['ns'] + BATCH*NS
          and tail['elapsed_ns'] == (tail['ns'] - reserve['ns'] if started else 0), 'invalid elapsed time')
-    need((not started or tail['ns'] <= reserve['deadline_ns']) and tail['clean'] is True
+    need(tail['clean'] is True
          and not pending_ram and (not opening or (cleanup and closing)),
          'cleanup/time/integrity accounting not established')
-    need(tail['failure'] in RECOVERABLE or (started is None and tail['failure'] == 'refused'),
+    need(tail['failure'] in RECOVERABLE or tail['failure'] == 'workload-or-admission' and closing
+         or tail['failure'] is None and closing or (started is None and tail['failure'] == 'refused'),
          'previous attempt is not automatically retryable')
     retained = log_digests(directory)
     need(set(retained) == logs and retained == tail.get('logs', {}), 'retry raw adapter log missing or changed')
@@ -277,8 +316,7 @@ def account(directory):
     return (tail['elapsed_ns'] + NS - 1) // NS
 
 
-def check_budget(spent, count, allocated):
-    need(0 <= spent and spent + BATCH <= TOTAL, 'no complete hardware window remains')
+def check_retention(count, allocated):
     need(0 <= count < SLOTS and 0 <= allocated and allocated + SLOT_BYTES <= RETAIN,
          'retained evidence budget exhausted')
 
@@ -365,6 +403,10 @@ def match_baseline(baseline, sample):
 def replay(directory):
     """Regrade success strictly. Any interrupted or malformed trace is not a pass."""
     report = {'window': 'unmeasured', 'restart': 'unmeasured', 'integrity': 'unmeasured', 'trusted': False}
+    if directory.name == '001' and retained_matches(directory, RECONCILED_001):
+        return dict(report, rejected='historical opening output rejected', elapsed_seconds=162.743770744)
+    if directory.name == '002' and retained_matches(directory, RECONCILED_002):
+        return dict(report, rejected='historical incomplete cleanup and no closing RAM check', elapsed_seconds=204.988049875)
     try:
         _replay(directory, report)
     except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, StopIteration, OverflowError) as error:
@@ -439,6 +481,10 @@ def _replay(directory, report):
     tasks = set()
     phases = []
     latencies = {}
+    scores = {}
+    report['model_quality'] = scores
+    probes = []
+    number = 0
 
     def take(event, phase):
         nonlocal last_sample, last_boottime_delta
@@ -459,7 +505,7 @@ def _replay(directory, report):
             if last_sample is not None:
                 need(abs(s['boottime_delta_ns'] - last_boottime_delta) < .1*NS, 'host suspended during batch')
             last_sample, last_boottime_delta = observed, s['boottime_delta_ns']
-            if pair and row['phase'] in ('warmup', 'window', 'first-reply'):
+            if pair and row['phase'] in ('warmup', 'window', 'first-reply', 'diagnostic'):
                 need([p['identity'] for p in s['processes']] == [pair['adapter'], pair['engine']], 'sample not from pair')
             for proc in s['processes']:
                 for key in ('rss_bytes', 'private_bytes', 'mapped_file_shmem_rss_bytes', 'virtual_bytes',
@@ -504,6 +550,20 @@ def _replay(directory, report):
                     tasks.add(match[0])
                 if matches:
                     label = spec['turn']
+                    period = ('early' if number <= 5 else 'late') if stage == 'window' else stage
+                    if label == 'tool-fallback':
+                        counts = scores.setdefault(period, {}).setdefault('tool-result', {}).setdefault('incomparable', {})
+                        counts['skipped_tool_miss'] = counts.get('skipped_tool_miss', 0) + 1
+                    if (grade := quality(spec, raw)) is not None:
+                        reused = int(matches[0][-1])
+                        prompt = int(matches[0][2])
+                        lane = 'fresh' if reused < 16 else 'reused' if 2*reused >= prompt else 'incomparable'
+                        counts = scores.setdefault(period, {}).setdefault(label, {}).setdefault(lane, {'pass': 0, 'miss': 0})
+                        counts[grade] += 1
+                    if stage == 'diagnostic' and label.startswith(('fresh-', 'reused-')):
+                        probes.append({'turn': label, 'prompt_digest': spec['body_sha256'], 'reused': int(matches[0][-1]),
+                                       'finish': matches[0][5], 'quality': quality(spec, raw),
+                                       'packets': [read_json(line[6:]) for _, line in raw['lines'] if line.startswith('data: {')]})
                     first = [at for at, msg in raw['lines'] if msg.startswith('data: {') and text(json.loads(msg[6:]))]
                     latencies.setdefault(label, []).append([(first[0] - raw['http_start_ns']) if first else None,
                         raw['http_end_ns'] - raw['http_start_ns'], float(matches[0][3]), float(matches[0][4])])
@@ -552,6 +612,7 @@ def _replay(directory, report):
         return pair
 
     def window():
+        nonlocal number
         phase('window')
         boundary = take('window-start', 'window')['ns']
         number, checkpoints = 0, []
@@ -559,7 +620,7 @@ def _replay(directory, report):
             number += 1
             begin = take('cycle-start', 'window')
             need(begin['cycle'] == number and begin['pair'] == pair, 'cycle order changed')
-            occupancy = exchange(cycle(number), 'window')
+            occupancy = exchange(cycle(number, graded=plan.get('workload') == 'endurance'), 'window')
             end = take('cycle-end', 'window')
             sample = end['sample']
             need(end['cycle'] == number and end['pair'] == pair and end['occupancy'] == occupancy
@@ -586,35 +647,48 @@ def _replay(directory, report):
              f'{name}: baseline/ownership cleanup not verified')
         cleanup_ns = result['ns']
 
+    def endurance(original):
+        nonlocal pair, logstream
+        phase('warmup')
+        with (directory / 'soak.log').open('rb') as logstream:
+            exchange(cycle(0, graded=plan.get('workload') == 'endurance'), 'warmup')
+            checkpoints, count, boundary, seal = window()
+        window_growth(checkpoints)
+        report.update(window='passed', cycles=count, window_seconds=(seal['ns'] - boundary)/NS)
+        phase('fault')
+        action = take('fault', 'fault')
+        need(action['target'] == pair['engine'] and action['signal'] == 'SIGKILL', 'wrong intentional fault')
+        pair = None
+        cleanup('fault', original)
+        check_log_tail(directory / 'soak.log', logpos)
+        phase('restart')
+        pair = ready('restart')
+        need(all(pair[role]['start_ticks'] > original[role]['start_ticks'] for role in pair), 'restart pair not new')
+        tasks.clear()
+        phase('first-reply')
+        with (directory / 'restart.log').open('rb') as logstream:
+            exchange(first_reply(graded=plan.get('workload') == 'endurance'), 'first-reply')
+        phase('restart-cleanup')
+        replacement, pair = pair, None
+        cleanup('restart-cleanup', replacement)
+        check_log_tail(directory / 'restart.log', logpos)
+        report['restart'] = 'passed'
+        return replacement
+
     pair = ready('launch')
     original = pair
-    phase('warmup')
-    logstream = (directory / 'soak.log').open('rb')
-    try:
-        exchange(cycle(0), 'warmup')
-        checkpoints, number, boundary, seal = window()
-    finally:
-        logstream.close()
-    window_growth(checkpoints)
-    report.update(window='passed', cycles=number, window_seconds=(seal['ns'] - boundary)/NS)
-    phase('fault')
-    action = take('fault', 'fault')
-    need(action['target'] == pair['engine'] and action['signal'] == 'SIGKILL', 'wrong intentional fault')
-    pair = None
-    cleanup('fault', original)
-    check_log_tail(directory / 'soak.log', logpos)
-    phase('restart')
-    pair = ready('restart')
-    need(all(pair[role]['start_ticks'] > original[role]['start_ticks'] for role in pair), 'restart pair not new')
-    tasks.clear()
-    phase('first-reply')
-    with (directory / 'restart.log').open('rb') as logstream:
-        exchange(first_reply(), 'first-reply')
-    phase('restart-cleanup')
-    replacement, pair = pair, None
-    cleanup('restart-cleanup', replacement)
-    check_log_tail(directory / 'restart.log', logpos)
-    report['restart'] = 'passed'
+    if plan.get('workload') == 'diagnostic-002':
+        phase('diagnostic')
+        with (directory / 'soak.log').open('rb') as logstream:
+            exchange(diagnostic(plan['historical']), 'diagnostic')
+        phase('diagnostic-cleanup')
+        replacement, pair = pair, None
+        cleanup('diagnostic-cleanup', replacement)
+        check_log_tail(directory / 'soak.log', logpos)
+        report.update(diagnostic='completed', cache_diagnostic=probe_summary(probes, plan['historical'].get('historical_reused', 33844)),
+                      historical_edit=plan['historical']['historical_lines'])
+    else:
+        replacement = endurance(original)
     phase('closing')
     payload = take('payload', 'closing')
     need(payload['role'] == 'ram_command' and payload['cleanup_ns'] == cleanup_ns, 'closing payload mismatch')
@@ -631,21 +705,51 @@ def _replay(directory, report):
          and match_baseline(baseline, sample), 'final teardown witness missing or unsafe')
     end = take('end', 'finish')
     need(end['clean'] is True and end['failure'] is None and end['started_ns'] == start['ns']
-         and end['reservation_ns'] == r['ns'] and end['elapsed_ns'] == end['ns'] - r['ns'] <= BATCH*NS
-         and r['deadline_ns'] == r['ns'] + BATCH*NS and 0 < start['ns'] - r['ns'] < START_SLACK*NS,
+         and end['reservation_ns'] == r['ns'] and end['elapsed_ns'] == end['ns'] - r['ns']
+         and 0 < start['ns'] - r['ns'] < START_SLACK*NS,
          'invalid batch accounting')
     need(next(source, None) is None and read_json((directory / 'receipt.json').read_bytes())
          == {'hash': end['hash'], 'seq': end['seq']}, 'receipt does not seal this attempt')
-    need(set(end['logs']) == set(LOG_NAMES.values()) and log_digests(directory) == end['logs'],
+    expected_logs = {'soak.log'} if plan.get('workload') == 'diagnostic-002' else set(LOG_NAMES.values())
+    need(set(end['logs']) == expected_logs and log_digests(directory) == end['logs'],
          'raw adapter log damaged')
     times = [s['device']['observed_ns'] for _, s in all_samples]
-    report.update(trusted=True, sampled_device_peak=max(s['device']['used_bytes'] for _, s in all_samples),
+    report.update(trusted=True, infrastructure='passed', model_quality=scores, quality_followup=quality_followup(scores),
+                  cache_correctness=report.get('cache_diagnostic', {}).get('status', 'not established by endurance'),
+                  elapsed_seconds=end['elapsed_ns']/NS, sampled_device_peak=max(s['device']['used_bytes'] for _, s in all_samples),
                   cgroup_peak=max(s['group']['cgroup_peak_bytes'] for _, s in all_samples),
                   min_available=min(s['available_bytes'] for _, s in all_samples),
                   host_swap_peak=max(s['host_swap_bytes'] for _, s in all_samples),
                   process_trends=trends(all_samples), max_sample_gap_ns=max(b-a for a, b in zip(times, times[1:])), latency=latencies,
                   unmeasured=['unsampled GPU transients', 'exact I/O of already exited processes'] + (
                       ['attributed cgroup I/O'] if any(s['group']['cgroup_io_stat'] is None for _, s in all_samples) else []))
+
+
+def quality_followup(scores):
+    findings = []
+    for turn, lanes in scores.get('late', {}).items():
+        for lane, late in lanes.items():
+            early = scores.get('early', {}).get(turn, {}).get(lane)
+            if lane == 'incomparable' or early is None:
+                findings.append([turn, lane, 'no matched early/late rubric observations'])
+                continue
+            en, ln = sum(early.values()), sum(late.values())
+            # Report a diagnostic flag, not a significance test or an infrastructure failure.
+            if en >= 3 and ln >= 3 and (late['miss'] == ln or late['miss']/ln - early['miss']/en >= .25):
+                findings.append([turn, lane, 'investigate repeated late misses'])
+    return findings
+
+
+def probe_summary(probes, historical_reused=33844):
+    fresh = [p for p in probes if p['turn'].startswith('fresh-')]
+    reused = [p for p in probes if p['turn'].startswith('reused-')]
+    comparable = (len(fresh) == len(reused) == 2 and len({p['prompt_digest'] for p in probes}) == 1
+                  and all(p['reused'] < 16 for p in fresh)
+                  and all(p['reused'] >= historical_reused - 2048 for p in reused))
+    outputs = [(p['finish'], tuple(t for frame in p['packets'] for t in frame.get('tokens', []))) for p in probes]
+    status = ('matched on repeated probes' if comparable and len(set(outputs)) == 1 else
+              'inconclusive divergence' if comparable else 'incomparable native reuse')
+    return {'status': status, 'observations': probes}
 
 
 def check_log_tail(path, offset):
@@ -683,6 +787,11 @@ def trends(samples):
 
 
 def validate_plan(plan):
+    need(plan.get('workload') in ('diagnostic-002', 'endurance'), 'unknown workload')
+    if plan['workload'] == 'diagnostic-002':
+        history = plan['historical']
+        need(digest(completion_body(tokens(history['edit']))) == history['edit_digest'] == EDIT_002,
+             'invalid historical diagnostic digest')
     need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits()
          and plan.get('vram_policy') == VRAM_POLICY and plan['grant'] == GRANT and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
          'plan is not the authorized live envelope')

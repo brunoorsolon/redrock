@@ -62,7 +62,7 @@ class Fixture:
 
     def tick(self, increment=500_000_000):
         self.ns += increment
-        p = self.pair if self.phase in ('warmup', 'window', 'first-reply') else None
+        p = self.pair if self.phase in ('warmup', 'window', 'first-reply', 'diagnostic') else None
         s = sample(self.ns-2, p)
         self.emit('sample', sample=s)
         return s
@@ -88,7 +88,9 @@ class Fixture:
                 values = {'render-long': {'prompt': 'fixture ledger'}, 'tokenize-long': {'tokens': [17]*31241},
                           'render-prefill': {'prompt': 'fixture prefill'}, 'tokenize-prefill': {'tokens': [17]*62000},
                           'delimiter': {'tokens': [3]}, 'tokenize-extension': {'tokens': [18, 19, 20]},
-                          'tokenize-edit': {'tokens': [18, 19, 21]}}
+                          'tokenize-edit': {'tokens': [18, 19, 21]},
+                          **{k: {'prompt': '<|im_end|>\n<|im_start|>user\nReply with exactly: '+word+f' {self.number:03d}'}
+                             for k, word in [('render-extension', 'onward'), ('render-edit', 'revised')]}}
                 response = values[turn]
             elif mode == 'refusal':
                 status, response = 400, {'error': {'type': 'exceed_context_size_error',
@@ -102,12 +104,17 @@ class Fixture:
                     answer = str(int(answer) + self.number)
                 elif turn not in ('first-reply', 'tool-call'):
                     answer += f' {self.number:03d}'
+                if 'rubric' in spec:
+                    answer = spec['rubric'] or 'not scored'
                 if wrong:
                     answer = 'wrong'
                 if mode == 'completion':
                     count = len(body['prompt'])
                     reuse = {'extension': 31243, 'edit': 31245}.get(turn, 0)
-                    chunks = [{'content': answer, 'tokens': [14, 3]}, {'stop': True, 'tokens': [],
+                    if turn.startswith('reused-'):
+                        reuse = 33000
+                    produced = min(produced, body['n_predict'])
+                    chunks = [{'content': answer, 'tokens': [14, 3][:produced]}, {'stop': True, 'tokens': [],
                                'tokens_evaluated': count, 'tokens_predicted': produced}]
                 elif mode == 'prefill':
                     produced, count, finish, disconnected = 0, 62000, 'cancel', True
@@ -124,7 +131,7 @@ class Fixture:
                 else:
                     message = {'role': 'assistant', 'content': answer}
                     choice = {'finish_reason': 'stop', 'message': message}
-                    if mode == 'tool':
+                    if mode == 'tool' and 'rubric' not in spec:
                         message['tool_calls'] = [{'id': 'tool-test', 'type': 'function', 'function': {
                             'name': 'lookup', 'arguments': '{"key":"redrock-check"}'}}]
                         choice['finish_reason'] = 'tool_calls'
@@ -171,30 +178,14 @@ class Fixture:
         self.emit('ram', command=self.plan['ram_command'], output=RAM_OK, returncode=0)
         self.stage('launch')
         self.ready(100, 'soak.log')
-        self.stage('warmup')
-        self.tick()
-        self.respond(w.cycle(0))
-        self.stage('window')
-        begin = self.emit('window-start')
-        self.emit('cycle-start', pair=self.pair, cycle=1)
-        self.number = 1
-        occupancy = self.respond(w.cycle(1))
-        idle = self.ns
-        self.emit('cycle-end', cycle=1, pair=self.pair, occupancy=occupancy,
-                  idle_since_ns=idle, sample=self.tick(3*e.NS if gap else e.NS))
-        self.tick()
-        if not early_fault:
-            self.emit('window-seal', pair=self.pair, cycles=1, boundary_ns=begin)
-        self.stage('fault')
-        self.emit('fault', signal='SIGKILL', target=self.pair['engine'])
-        self.cleanup(bad=orphan)
-        self.stage('restart')
-        self.ready(200, 'restart.log')
-        self.stage('first-reply')
-        self.tick()
-        self.respond(w.first_reply(), wrong=wrong)
-        self.stage('restart-cleanup')
-        self.cleanup()
+        if self.plan.get('workload') == 'diagnostic-002':
+            self.stage('diagnostic')
+            self.tick()
+            self.respond(w.diagnostic(self.plan['historical']))
+            self.stage('diagnostic-cleanup')
+            self.cleanup()
+        else:
+            self.endurance(wrong, early_fault, orphan, gap)
         self.stage('closing')
         self.emit('payload', role='ram_command', cleanup_ns=self.cleanup_ns)
         output = RAM_OK.replace('0 wrong', '7 wrong') if memory_difference else RAM_OK
@@ -215,11 +206,61 @@ class Fixture:
             with (self.path/'restart.log').open('a') as raw:
                 raw.write('task 999: GEN 32 prompt=66 n_predict=32\n')
         self.emit('end', started_ns=start, reservation_ns=reservation, failure=None, clean=True,
-                  logs={name:e.sha_file(self.path / name) for name in ('soak.log', 'restart.log')})
+                  logs=e.log_digests(self.path))
         e.atomic(self.path / 'receipt.json', {'hash': self.trace.tail, 'seq': self.trace.index-1})
+
+    def endurance(self, wrong, early_fault, orphan, gap):
+        graded = self.plan.get('workload') == 'endurance'
+        self.stage('warmup')
+        self.tick()
+        self.respond(w.cycle(0, graded=graded))
+        self.stage('window')
+        begin = self.emit('window-start')
+        self.emit('cycle-start', pair=self.pair, cycle=1)
+        self.number = 1
+        occupancy = self.respond(w.cycle(1, graded=graded))
+        idle = self.ns
+        self.emit('cycle-end', cycle=1, pair=self.pair, occupancy=occupancy,
+                  idle_since_ns=idle, sample=self.tick(3*e.NS if gap else e.NS))
+        self.tick()
+        if not early_fault:
+            self.emit('window-seal', pair=self.pair, cycles=1, boundary_ns=begin)
+        self.stage('fault')
+        self.emit('fault', signal='SIGKILL', target=self.pair['engine'])
+        self.cleanup(bad=orphan)
+        self.stage('restart')
+        self.ready(200, 'restart.log')
+        self.stage('first-reply')
+        self.tick()
+        self.respond(w.first_reply(graded=graded), wrong=wrong)
+        self.stage('restart-cleanup')
+        self.cleanup()
 
 
 class TestSoak(unittest.TestCase):
+    def test_diagnostic_and_graded_endurance_remain_separate(self):
+        for mode in ('diagnostic-002', 'endurance'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as name:
+                path = Path(name)
+                fx = Fixture(path)
+                fx.plan['workload'] = mode
+                if mode == 'diagnostic-002':
+                    fx.plan['historical'] = {'edit': [17]*33001, 'extension': [17]*33000+[20], 'historical_lines': []}
+                (path/'plan.json').unlink()
+                e.atomic(path/'plan.json', fx.plan)
+                fx.record(wrong=mode == 'endurance')
+                with patch.multiple(e, validate_plan=lambda _: None, placement=lambda _: None, WINDOW=1, CYCLES=1,
+                                    CADENCE=1, QUIET=.5, TEMPLATE=__import__('hashlib').sha256(b'fixture').hexdigest()):
+                    report = e.replay(path)
+                self.assertTrue(report['trusted'], report.get('rejected'))
+                if mode == 'diagnostic-002':
+                    self.assertEqual((report['window'], report['restart']), ('unmeasured', 'unmeasured'))
+                    self.assertEqual(report['cache_correctness'], 'matched on repeated probes')
+                else:
+                    self.assertEqual((report['window'], report['restart']), ('passed', 'passed'))
+                    self.assertEqual(report['model_quality']['early']['tool-result']['incomparable']['skipped_tool_miss'], 1)
+                    self.assertEqual(report['model_quality']['first-reply']['first-reply']['fresh']['miss'], 1)
+
     def test_synthetic_replay_and_cpu_never_live(self):
         cases = [({}, True, 'passed'), ({'wrong': True}, False, 'passed'),
                  ({'early_fault': True}, False, 'unmeasured'), ({'memory_difference': True}, False, 'passed'),
@@ -335,11 +376,54 @@ class TestSoak(unittest.TestCase):
             self.assertFalse(breach['complete'])
             self.assertTrue(final['complete'])
 
+    def test_owned_zombie_is_idempotent_but_foreign_live_identity_is_not(self):
+        proc = subprocess.Popen(['/usr/bin/sleep', '10'])
+        try:
+            ident = soak.identity(proc.pid)
+            with self.assertRaisesRegex(ValueError, 'mismatched live'):
+                soak.safe_signal(dict(ident, start_ticks=ident['start_ticks']+1), soak.signal.SIGKILL)
+            self.assertTrue(soak.safe_signal(ident, soak.signal.SIGKILL))
+            os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+            self.assertFalse(soak.safe_signal(ident, soak.signal.SIGKILL))
+        finally:
+            proc.kill()
+            proc.wait(timeout=2)
+
+    def test_hard_workload_failure_closes_after_verified_cleanup(self):
+        for closing_out in (RAM_OK, RAM_OK.replace('0 wrong', '7 wrong'), 'warning\n'+RAM_OK, ''):
+            with self.subTest(closing_out=closing_out), tempfile.TemporaryDirectory() as name:
+                phase_calls = []
+                path = Path(name)/'001'
+                path.mkdir()
+                with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                    job = soak.Job(path, {'inputs': {}, 'ram_command': ['/fake']}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+                seen = sample(10*e.NS)
+                later = sample(20*e.NS+1)
+                def launch(*args):
+                    out = RAM_OK if job.phase == 'opening' else closing_out
+                    phase_calls.append(job.phase)
+                    return subprocess.Popen([sys.executable, '-EsB', '-c', 'import sys; sys.stdout.write(sys.argv[1])', out],
+                                            stdout=subprocess.PIPE)
+                with patch.object(e, 'QUIET', .5), patch.object(soak, 'verify_pins'), patch.object(soak, 'inputs', return_value={}), \
+                        patch.object(job, 'monitor'), patch.object(job, 'scope_pids', return_value=[]), \
+                        patch.object(job, 'connect'), patch.object(job, 'witness', side_effect=[seen, later]+[later]*5), \
+                        patch.object(job, 'launch', side_effect=launch), \
+                        patch.object(soak, 'run_endurance', side_effect=ValueError('bad native terminal')):
+                    job.boot = threading.Thread(target=lambda: None)
+                    failure, clean = soak.run_job(job)
+                events = list(e.rows(job.trace.path))
+                self.assertEqual(phase_calls, ['opening', 'closing'])
+                self.assertLess(next(x['seq'] for x in events if x['event']=='cleanup'),
+                                next(x['seq'] for x in events if x['event']=='ram' and x['phase']=='closing'))
+                self.assertEqual((failure, clean), ('workload-or-admission', True) if closing_out == RAM_OK
+                                 else ('closing-integrity', False))
+                self.assertFalse(any(x.get('phase') == 'restart' for x in events))
+
     def test_amended_plan_is_exact(self):
         inputs = {k: {'path': k, 'sha256': sha} for k, (_, sha) in e.PIN.items()}
         inputs['model']['size'] = 15537914144
         inputs['ngram'] = {'path': 'ngram', 'size': 40960917696, 'sha256': e.TABLE}
-        plan = dict(schema=1, mode='live', grant=e.GRANT, limits=e.limits(), vram_policy=e.VRAM_POLICY,
+        plan = dict(schema=1, mode='live', workload='endurance', grant=e.GRANT, limits=e.limits(), vram_policy=e.VRAM_POLICY,
                     host={'name': 'z20'}, gpu=e.GPU, device=e.DEVICE, inputs=inputs,
                     command=e.command(inputs), ram_command=e.ram_command(inputs))
         plan['cuda_nodes'] = {path: dict(major=major, minor=minor, inode=i, device=1)
@@ -455,11 +539,27 @@ class TestSoak(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'dispatch/terminal mismatch'):
             c.send(dict(raw, native=raw['native'].replace('task 3: GEN', 'task 4: GEN')))
 
+    def test_model_quality_miss_does_not_mask_protocol_and_tool_is_inert(self):
+        body = w.completion_body([1])
+        raw = {'native': 'task 3: GEN 32 prompt=1 n_predict=32\ntask 3: DONE produced=1 prompt=1 '
+                         'prompt_ms=1.0 decode_ms=1.0 finish=length drafts=0/0 reused=0\n',
+               'response': None, 'status': 200, 'lines': [[1, 'data: {"content":"off rubric","tokens":[2]}'],
+                   [2, 'data: {"stop":true,"tokens_evaluated":1,"tokens_predicted":1}']]}
+        driver = w.exchange('edit', '/completion', body, 'completion', answer='expected', graded=True)
+        spec, _ = next(driver)
+        with self.assertRaises(StopIteration) as done:
+            driver.send(raw)
+        self.assertEqual(done.exception.value, ([2], 'off rubric'))
+        self.assertEqual(w.quality(spec, raw), 'miss')
+        self.assertFalse(w.tool_ok({'tool_calls': [{'id': 'safe', 'type': 'function',
+            'function': {'name':'lookup','arguments':'{"key":"other"}'}}]}))
+        self.assertEqual(e.probe_summary([])['status'], 'incomparable native reuse')
+
     def test_durable_reservation_and_retention(self):
-        e.check_budget(10, 1, e.SLOT_BYTES)
-        for args in ((e.TOTAL-e.BATCH+1, 0, 0), (0, e.SLOTS, 0), (0, 0, e.RETAIN-e.SLOT_BYTES+1)):
+        e.check_retention(1, e.SLOT_BYTES)
+        for args in ((e.SLOTS, 0), (0, e.RETAIN-e.SLOT_BYTES+1)):
             with self.assertRaises(ValueError):
-                e.check_budget(*args)
+                e.check_retention(*args)
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)/'001'
             directory.mkdir()
@@ -502,9 +602,7 @@ class TestSoak(unittest.TestCase):
                 trace.emit('end', started_ns=started, reservation_ns=reserved, clean=True, failure='headroom')
             e.atomic(path/'receipt.json', {'hash': trace.tail, 'seq': trace.index-1})
             self.assertEqual(e.account(path), 15)
-            with patch.object(e, 'TOTAL', e.BATCH+14):
-                with self.assertRaisesRegex(ValueError, 'window'):
-                    e.check_budget(e.account(path), 1, 0)
+            self.assertNotIn('deadline_ns', next(e.rows(trace.path)))
 
     def test_recoverable_payload_requires_confirmed_cleanup_and_both_ram_checks(self):
         for mode in ('sealed', 'no-close', 'different', 'late-end', 'missing-log', 'changed-log', 'stale-cleanup'):
@@ -531,7 +629,7 @@ class TestSoak(unittest.TestCase):
                 if mode != 'no-close':
                     fixture.emit('ram', command=command, output=RAM_OK, returncode=int(mode == 'different'))
                 if mode == 'late-end':
-                    fixture.ns = r + e.BATCH*e.NS
+                    fixture.ns = r + 20000*e.NS
                 fixture.emit('end', started_ns=start, reservation_ns=r, clean=True, failure='stopped',
                              logs=e.log_digests(fixture.path, persist=True))
                 e.atomic(fixture.path/'receipt.json', {'hash': fixture.trace.tail, 'seq': fixture.trace.index-1})
@@ -539,8 +637,8 @@ class TestSoak(unittest.TestCase):
                     log.unlink()
                 if mode == 'changed-log':
                     log.write_text('different bytes')
-                if mode == 'sealed':
-                    self.assertEqual(e.account(fixture.path), 1)
+                if mode in ('sealed', 'late-end'):
+                    self.assertEqual(e.account(fixture.path), 1 if mode == 'sealed' else 20001)
                 else:
                     with self.assertRaises(ValueError):
                         e.account(fixture.path)
@@ -549,7 +647,7 @@ class TestSoak(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             location = Path(name)
             root, manifest = location/'campaign', location/'plan.json'
-            plan = {'mode': 'cpu-fixture'}
+            plan = {'mode': 'cpu-fixture', 'workload': 'diagnostic-002'}
             e.atomic(manifest, plan)
             with patch.object(soak, 'CAMPAIGN', root), patch.object(e, 'validate_plan'), \
                     patch.object(soak, 'freeze', return_value=plan), patch.object(soak, 'command') as command:
@@ -562,8 +660,9 @@ class TestSoak(unittest.TestCase):
                     soak.submit(root, manifest, w.digest(plan))
                 args = command.call_args.args[0]
                 for guard in ('--no-block', 'WatchdogSec=3s', 'MemorySwapMax=0', f'MemoryMax={e.RAM_CAP}',
-                              f'RuntimeMaxSec={e.BATCH-e.CLEAN-e.START_SLACK}', f'TimeoutStartSec={e.START_SLACK}'):
+                              f'TimeoutStartSec={e.START_SLACK}'):
                     self.assertIn(guard, args)
+                self.assertFalse(any(arg.startswith('RuntimeMaxSec=') for arg in args))
                 self.assertFalse((root/'002'/'receipt.json').exists())
                 with self.assertRaises(FileNotFoundError):
                     e.account(root/'002')
