@@ -372,8 +372,9 @@ class Job:
                     if time.monotonic_ns() - self.phase_started > e.PHASE_SECONDS[phase]*e.NS:
                         raise Stop('phase-stall')
                     if (self.path / 'stop').exists() and phase not in ('abort', 'closing', 'finish'):
-                        self.stage_abort()
-                        self.emergency_kill()
+                        self.abort_payload()
+                        if self.incomplete:
+                            raise Stop('stopped')
                         continue
                     failure = e.guard(sample, sample['owned'], quiet=phase in ('quiet', 'verify'))
                     if failure:
@@ -381,7 +382,8 @@ class Job:
                     self.emit('sample', sample=sample)
                     if not e.fresh_observation(self.last_sample or self.start, observed, time.monotonic_ns()):
                         raise Stop('telemetry-gap')
-                    watchdog_ready()
+                    if not self.incomplete:
+                        watchdog_ready()
                     self.last_sample = observed
                     self.sample = sample
                 except Exception as error:
@@ -415,7 +417,8 @@ class Job:
                 self.emit('trip-teardown', device=details, scope_pids=scope, device_owned=clients, complete=complete)
                 if complete:
                     return
-                watchdog_ready()  # bounded teardown only; no payload can resume after the trip
+                if not self.incomplete:
+                    watchdog_ready()  # leave failed signaling to the systemd scope backstop
             except Exception as error:
                 self.emit('trip-teardown', device=measured, complete=False, detail=str(error))
             if measured is not None:
@@ -429,23 +432,41 @@ class Job:
                 return
             self.error = str(error) if isinstance(error, Stop) else 'telemetry-missing'
             self.sample = None
-            self.emergency_kill()  # never depend on an evidence write before stopping the payload
+            errors = self.emergency_kill()  # never depend on evidence I/O to stop the payload
             self.emit('guard-error', reason=self.error, detail=str(error), sample=sample, device=measured)
+            self.record_signal_errors(errors)
 
     def emergency_kill(self):
-        try:
-            for target in reversed(self.targets):
+        errors = []
+        for target in reversed(self.targets):
+            try:
                 safe_signal(target, signal.SIGKILL)
-        finally:
-            if self.proc is not None and self.proc.poll() is None:
-                self.proc.kill()  # subprocess owns this direct child and hasn't reaped it
+            except (OSError, ValueError, RuntimeError) as error:
+                errors.append({'pid': target['pid'], 'detail': str(error)})
+        if self.proc is not None:
+            try:
+                if self.proc.poll() is None:
+                    self.proc.kill()  # direct child, not reaped
+            except (OSError, ValueError, RuntimeError) as error:
+                errors.append({'pid': self.proc.pid, 'detail': str(error)})
+        self.incomplete |= bool(errors)
+        return errors
 
-    def stage_abort(self):
+    def record_signal_errors(self, errors):
+        for error in errors:
+            self.emit('signal-error', **error)
+
+    def abort_payload(self):
         with self.lock:
-            if self.phase != 'abort':
+            changed = self.phase != 'abort'
+            if changed:
                 self.phase = 'abort'
                 self.sample = None
-                self.phase_started = self.emit('phase')
+                self.phase_started = time.monotonic_ns()
+            errors = self.emergency_kill()
+            if changed:
+                self.emit('phase')
+            self.record_signal_errors(errors)
 
     def check(self, ignore_stop=False):
         if self.error:
@@ -468,7 +489,8 @@ class Job:
     def launch(self, role, output):
         with self.lock:
             closing = self.phase == 'closing' and role == 'ram_command'
-            e.need(not closing or (self.cleanup_ns is not None and self.cleaned_payload == self.server_payload),
+            e.need(not closing or (not self.incomplete and self.cleanup_ns is not None
+                                   and self.cleaned_payload == self.server_payload),
                    'closing check without verified cleanup')
             self.check(ignore_stop=closing)
             e.need(self.sample, 'no usable launch-phase witness')
@@ -634,15 +656,17 @@ class Job:
                 e.need(self.sample and pair and safe_signal(pair['engine'], signal.SIGKILL),
                        'could not inject owned engine failure')
                 self.emit('fault', signal='SIGKILL', target=pair['engine'])
+        if self.incomplete:
+            raise Stop('unclean-teardown')
         if proc is not None and proc.poll() is None:
             if abort:
-                self.emergency_kill()
+                self.record_signal_errors(self.emergency_kill())
             else:
                 proc.terminate()
             try:
                 proc.wait(timeout=e.CLEAN/2)
             except sp.TimeoutExpired:
-                self.emergency_kill()
+                self.record_signal_errors(self.emergency_kill())
                 proc.wait(timeout=e.CLEAN/4)
                 if not abort:
                     raise Stop('unclean-teardown') from None
@@ -650,6 +674,8 @@ class Job:
         with self.lock:
             self.proc = None
             self.pair = None
+        if self.incomplete:
+            raise Stop('unclean-teardown')
         deadline = begin + e.CLEAN * e.NS
         while time.monotonic_ns() < deadline:
             with self.lock:
@@ -740,17 +766,13 @@ def run_job(job):
         reason = (str(error) if isinstance(error, Stop) else
                   'stopped' if (job.path / 'stop').exists() else 'workload-or-admission')
         with job.lock:
-            try:
-                job.emit('failure', reason=reason, detail=str(error))
-                if baseline is not None and not job.error and opening:
-                    job.stage_abort()  # stop sampling the live pair before killing it
-            finally:
-                job.emergency_kill()
-        if job.phase in ('quiet', 'verify') and not opening and job.proc is None:
+            refused = job.phase in ('quiet', 'verify') and not opening and job.proc is None
+            if not job.error and not refused:
+                job.abort_payload()
+            job.emit('failure', reason=reason, detail=str(error))
+        if refused:
             clean = True
-        elif not job.error and baseline is not None:
-            if job.phase != 'abort':
-                job.stage_abort()
+        elif not job.error and not job.incomplete and baseline is not None:
             try:
                 job.cleanup(baseline, abort=True)
                 clean = not job.incomplete

@@ -365,7 +365,7 @@ class TestSoak(unittest.TestCase):
             readings = [('0', dev, []) for dev in devices]
             with patch.object(soak, 'device_memory', side_effect=readings), \
                     patch.object(soak, 'device_details', side_effect=[OSError('pmon missing'), devices[-1]]) as details, \
-                    patch.object(job, 'scope_pids', return_value=[]), patch.object(job, 'emergency_kill') as kill, \
+                    patch.object(job, 'scope_pids', return_value=[]), patch.object(job, 'emergency_kill', return_value=[]) as kill, \
                     patch.object(e, 'INTERVAL', 0):
                 job.monitor()
             kill.assert_called_once()
@@ -375,6 +375,60 @@ class TestSoak(unittest.TestCase):
             self.assertEqual(e.vram_trip(breach['device']), 'vram-limit-observed')
             self.assertFalse(breach['complete'])
             self.assertTrue(final['complete'])
+
+    def test_limit_breach_survives_signal_failure_and_continues_teardown_evidence(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+            job.phase = 'launch'
+            now = time.monotonic_ns()
+            high = dict(sample(now)['device'], used_bytes=e.VRAM_LIMIT)
+            low = sample(now+1)['device']
+            job.targets = [{'pid': 11}, {'pid': 22}]
+            with patch.object(soak, 'device_memory', side_effect=[('0', high, []), ('0', low, [])]), \
+                    patch.object(soak, 'device_details', return_value=low), \
+                    patch.object(soak, 'safe_signal', side_effect=[ValueError('identity mismatch'), True]) as sig, \
+                    patch.object(job, 'scope_pids', return_value=[]), patch.object(soak, 'watchdog_ready') as watchdog:
+                job.monitor()
+            self.assertEqual([call.args[0]['pid'] for call in sig.call_args_list], [22, 11])
+            watchdog.assert_not_called()
+            guard, error, teardown = list(e.rows(job.trace.path))
+            self.assertEqual((guard['reason'], guard['device']['used_bytes']), ('vram-limit-observed', e.VRAM_LIMIT))
+            self.assertEqual((error['event'], error['pid']), ('signal-error', 22))
+            self.assertEqual(teardown['event'], 'trip-teardown')
+            self.assertTrue(job.incomplete)
+            with self.assertRaisesRegex(soak.Stop, 'unclean-teardown'):
+                job.cleanup(sample(now), abort=True)
+
+    def test_manual_stop_kills_before_blockable_phase_append(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+            job.phase = 'launch'
+            job.sample = sample(time.monotonic_ns())
+            live = job.sample
+            (path/'stop').touch()
+            child = subprocess.Popen(['/usr/bin/sleep', '10'])
+            job.proc = child
+            real_emit = job.emit
+            def append(event, **fields):
+                if event == 'phase':
+                    self.assertEqual(child.wait(timeout=1), -9)
+                    self.assertEqual(job.phase, 'abort')
+                    self.assertIsNone(job.sample)
+                    job.stop_event.set()
+                return real_emit(event, **fields)
+            try:
+                with patch.object(soak, 'device_memory', return_value=('0', live['device'], [])), \
+                        patch.object(soak, 'device_details'), patch.object(job, 'get_sample', return_value=('launch', live)), \
+                        patch.object(job, 'emit', side_effect=append):
+                    job.monitor()
+                self.assertEqual([r['event'] for r in e.rows(job.trace.path)], ['phase'])
+            finally:
+                child.kill()
+                child.wait(timeout=1)
 
     def test_owned_zombie_is_idempotent_but_foreign_live_identity_is_not(self):
         proc = subprocess.Popen(['/usr/bin/sleep', '10'])
@@ -462,7 +516,7 @@ class TestSoak(unittest.TestCase):
                     job.launch('command', subprocess.DEVNULL)
                 launch.assert_not_called()
             job.error = None
-            with patch.object(job, 'emit', side_effect=OSError('disk failed')), patch.object(job, 'emergency_kill') as kill:
+            with patch.object(job, 'emit', side_effect=OSError('disk failed')), patch.object(job, 'emergency_kill', return_value=[]) as kill:
                 with self.assertRaises(OSError):
                     job.trip(soak.Stop('contended'))
                 kill.assert_called_once()

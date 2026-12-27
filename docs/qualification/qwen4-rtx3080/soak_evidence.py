@@ -450,8 +450,8 @@ def failed_batch(directory):
             need(tail['phase'] == phase and phase in ('opening', 'closing') and phase not in checks
                  and tail['command'] == plan['ram_command'], 'mismatched integrity phase')
             checks[phase] = 'passed' if integrity(tail['output'], tail['returncode']) else 'failed/incomplete'
-        elif tail['event'] in ('failure', 'refused', 'guard-error'):
-            failures.append({k: tail[k] for k in ('event', 'phase', 'reason', 'detail') if k in tail})
+        elif tail['event'] in ('failure', 'refused', 'guard-error', 'signal-error'):
+            failures.append({k: tail[k] for k in ('event', 'phase', 'reason', 'detail', 'pid') if k in tail})
     result = {'failure_events': failures, 'vram_events': vram_events, 'trip_teardown': teardown}
     receipt = directory / 'receipt.json'
     result['evidence_sealed'] = (tail['event'] == 'end' and receipt.exists()
