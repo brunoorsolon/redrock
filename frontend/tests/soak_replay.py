@@ -118,16 +118,18 @@ def replay(rows, *, verify_cycle=verify_cpu_cycle):
     verify_cycle(number, exchanges) must independently verify the expected workload and return
     actual idle occupancy. Only synthetic tests may replace the CPU verifier here.
     """
-    report = {"passed": False, "source": None, "duration_ns": 0, "cycles": 0,
-              "identity": None, "failures": [], "sample_gaps": [], "max_sample_gap_ns": None,
+    report = {"passed": False, "source": None, "duration_ns": 0, "verified_progress_ns": 0, "cycles": 0,
+              "window_complete": False, "identity": None, "failures": [], "sample_gaps": [], "max_sample_gap_ns": None,
+              "post_window": {"teardown_confirmed": False, "failures": []},
               "latency": {"request_max_ns": None, "first_token_max_ns": None},
               "baseline": None, "idle_trend": [], "resource_peaks": {"cgroup_peak_bytes": None,
                                                                      "device_peak_bytes": None}}
     try:
         _replay(rows, verify_cycle, report)
     except (ValueError, KeyError, TypeError, IndexError, StopIteration, RuntimeError, OverflowError, AttributeError) as exc:
-        report["failures"].append(str(exc) or "missing expected evidence")
-    report["passed"] = not report["failures"]
+        failures = report["post_window"]["failures"] if report["window_complete"] else report["failures"]
+        failures.append(str(exc) or "missing expected evidence")
+    report["passed"] = report["window_complete"] and not report["failures"]
     return report
 
 
@@ -170,12 +172,15 @@ def _replay(rows, verify_cycle, report):
     admitted = None
     fixture_started = kernel_guards = teardown = False
     last_sample = None
+    rss_peak = group_peak = 0
 
     def gap(previous, stamp):
         length = stamp - previous
-        report["max_sample_gap_ns"] = max(report["max_sample_gap_ns"] or 0, length)
+        if end is None:
+            report["max_sample_gap_ns"] = max(report["max_sample_gap_ns"] or 0, length)
         if length > max_gap:
-            report["sample_gaps"].append({"previous_at_ns": previous, "at_ns": stamp, "gap_ns": length})
+            if end is None:
+                report["sample_gaps"].append({"previous_at_ns": previous, "at_ns": stamp, "gap_ns": length})
             raise ValueError("telemetry gap exceeds frozen limit")
 
     def compare_idle(boundary):
@@ -205,7 +210,7 @@ def _replay(rows, verify_cycle, report):
         stamp = count(row.get("at_ns", recorded))
         need(frozen_at < stamp <= recorded, "event timestamp is outside this attempt's publication bounds")
         if event in FAULTS:
-            if event == "sample-gap":
+            if event == "sample-gap" and end is None:
                 report["sample_gaps"].append(row)
             raise ValueError(f"{event}: {row['reason']}")
         need(not teardown, "unexpected event after teardown")
@@ -236,16 +241,20 @@ def _replay(rows, verify_cycle, report):
             host_limits(row)
             need(row["device_peak_bytes"] is None, "CPU trace contains untrusted device evidence")
             peak = count(row["sampled_scope_rss_peak_bytes"])
-            need(peak == max(report["resource_peaks"].get("scope_rss_bytes", 0), rss), "invalid scope RSS peak")
-            report["resource_peaks"]["scope_rss_bytes"] = peak
+            need(peak == max(rss_peak, rss), "invalid scope RSS peak")
+            rss_peak = peak
+            if end is None:
+                report["resource_peaks"]["scope_rss_bytes"] = peak
             if guarded and (kernel_guards or pair is not None):
-                group_peak = count(row["cgroup_peak_bytes"])
-                need(count(row["cgroup_current_bytes"]) < limits["rss_bytes"] and group_peak < limits["cgroup_memory_bytes"]
+                peak = count(row["cgroup_peak_bytes"])
+                need(count(row["cgroup_current_bytes"]) < limits["rss_bytes"] and peak < limits["cgroup_memory_bytes"]
                      and count(row["cgroup_swap_bytes"]) == 0
                      and all(count(row["cgroup_memory_events"][key]) == 0 for key in ("oom", "oom_kill", "max")),
                      "cgroup memory/no-swap limit violated")
-                need(group_peak >= (report["resource_peaks"]["cgroup_peak_bytes"] or 0), "cgroup peak went backwards")
-                report["resource_peaks"]["cgroup_peak_bytes"] = group_peak
+                need(peak >= group_peak, "cgroup peak went backwards")
+                group_peak = peak
+                if end is None:
+                    report["resource_peaks"]["cgroup_peak_bytes"] = group_peak
             else:
                 need(row["cgroup_peak_bytes"] is None, "unexpected cgroup evidence")
             if pair is not None:
@@ -254,11 +263,13 @@ def _replay(rows, verify_cycle, report):
                     need(all(resources[role][key] >= last_sample[role][key] for role in resources
                              for key in ("read_bytes", "write_bytes")), "process I/O counters went backwards")
                 last_sample = resources
-                if start is not None and end is None and cycle is None and stamp >= workload_time:
-                    idle.append({"at_ns": stamp, "collected_through_ns": through, "cycle": done,
-                                 "occupancy": occupancy, "resources": resources,
-                                 "scope_rss_bytes": rss, "cgroup_peak_bytes": row["cgroup_peak_bytes"],
-                                 "cgroup_io_stat": row.get("cgroup_io_stat")})
+                if start is not None and end is None and stamp >= start:
+                    report["verified_progress_ns"] = stamp - start
+                    if cycle is None and stamp >= workload_time:
+                        idle.append({"at_ns": stamp, "collected_through_ns": through, "cycle": done,
+                                     "occupancy": occupancy, "resources": resources,
+                                     "scope_rss_bytes": rss, "cgroup_peak_bytes": row["cgroup_peak_bytes"],
+                                     "cgroup_io_stat": row.get("cgroup_io_stat")})
         elif event == "owned-pair":
             need(pair is None and sample is not None and adapter == row["identity"]["adapter"]
                  and row["at_ns"] == sample["at_ns"] and (not guarded or kernel_guards)
@@ -276,7 +287,7 @@ def _replay(rows, verify_cycle, report):
             host = row["last_host_sample"]
             need(action["at_ns"] <= count(host["at_ns"]) <= recorded, "missing final teardown observation")
             host_limits(host)
-            teardown = True
+            teardown = report["post_window"]["teardown_confirmed"] = True
         else:
             need(pair is not None and row["identity"] == pair and end is None, "ownership changed or workload outside window")
             need(row["at_ns"] > (workload_time if workload_time is not None else launch),
@@ -318,14 +329,17 @@ def _replay(rows, verify_cycle, report):
                 need(start is not None and cycle is None and done > 0, "window ended without a complete interval")
                 compare_idle(stamp)
                 end = stamp
-                report["duration_ns"] = end - start
+                report["verified_progress_ns"] = report["duration_ns"] = end - start
+                report["window_complete"] = True
+                if report["duration_ns"] < settings["min_duration_ns"] or report["cycles"] < settings["min_cycles"]:
+                    report["failures"].append(f"incomplete interval: require {settings['min_duration_ns']} ns and "
+                                              f"{settings['min_cycles']} post-warm-up cycles")
+                elif source == "cpu-rehearsal":
+                    report["failures"].append("bounded CPU rehearsal cannot qualify an uninterrupted soak")
             else:
                 raise ValueError(f"unknown evidence event: {event}")
             workload_time = stamp
-    need(teardown and end is not None, "incomplete trace (missing window end or teardown)")
-    need(report["duration_ns"] >= settings["min_duration_ns"] and report["cycles"] >= settings["min_cycles"],
-         f"incomplete interval: require {settings['min_duration_ns']} ns and {settings['min_cycles']} post-warm-up cycles")
-    need(source != "cpu-rehearsal", "bounded CPU rehearsal cannot qualify an uninterrupted soak")
+    need(end is not None, "incomplete trace (missing window end)")
 
 
 def _resources(sample, pair):
@@ -371,7 +385,7 @@ def main():
     args = parser.parse_args()
     report = replay(read_trace(args.trace))
     print(json.dumps(report, indent=2, allow_nan=False))
-    return int(not report["passed"])
+    return int(not report["passed"] or bool(report["post_window"]["failures"]))
 
 
 if __name__ == "__main__":

@@ -111,8 +111,12 @@ class ReplayTest(unittest.TestCase):
 
         check(synthetic(seconds=7199), "incomplete interval")
         check(synthetic(cycles=9), "incomplete interval")
-        check(valid[:-1], "missing window end or teardown")
-        check(valid[:-2], "missing window end or teardown")
+        prefix = replay(valid[:-1], verify_cycle=verify_synthetic)
+        self.assertEqual(prefix, {**report, "post_window": {"teardown_confirmed": False, "failures": []}})
+        self.assertTrue(report["post_window"]["teardown_confirmed"])
+        incomplete = check(valid[:-2], "missing window end")
+        self.assertEqual(incomplete["duration_ns"], 0)
+        self.assertGreater(incomplete["verified_progress_ns"], 0)
         rows = deepcopy(valid)
         rows[0]["soak"]["source"] = "cpu-rehearsal"
         check(rows, "bounded CPU rehearsal")
@@ -144,7 +148,11 @@ class ReplayTest(unittest.TestCase):
         check(rows, "timestamps went backwards")
         change("cycle-start", {"cycle": 3}, {"cycle": 2}, "duplicate or misplaced")
         change("result", {"cycle": 1, "turn": "short"}, {"turn": "refusal"}, "unmatched")
-        change("teardown", {}, {"leaked": [PAIR["engine"]]}, "unsuccessful teardown")
+        rows = deepcopy(valid)
+        find(rows, "teardown")["leaked"] = [PAIR["engine"]]
+        failed_cleanup = replay(rows, verify_cycle=verify_synthetic)
+        self.assertEqual(failed_cleanup, {**prefix, "post_window": {"teardown_confirmed": False,
+                                                                   "failures": ["incomplete interval or unsuccessful teardown"]}})
         change("cycle-end", {"cycle": 1}, {"occupancy": 43}, "occupancy not backed")
 
         rows = deepcopy(valid)
@@ -172,7 +180,10 @@ class ReplayTest(unittest.TestCase):
         rows = deepcopy(valid)
         samples = [r for r in rows if r["event"] == "sample"]
         rows.remove(samples[3])
-        self.assertEqual(len(check(rows, "telemetry gap")["sample_gaps"]), 1)
+        gap = check(rows, "telemetry gap")
+        self.assertEqual(len(gap["sample_gaps"]), 1)
+        self.assertGreater(gap["verified_progress_ns"], 0)
+        self.assertEqual(gap["duration_ns"], 0)
         rows = deepcopy(valid)
         ix = rows.index(find(rows, "request", cycle=1, turn="short"))
         rows[ix:ix + 2] = rows[ix:ix + 2][::-1]
