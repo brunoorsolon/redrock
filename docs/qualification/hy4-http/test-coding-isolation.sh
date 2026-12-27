@@ -42,4 +42,9 @@ test "$(find "$work" -name inside-scratch -type f | wc -l)" = 1
 docker run --rm --entrypoint /bin/bash us2-acceptance:0.85.1 -c 'set -e; test "$(wc -l </proc/net/route)" = 1;
     test ! -S /hy4.sock; grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/self/status;
     grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/self/status; echo judge-isolated'
-printf 'Evidence: %s\n' "$work"
+rc=0
+GRADING_IMAGE=${GRADING_IMAGE:0:12} docker run --rm --entrypoint /bin/false us2-acceptance:0.85.1 \
+    >"$work/unpinned.log" 2>&1 || rc=$?
+test "$rc" = 125
+grep -q 'not the full ID' "$work/unpinned.log"
+printf 'Unpinned image refused. Evidence: %s\n' "$work"
