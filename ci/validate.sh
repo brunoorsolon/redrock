@@ -26,3 +26,5 @@ timeout 30 python3 "$root/frontend/tests/test_owned_run.py" -v
 trace_dir=$(mktemp -d "$build/mixed-turns-XXXXXX")
 timeout 45 python3 "$root/frontend/tests/mixed_turns.py" "$build/bin/unbiased-strata" \
   "$root/third_party/llama.cpp/models/ggml-vocab-qwen35.gguf" "$trace_dir/attempt"
+timeout 45 python3 "$root/frontend/tests/test_soak_replay.py" -v --adapter "$build/bin/unbiased-strata" \
+  "$root/third_party/llama.cpp/models/ggml-vocab-qwen35.gguf" "$trace_dir/rehearsal"

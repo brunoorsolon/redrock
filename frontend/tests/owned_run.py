@@ -70,10 +70,10 @@ class OwnedRun:
     bound its own workload calls. Mode 'measurement' always refuses before launch.
     """
 
-    def __init__(self, directory, command, *, mode, limits=Limits(), env=None):
+    def __init__(self, directory, command, *, mode, limits=Limits(), env=None, soak=None):
         self.directory = Path(directory).resolve()
         self.command = list(map(os.fspath, command))
-        self.limits, self.env, self.mode = limits, env, mode
+        self.limits, self.env, self.mode, self.soak = limits, env, mode, soak
         self.trace = self.directory / "trace.jsonl"
 
     def emit(self, record):
@@ -84,6 +84,7 @@ class OwnedRun:
         guarded = self.mode == "guarded-cpu-fixture"
         self.emit({"event": "attempt", "schema": 1, "mode": self.mode, "limits": asdict(self.limits),
                    "command": self.command, "python": sys.version.split()[0],
+                   **({"soak": self.soak} if self.soak is not None else {}),
                    "host": {"name": os.uname().nodename, "kernel": os.uname().release,
                             "arch": os.uname().machine, "boot_id": (PROC / "sys/kernel/random/boot_id").read_text().strip()},
                    "unmeasured": ["hard storage quota", "device"] + (
