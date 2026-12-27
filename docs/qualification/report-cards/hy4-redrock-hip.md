@@ -1,6 +1,6 @@
 # Report card: Hy4-Flash SQ-64/Engram-Q8 with Redrock on the R9700
 
-**No grade yet: 29 of 36 scored runs are missing.** Points so far: 16.7 of 100.
+**No grade yet: 27 of 36 scored runs are missing.** Points so far: 16.7 of 100.
 
 - **Largest context with every long-context answer right:** 262,144 tokens, runs per question: 1
 - **Meets the 96K coding minimum:** not shown, runs are missing (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
@@ -14,8 +14,8 @@ All at 98,304 tokens of context, with reasoning on.
 | Area | Test | Passed | Points |
 | --- | --- | ---: | ---: |
 | Coding | Fix three bugs (`bugfix`) | 1 of 1, 2 missing | 3.3 of 10 |
-| Coding | Write a command-line tool (`md-toc`) | 0 of 0, 3 missing | 0.0 of 10 |
-| Coding | Write an HTTP store that survives a restart (`kvstore`) | 0 of 0, 3 missing | 0.0 of 10 |
+| Coding | Write a command-line tool (`md-toc`) | 0 of 1, 2 missing | 0.0 of 10 |
+| Coding | Write an HTTP store that survives a restart (`kvstore`) | 0 of 1, 2 missing | 0.0 of 10 |
 | Coding | Find a cause that only the data shows (`investigate`) | 0 of 0, 3 missing | 0.0 of 10 |
 | Coding | Avoid the obvious fix that breaks another caller (`trap`) | 0 of 0, 3 missing | 0.0 of 10 |
 | Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 0 of 0, 3 missing | 0.0 of 10 |
@@ -29,7 +29,7 @@ All at 98,304 tokens of context, with reasoning on.
 | Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 1 of 1, 2 missing | 1.7 of 5 |
 | **Tools and recovery** | | | **3.3 of 10** |
 
-Mean time and tokens of a coding run: 2 min, 1,659 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
+Mean time and tokens of a coding run: 4 min, 2,839 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
 
 ## Hard tasks
 
@@ -64,9 +64,13 @@ Only the scored size earns points. Cells show answers right out of runs.
 | Task | Context | Seed | Result | Time | Turns / tool calls | Generated tokens | Largest context used |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
 | `bugfix` | 98,304 | 7 | passed | 97 s | 6 / 12 | 1,659 | 4,421 |
+| `md-toc` | 98,304 | 7 | failed | 301 s | 3 / 2 | 5,742 | 7,507 |
+| `kvstore` | 98,304 | 7 | failed | 302 s | 3 / 2 | 1,117 | 2,855 |
 
 ## Everything that did not pass
 
+- `md-toc` at 98,304, seed 7: judge: `{"pass": false, "hidden": "3 failed, 1 passed in 0.06s", "own_tests": ""}`
+- `kvstore` at 98,304, seed 7: judge: `{"pass": false, "why": "no kvstore.py"}`
 - `fit-high-262144` failed as a whole: monitoring failed: KeyError: 'swap'
 - `scored-262144-retrieval-10-7` failed as a whole: device memory above the 25 GiB limit
 - `fit-off-98304` failed as a whole: Refused: 22.70 GiB of device memory already in use
@@ -78,6 +82,8 @@ Only the scored size earns points. Cells show answers right out of runs.
 - `scored-131072-retrieval-10-7-start-retry-1` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
 - `scored-131072-retrieval-50-7-start-retry-1` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
 - `scored-131072-retrieval-use-7-start-retry-1` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
+- `coding-md-toc-7` failed as a whole: RuntimeError: the agent did not finish: exit 137, last reply error, errors ['terminated']
+- `coding-kvstore-7` failed as a whole: RuntimeError: the agent did not finish: exit 137, last reply error, errors ['terminated']
 
 ## Engine correctness
 
