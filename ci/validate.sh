@@ -22,3 +22,6 @@ for test in literals_test picture_cache_test hy4_sampling_test; do
   "$build/bin/$test"
 done
 timeout 180 bash "$root/frontend/tests/e2e.sh" "$build/bin/unbiased-strata"
+trace_dir=$(mktemp -d "$build/mixed-turns-XXXXXX")
+timeout 45 python3 "$root/frontend/tests/mixed_turns.py" "$build/bin/unbiased-strata" \
+  "$root/third_party/llama.cpp/models/ggml-vocab-qwen35.gguf" "$trace_dir/trace.jsonl"
