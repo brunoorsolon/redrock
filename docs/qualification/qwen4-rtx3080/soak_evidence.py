@@ -235,6 +235,15 @@ RECONCILED_003 = {
 }
 
 
+# 005 is not trusted: confirmed regression in workload, but no closing RAM.
+RECONCILED_005 = {
+    'plan.json': 'c986960e47d4c0c92552021afc157ff0f9d13c0a3951d4b03f951510f381326b',
+    'trace.jsonl': '2996c72aaa5945eb9967c2d04b9ae5a3c520d55b6dd997f7d77e48370598d107',
+    'receipt.json': '2335e47abebfde84edf215c7d6cb580279e7c518c54b701bd9a2b129295eec26',
+    'soak.log': '75b07e120717da6ca0b1a62f7dbbc5adaa0d1b1bd98b683249c09fcfa37b1089',
+}
+
+
 def retained_matches(directory, expected):
     return {p.name for p in directory.iterdir()} == expected.keys() and all(
         (path := directory / name).is_file() and not path.is_symlink() and path.stat().st_size <= 2*MIB
@@ -274,8 +283,10 @@ def account(directory, *, diagnostic_retry=False):
         return 163
     if directory.name == '002' and retained_matches(directory, RECONCILED_002):
         return 205
-    if diagnostic_retry and directory.name == '003' and retained_matches(directory, RECONCILED_003):
-        return 237
+    if diagnostic_retry and directory.name in ('003', '005'):
+        match, seconds = (RECONCILED_003, 237) if directory.name == '003' else (RECONCILED_005, 330)
+        if retained_matches(directory, match):
+            return seconds
     trace = iter(rows(directory / 'trace.jsonl'))
     reserve = next(trace)
     need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name, 'wrong reservation')
@@ -385,7 +396,7 @@ def retired_gpu(sample, phase, targets):
     return {ident['pid'] for ident in retired}
 
 
-def guard(sample, owned, *, quiet=False, retired=()):
+def gpu_activity(sample, owned, *, quiet=False, retired=()):
     dev = sample['device']
     trip = vram_trip(dev)
     if trip:
@@ -394,23 +405,41 @@ def guard(sample, owned, *, quiet=False, retired=()):
          and all(type(v) is int and 0 <= v <= 100 for v in dev['activity'])
          and len(dev['pcie_mb_s']) == 2 and all(type(v) is int and v >= 0 for v in dev['pcie_mb_s']),
          'invalid device telemetry')
-    unknown = False
+    unknown = foreign = False
     for p in dev['clients']:
         readings = p['activity']
         need(type(p['pid']) is int and p['pid'] > 0 and p['type'] in ('G', 'C', 'C+G', 'G+C')
              and len(readings) == 6 and all(v is None or 0 <= v <= 100 for v in readings), 'invalid GPU client telemetry')
         if p['pid'] not in owned and p['pid'] not in retired:
             unknown |= any(v is None for v in readings)
-            if any(v is not None and v > 0 for v in readings):
-                return 'contended'
+            foreign |= any(v is not None and v > 0 for v in readings)
     # Device-wide media is never ours. PCIe/SM may be ours only if foreign activity is measurable.
     busy = max(dev['activity'][:2]) > 5 or max(dev['pcie_mb_s']) > 8
-    if any(dev['activity'][2:]) or ((quiet or not (owned or retired)) and busy):
+    if foreign or any(dev['activity'][2:]) or ((quiet or not (owned or retired)) and busy):
         return 'contended'
     if unknown and busy:
         return 'activity-unattributed'
     if quiet and dev['used_bytes'] > 512*MIB:
         return 'contended'
+    return None
+
+
+CPU_CLOSURE_PHASES = {'closing', 'finish'}
+ACTIVITY_STOPS = {'contended', 'activity-unattributed'}
+
+
+def post_measurement(phase, sample):
+    return phase in ('abort', 'closing', 'finish') or phase in CLEANUP_PHASES and not sample['owned']
+
+
+def guard(sample, owned, *, quiet=False, retired=(), cpu_closure=False):
+    activity = gpu_activity(sample, owned, quiet=quiet, retired=retired)
+    if activity and not (cpu_closure and activity in ACTIVITY_STOPS):
+        return activity
+    return host_guard(sample, quiet=quiet)
+
+
+def host_guard(sample, *, quiet=False):
     need(type(sample['host_swap_bytes']) is int and sample['host_swap_bytes'] >= 0, 'missing host swap reading')
     if sample['available_bytes'] < (RAM_CAP + AVAILABLE_TRIP if quiet else AVAILABLE_TRIP):
         return 'headroom'
@@ -439,6 +468,8 @@ def replay(directory):
     report = {'window': 'unmeasured', 'restart': 'unmeasured', 'integrity': 'unmeasured', 'trusted': False}
     if directory.name == '001' and retained_matches(directory, RECONCILED_001):
         return dict(report, rejected='historical opening output rejected', elapsed_seconds=162.743770744)
+    if directory.name == '005' and retained_matches(directory, RECONCILED_005):
+        return dict(report, rejected='historical post-workload activity stop; no closing RAM check')
     if directory.name == '002' and retained_matches(directory, RECONCILED_002):
         return dict(report, rejected='historical incomplete cleanup and no closing RAM check', elapsed_seconds=204.988049875)
     try:
@@ -452,6 +483,10 @@ def replay(directory):
     return report
 
 
+def observation_ns(sample):
+    return sample['end_ns'] if sample['device'] is None else sample['device']['observed_ns']
+
+
 def row_device(row):
     return (row.get('sample') or {}).get('device') or row.get('device')
 
@@ -462,12 +497,14 @@ def failed_batch(directory):
     trace = iter(rows(directory / 'trace.jsonl'))
     reserve = next(trace)
     need(reserve['event'] == 'reservation' and reserve['plan'] == digest(plan), 'foreign reservation')
-    checks, failures, vram_events = {}, [], []
+    checks, failures, vram_events, post_activity = {}, [], [], []
     phase = None
     teardown = None
     tail = reserve
     for tail in trace:
         device = row_device(tail)
+        if activity := (tail.get('sample') or {}).get('post_gpu_activity'):
+            post_activity.append({'phase': tail['phase'], 'ns': tail['ns'], 'reason': activity, 'device': device})
         if device:
             try:
                 trip = vram_trip(device)
@@ -484,9 +521,10 @@ def failed_batch(directory):
             need(tail['phase'] == phase and phase in ('opening', 'closing') and phase not in checks
                  and tail['command'] == plan['ram_command'], 'mismatched integrity phase')
             checks[phase] = 'passed' if integrity(tail['output'], tail['returncode']) else 'failed/incomplete'
-        elif tail['event'] in ('failure', 'refused', 'guard-error', 'signal-error'):
+        elif tail['event'] in ('failure', 'refused', 'guard-error', 'signal-error', 'measurement-guard'):
             failures.append({k: tail[k] for k in ('event', 'phase', 'reason', 'detail', 'pid') if k in tail})
-    result = {'failure_events': failures, 'vram_events': vram_events, 'trip_teardown': teardown}
+    result = {'failure_events': failures, 'vram_events': vram_events, 'trip_teardown': teardown,
+              'post_measurement_gpu_activity': post_activity}
     receipt = directory / 'receipt.json'
     result['evidence_sealed'] = (tail['event'] == 'end' and receipt.exists()
                                  and read_json(receipt.read_bytes()) == {'hash': tail['hash'], 'seq': tail['seq']})
@@ -516,6 +554,8 @@ def _replay(directory, report):
     phases = []
     latencies = {}
     scores, progression = {}, {}
+    cpu_closure = plan.get('cpu_closure') == 1
+    post_activity = []
     window_start = None
     report['model_quality'] = scores
     if plan.get('workload') == 'endurance':
@@ -533,11 +573,20 @@ def _replay(directory, report):
             s = row['sample']
             owned = s['owned']
             need(row['phase'] == (phases[-1] if event == 'phase' else phase), 'foreign sample phase')
-            stop = guard(s, owned, quiet=row['phase'] in ('quiet', 'verify'),
-                         retired=retired_gpu(s, row['phase'], list((verified_pair or {}).values())))
+            quiet = row['phase'] in ('quiet', 'verify')
+            host_only = cpu_closure and row['phase'] in CPU_CLOSURE_PHASES and s['device'] is None
+            retired = () if host_only else retired_gpu(s, row['phase'], list((verified_pair or {}).values()))
+            post = cpu_closure and not host_only and post_measurement(row['phase'], s)
+            if post:
+                observed_activity = gpu_activity(s, owned, quiet=quiet, retired=retired)
+                need(observed_activity == s.get('post_gpu_activity'), 'post-workload GPU observation mismatch')
+                if observed_activity:
+                    post_activity.append({'phase': row['phase'], 'ns': s['device']['observed_ns'],
+                                          'reason': observed_activity, 'device': s['device']})
+            stop = host_guard(s) if host_only else guard(s, owned, quiet=quiet, retired=retired, cpu_closure=post)
             need(not stop, f'guard trip in trace: {stop}')
             need(all(p['identity']['pid'] in owned for p in s['processes']), 'unowned process sample')
-            observed = s['device']['observed_ns']
+            observed = observation_ns(s)
             need(start['ns'] <= s['begin_ns'] <= observed <= s['end_ns'] <= row['ns'], 'sample chronology')
             need(fresh_observation(last_sample or start['ns'], observed, row['ns']), 'telemetry gap or stale reading')
             if last_sample is not None:
@@ -687,7 +736,8 @@ def _replay(directory, report):
         need(result['owned_left'] == [] and result['device_owned_left'] == [] and 0 <= result['seconds'] <= CLEAN
              and result['server_payload'] == server_payload and result['known'] == [p['pid'] for p in cleaned.values()]
              and (name == 'fault' or result['returncode'] == 0)
-             and not sample['owned'] and not sample.get('retired_clients') and not guard(sample, [])
+             and not sample['owned'] and not sample.get('retired_clients')
+             and not guard(sample, [], cpu_closure=cpu_closure)
              and match_baseline(baseline, sample) and sample_by_stamp.get(sample['begin_ns']) == sample
              and not set(result['known']).intersection(p['pid'] for p in sample['device']['clients']),
              f'{name}: baseline/ownership cleanup not verified')
@@ -725,10 +775,14 @@ def _replay(directory, report):
     original = pair
     if plan.get('workload') == 'diagnostic-002':
         phase('diagnostic')
+        before = len(all_samples)
         with (directory / 'soak.log').open('rb') as logstream:
             exchange(diagnostic(plan['historical']), 'diagnostic')
         phase('diagnostic-cleanup')
         replacement, pair = pair, None
+        if cpu_closure:
+            need(any(phase_name == 'diagnostic' for phase_name, _ in all_samples[before:]),
+                 'missing in-workload diagnostic samples')
         cleanup('diagnostic-cleanup', replacement)
         check_log_tail(directory / 'soak.log', logpos)
         edits = [p for p in probes if p['turn'].startswith(('fresh-', 'reused-'))]
@@ -744,6 +798,10 @@ def _replay(directory, report):
     phase('closing')
     payload = take('payload', 'closing')
     need(payload['role'] == 'ram_command' and payload['cleanup_ns'] == cleanup_ns, 'closing payload mismatch')
+    if cpu_closure:
+        witness = sample_by_stamp.get(payload['witness_ns'])
+        need(witness is not None and witness['device'] is None and not witness['owned']
+             and cleanup_ns < witness['begin_ns'] <= payload['ns'], 'missing fresh CPU closing witness')
     row = take('ram', 'closing')
     need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'closing RAM failure')
     report['integrity'] = 'opening and closing passed'
@@ -751,10 +809,10 @@ def _replay(directory, report):
     final = take('device-final', 'finish')
     sample = sample_by_stamp.get(final['sample_ns'])
     need(sample is not None and finish < sample['begin_ns'] <= final['ns']
-         and final['ns'] - sample['device']['observed_ns'] <= GAP*NS and final['scope_pids'] == []
-         and not sample['owned'] and not {p['pid'] for p in replacement.values()}.intersection(
-             p['pid'] for p in sample['device']['clients'])
-         and match_baseline(baseline, sample), 'final teardown witness missing or unsafe')
+         and final['ns'] - observation_ns(sample) <= GAP*NS and final['scope_pids'] == [] and not sample['owned']
+         and (sample['device'] is None if cpu_closure else sample['device'] is not None
+              and not {p['pid'] for p in replacement.values()}.intersection(p['pid'] for p in sample['device']['clients'])
+              and match_baseline(baseline, sample)), 'final teardown witness missing or unsafe')
     end = take('end', 'finish')
     need(end['clean'] is True and end['failure'] is None and end['started_ns'] == start['ns']
          and end['reservation_ns'] == r['ns'] and end['elapsed_ns'] == end['ns'] - r['ns']
@@ -765,15 +823,16 @@ def _replay(directory, report):
     expected_logs = {'soak.log'} if plan.get('workload') == 'diagnostic-002' else set(LOG_NAMES.values())
     need(set(end['logs']) == expected_logs and log_digests(directory) == end['logs'],
          'raw adapter log damaged')
-    times = [s['device']['observed_ns'] for _, s in all_samples]
-    report.update(trusted=True, infrastructure='passed', model_quality=scores, quality_followup=quality_followup(scores),
+    times = [observation_ns(s) for _, s in all_samples]
+    report.update(trusted=True, infrastructure='passed', post_measurement_gpu_activity=post_activity, model_quality=scores, quality_followup=quality_followup(scores),
                   cache_correctness=report.get('cache_diagnostic', {}).get('status', 'not established by endurance'),
-                  elapsed_seconds=end['elapsed_ns']/NS, sampled_device_peak=max(s['device']['used_bytes'] for _, s in all_samples),
+                  elapsed_seconds=end['elapsed_ns']/NS, sampled_device_peak=max(s['device']['used_bytes'] for _, s in all_samples if s['device'] is not None),
                   cgroup_peak=max(s['group']['cgroup_peak_bytes'] for _, s in all_samples),
                   min_available=min(s['available_bytes'] for _, s in all_samples),
                   host_swap_peak=max(s['host_swap_bytes'] for _, s in all_samples),
                   process_trends=trends(all_samples), max_sample_gap_ns=max(b-a for a, b in zip(times, times[1:])), latency=latencies,
-                  unmeasured=['unsampled GPU transients', 'exact I/O of already exited processes'] + (
+                  unmeasured=['unsampled GPU transients', 'exact I/O of already exited processes'] +
+                  (['GPU during CPU-only closing and final host witness'] if cpu_closure else []) + (
                       ['attributed cgroup I/O'] if any(s['group']['cgroup_io_stat'] is None for _, s in all_samples) else []))
 
 
@@ -801,13 +860,17 @@ def diagnostic_clears_endurance(reports):
     trusted = [r for r in reports if r.get('trusted') and r.get('diagnostic') == 'completed']
     # A two-for-two fresh success and two comparable reused misses require investigation.
     # Keep one-off/different greedy sequences inconclusive, not proof of cache corruption.
+    cleared = False
     for report in trusted:
         diagnostic = report['cache_diagnostic']
+        observations = diagnostic['observations']
         if diagnostic['status'] != 'incomparable native reuse' and all(
-                p['quality'] == ('pass' if p['turn'].startswith('fresh-') else 'miss')
-                for p in diagnostic['observations']):
+                p['quality'] == ('pass' if p['turn'].startswith('fresh-') else 'miss') for p in observations):
             return False
-    return bool(trusted)
+        cleared |= (diagnostic.get('historical_reuse_reproduced', False)
+                    and diagnostic['status'] == 'matched on repeated probes'
+                    and len(observations) == 4 and all(p['quality'] == 'pass' for p in observations))
+    return cleared
 
 
 def probe_summary(probes, historical_reused=33844):
@@ -819,7 +882,15 @@ def probe_summary(probes, historical_reused=33844):
     outputs = [(p['finish'], tuple(t for frame in p['packets'] for t in frame.get('tokens', []))) for p in probes]
     status = ('matched on repeated probes' if comparable and len(set(outputs)) == 1 else
               'inconclusive divergence' if comparable else 'incomparable native reuse')
-    return {'status': status, 'observations': probes}
+    result = {'status': status, 'observations': probes}
+    if comparable:
+        a, b = outputs[0][1], outputs[len(fresh)][1]
+        for i in range(max(len(a), len(b))):
+            left, right = a[i] if i < len(a) else None, b[i] if i < len(b) else None
+            if left != right:
+                result['first_differing_id'] = {'index': i, 'fresh': left, 'reused': right}
+                break
+    return result
 
 
 def check_log_tail(path, offset):
@@ -857,6 +928,8 @@ def trends(samples):
 
 
 def validate_plan(plan):
+    need('cpu_closure' not in plan or type(plan['cpu_closure']) is int and plan['cpu_closure'] == 1,
+         'unknown CPU closure policy')
     need(plan.get('workload') in ('diagnostic-002', 'endurance'), 'unknown workload')
     if plan['workload'] == 'diagnostic-002':
         history = plan['historical']

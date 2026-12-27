@@ -125,6 +125,7 @@ def freeze(workload='endurance'):
             'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(workload), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
             'command': e.command(pins), 'ram_command': e.ram_command(pins), 'cuda_nodes': cuda_nodes()}
     plan['workload'] = workload
+    plan['cpu_closure'] = 1
     if workload == 'diagnostic-002':
         plan['historical'] = e.diagnostic_input(CAMPAIGN / '002', warm_chain=True)
     e.validate_plan(plan)
@@ -250,7 +251,7 @@ def safe_signal(proc, sig):
     return False
 
 
-def sandbox_exec(argv, check=lambda: None, *, writable_nodes=None):
+def sandbox_exec(argv, check=lambda: None, *, writable_nodes=None, cpu_only=False):
     """The trusted adapter and ram.c can write inherited logs/pipes, not create scratch files."""
     # x86_64 Landlock ABI >= 3, including truncate; verify before any heavy command.
     e.need(os.uname().machine == 'x86_64', 'Landlock syscall ABI unverified')
@@ -274,7 +275,7 @@ def sandbox_exec(argv, check=lambda: None, *, writable_nodes=None):
         os.close(fd)
     resource.setrlimit(resource.RLIMIT_FSIZE, (e.FILE_BYTES, e.FILE_BYTES))
     check()
-    os.execve(argv[0], argv, ENV)
+    os.execve(argv[0], argv, dict(ENV, CUDA_VISIBLE_DEVICES='') if cpu_only else ENV)
 
 
 class Stop(ValueError):
@@ -292,6 +293,7 @@ class Job:
         self.pair = None
         self.proc = None
         self.incomplete = False
+        self.measurement_error = None
         self.stop_event = threading.Event()
         self.error, self.sample, self.last_sample = None, None, None
         self.boottime_delta = time.clock_gettime_ns(time.CLOCK_BOOTTIME) - time.monotonic_ns()
@@ -320,36 +322,33 @@ class Job:
         pair, phase, proc = self.pair, self.phase, self.proc
         processes = []
         owned = []
-        if proc is not None and proc.poll() is None:
-            owned.append(proc.pid)
-            if pair and phase in ('warmup', 'window', 'first-reply', 'diagnostic'):
-                for target in pair.values():
-                    e.need(pidexe(target['pid']) == target and _cgroup(target['pid']) == self.group,
-                           'adapter/engine identity or scope changed')
-                    base = {k: v for k, v in target.items() if k != 'exe'}
-                    item = _usage(base)
-                    item['identity'] = target
-                    processes.append(item)
-                    owned.append(target['pid'])
-            else:
-                # During launch/RAM/cleanup, collect current children in this exact batch cgroup.
-                for entry in (self.group / 'cgroup.procs').read_text().split():
-                    pid = int(entry)
-                    if pid in (os.getpid(), threading.get_native_id()):
+        if pair and phase in ('warmup', 'window', 'first-reply', 'diagnostic'):
+            for target in pair.values():
+                e.need(pidexe(target['pid']) == target and _cgroup(target['pid']) == self.group,
+                       'adapter/engine identity or scope changed')
+                base = {k: v for k, v in target.items() if k != 'exe'}
+                item = _usage(base)
+                item['identity'] = target
+                processes.append(item)
+                owned.append(target['pid'])
+        else:
+            # Descendants may remain after the direct child has exited.
+            if proc is not None:
+                proc.poll()
+            for pid in self.scope_pids():
+                with suppress(ProcessLookupError, FileNotFoundError):
+                    ident, state = _identity(pid)
+                    if state == 'Z':
                         continue
-                    with suppress(ProcessLookupError, FileNotFoundError):
-                        ident, state = _identity(pid)
-                        if state == 'Z':
-                            continue
-                        try:
-                            item = _usage(ident)
-                        except (RunFailed, OSError):
-                            now, state = _identity(pid)
-                            if now != ident or state != 'Z':
-                                raise
-                            continue
-                        processes.append(item)
-                        owned.append(pid)
+                    try:
+                        item = _usage(ident)
+                    except (RunFailed, OSError):
+                        now, state = _identity(pid)
+                        if now != ident or state != 'Z':
+                            raise
+                        continue
+                    processes.append(item)
+                    owned.append(pid)
         retired = []
         if phase in e.CLEANUP_PHASES:
             clients = {client['pid'] for client in device['clients']}
@@ -380,26 +379,52 @@ class Job:
                 sample = measured = None
                 try:
                     # Read VRAM first, so later telemetry or freshness failures cannot hide a breach.
-                    index, measured, activity = device_memory()
-                    if failure := e.vram_trip(measured):
-                        raise Stop(failure)
-                    phase, sample = self.get_sample(device_details(index, measured, activity), began)
-                    observed = measured['observed_ns']
+                    host_only = self.phase in e.CPU_CLOSURE_PHASES
+                    if host_only:
+                        phase, sample = self.get_sample(None, began)
+                    else:
+                        index, measured, activity = device_memory()
+                        if failure := e.vram_trip(measured):
+                            if self.server_payload is None or self.phase in ('abort', 'closing', 'finish'):
+                                raise Stop(failure)
+                            self.measurement_error = failure
+                            phase = self.phase
+                            self.abort_payload()
+                            self.emit('measurement-guard', reason=failure, observed_phase=phase, device=measured)
+                            if self.incomplete:
+                                raise Stop(failure)
+                            continue
+                        phase, sample = self.get_sample(device_details(index, measured, activity), began)
+                    observed = e.observation_ns(sample)
                     if not e.fresh_observation(self.last_sample or self.start, observed, time.monotonic_ns()):
                         raise Stop('telemetry-gap')
                     if abs(sample['boottime_delta_ns'] - self.boottime_delta) >= .1*e.NS:
                         raise Stop('host-suspended')
                     if time.monotonic_ns() - self.phase_started > e.PHASE_SECONDS[phase]*e.NS:
                         raise Stop('phase-stall')
+                    quiet = phase in ('quiet', 'verify')
+                    retired = () if host_only else e.retired_gpu(sample, phase, self.targets)
+                    post = not host_only and e.post_measurement(phase, sample)
+                    activity = e.gpu_activity(sample, sample['owned'], quiet=quiet, retired=retired) if post else None
+                    failure = (e.host_guard(sample) if host_only else
+                               e.guard(sample, sample['owned'], quiet=quiet, retired=retired, cpu_closure=post))
+                    if failure in e.ACTIVITY_STOPS and self.server_payload is not None:
+                        # Stop the experiment before recording the event, then continue guarded CPU cleanup.
+                        self.measurement_error = self.measurement_error or failure
+                        self.abort_payload()
+                        self.emit('measurement-guard', reason=failure, observed_phase=phase, sample=sample)
+                        if self.incomplete:
+                            raise Stop(failure)
+                        continue
+                    if failure:
+                        raise Stop(failure)
+                    if post and activity:
+                        sample['post_gpu_activity'] = activity
                     if (self.path / 'stop').exists() and phase not in ('abort', 'closing', 'finish'):
                         self.abort_payload()
                         if self.incomplete:
                             raise Stop('stopped')
                         continue
-                    failure = e.guard(sample, sample['owned'], quiet=phase in ('quiet', 'verify'),
-                                      retired=e.retired_gpu(sample, phase, self.targets))
-                    if failure:
-                        raise Stop(failure)
                     self.emit('sample', sample=sample)
                     if not e.fresh_observation(self.last_sample or self.start, observed, time.monotonic_ns()):
                         raise Stop('telemetry-gap')
@@ -412,10 +437,11 @@ class Job:
                     break
             self.stop_event.wait(max(0, e.INTERVAL - (time.monotonic_ns() - began)/e.NS))
 
-        if self.error:
+        if self.error and self.phase not in e.CPU_CLOSURE_PHASES:
             self.observe_trip_teardown()
 
     def scope_pids(self):
+        e.need(not any(entry.is_dir() for entry in self.group.iterdir()), 'unexpected nested attempt cgroup')
         return [int(pid) for pid in (self.group / 'cgroup.procs').read_text().split() if int(pid) != os.getpid()]
 
     def observe_trip_teardown(self):
@@ -492,6 +518,8 @@ class Job:
     def check(self, ignore_stop=False):
         if self.error:
             raise Stop(self.error)
+        if self.measurement_error and not ignore_stop:
+            raise Stop(self.measurement_error)
         if self.last_sample and time.monotonic_ns() - self.last_sample > e.GAP * e.NS:
             raise Stop('telemetry-gap')
         if not ignore_stop and (self.path / 'stop').exists():
@@ -515,6 +543,12 @@ class Job:
                    'closing check without verified cleanup')
             self.check(ignore_stop=closing)
             e.need(self.sample, 'no usable launch-phase witness')
+            if role == 'command':
+                e.need(not e.gpu_activity(self.sample, self.sample['owned'], quiet=True), 'server launch lacks quiet admission')
+            if closing:
+                e.need(not self.scope_pids() and not self.sample['owned'] and not self.sample.get('retired_clients')
+                       and self.sample['device'] is None,
+                       'closing scope or device ownership not empty')
             witness = self.sample['begin_ns']
             offset = self.trace.size
             stamp = self.emit('payload', role=role, witness_ns=witness,
@@ -691,7 +725,7 @@ class Job:
                 proc.wait(timeout=e.CLEAN/4)
                 if not abort:
                     raise Stop('unclean-teardown') from None
-            e.need(abort or fault or proc.returncode == 0, 'adapter did not exit cleanly')
+        e.need(proc is None or abort or fault or proc.returncode == 0, 'adapter did not exit cleanly')
         with self.lock:
             self.proc = None
             self.pair = None
@@ -705,17 +739,21 @@ class Job:
                 # A monitor's short nvidia-smi helpers may share the cgroup; see a new full sample as well.
                 sample = self.witness(time.monotonic_ns(), ignore_stop=True)
                 owned_gpu = [p['pid'] for p in sample['device']['clients'] if p['pid'] in known]
-                if (not owned_gpu and not sample['owned'] and not e.guard(sample, [])
+                if (not owned_gpu and not sample['owned'] and not e.guard(sample, [], cpu_closure=True)
                         and e.match_baseline(baseline, sample)):
                     if not abort and self.server_payload is not None:
                         e.check_log_tail(self.log, self.log_offset)
-                    self.cleanup_ns = self.emit('cleanup', owned_left=left, device_owned_left=owned_gpu, known=known,
-                        server_payload=self.server_payload, returncode=proc.returncode if proc is not None else None,
-                        sample=sample, seconds=(time.monotonic_ns() - begin)/e.NS)
-                    self.cleaned_payload = self.server_payload
-                    self.cleaned_pids = known
-                    self.targets = []
-                    return
+                    with self.lock:
+                        self.check(ignore_stop=True)
+                        left = self.scope_pids()
+                        if not left and not self.incomplete and time.monotonic_ns() < deadline:
+                            self.cleanup_ns = self.emit('cleanup', owned_left=left, device_owned_left=owned_gpu, known=known,
+                                server_payload=self.server_payload, returncode=proc.returncode if proc is not None else None,
+                                sample=sample, seconds=(time.monotonic_ns() - begin)/e.NS)
+                            self.cleaned_payload = self.server_payload
+                            self.cleaned_pids = known
+                            self.targets = []
+                            return
             time.sleep(.025)
         self.incomplete = True
         raise Stop('unclean-teardown')
@@ -853,10 +891,8 @@ def finish_job(job, baseline, opening, reason, clean):
             with job.lock:
                 job.check(ignore_stop=True)
                 scope = job.scope_pids()
-                clients = {p['pid'] for p in sample['device']['clients']}
-                e.need(baseline is not None and not scope and not sample['owned']
-                       and not clients.intersection(job.cleaned_pids)
-                       and e.match_baseline(baseline, sample), 'final teardown witness missing or unsafe')
+                e.need(baseline is not None and not scope and not sample['owned'] and sample['device'] is None
+                       and not e.host_guard(sample), 'final host teardown witness missing or unsafe')
                 job.emit('device-final', sample_ns=sample['begin_ns'], scope_pids=scope)
         except Exception as error:
             clean = False
@@ -865,7 +901,7 @@ def finish_job(job, baseline, opening, reason, clean):
     job.stop_event.set()
     if job.boot.ident is not None:
         job.boot.join(e.CLEAN + e.GAP if job.error else e.GAP)
-    reason = job.error or reason
+    reason = job.error or reason or job.measurement_error
     if job.error and opening:
         clean = False
     e.need(not job.boot.is_alive(), 'monitor did not stop; reservation remains charged')
@@ -934,6 +970,8 @@ def submit(root, plan_path, candidate_digest):
                 e.need(state in ('inactive', 'failed'), 'previous batch service is still active or unknown')
             e.check_retention(len(dirs), used)
             if plan['workload'] == 'endurance':
+                e.need(not any(old.name == '005' and e.retained_matches(old, e.RECONCILED_005) for old in dirs),
+                       'endurance held pending independent disposition of the reproduced 005 regression')
                 reports = []
                 for old in dirs[2:]:
                     if (old/'plan.json').is_file():
@@ -1033,7 +1071,7 @@ def pre_exec(path, offset, chain):
     nodes = plan['cuda_nodes'] if role == 'command' else None
     if nodes is not None:
         e.need(nodes == cuda_nodes(), 'CUDA device identities changed since freeze')
-    sandbox_exec(plan[role], check, writable_nodes=nodes)
+    sandbox_exec(plan[role], check, writable_nodes=nodes, cpu_only=role == 'ram_command')
 
 
 def main():
@@ -1076,7 +1114,8 @@ def main():
         if plan_path.is_file():
             plan = e.read_json(plan_path.read_bytes())
             historical = (arg.attempt.name == '001' and e.retained_matches(arg.attempt, e.RECONCILED_001)
-                          or arg.attempt.name == '002' and e.retained_matches(arg.attempt, e.RECONCILED_002))
+                          or arg.attempt.name == '002' and e.retained_matches(arg.attempt, e.RECONCILED_002)
+                          or arg.attempt.name == '005' and e.retained_matches(arg.attempt, e.RECONCILED_005))
             current = sources()
             e.need(historical or plan.get('source') == current or compatible_diagnostic(plan, current),
                    'use the exact executable evidence revision for replay')

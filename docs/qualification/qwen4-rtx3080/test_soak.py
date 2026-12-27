@@ -64,6 +64,12 @@ class Fixture:
         self.ns += increment
         p = self.pair if self.phase in ('warmup', 'window', 'first-reply', 'diagnostic') else None
         s = sample(self.ns-2, p)
+        if self.plan.get('cpu_closure'):
+            if self.phase in e.CPU_CLOSURE_PHASES:
+                s['device'] = None
+            elif self.phase == 'diagnostic-cleanup':
+                s['device']['activity'][0] = 6
+                s['post_gpu_activity'] = 'contended'
         self.emit('sample', sample=s)
         return s
 
@@ -187,7 +193,8 @@ class Fixture:
         else:
             self.endurance(wrong, early_fault, orphan, gap)
         self.stage('closing')
-        self.emit('payload', role='ram_command', cleanup_ns=self.cleanup_ns)
+        witness = self.tick()['begin_ns'] if self.plan.get('cpu_closure') else None
+        self.emit('payload', role='ram_command', cleanup_ns=self.cleanup_ns, witness_ns=witness)
         output = RAM_OK.replace('0 wrong', '7 wrong') if memory_difference else RAM_OK
         self.emit('ram', command=self.plan['ram_command'], output=output, returncode=int(memory_difference))
         self.stage('finish')
@@ -249,6 +256,7 @@ class TestSoak(unittest.TestCase):
                                    limits=e.limits('diagnostic-002'))
                     fx.plan['historical'] = {'edit': [17]*33001, 'extension': [17]*33000+[20], 'historical_lines': []}
                     if warm:
+                        fx.plan['cpu_closure'] = 1
                         fx.plan['historical']['long'] = [17]*33000
                 (path/'plan.json').unlink()
                 e.atomic(path/'plan.json', fx.plan)
@@ -262,8 +270,9 @@ class TestSoak(unittest.TestCase):
                     self.assertEqual(report['cache_correctness'], 'matched on repeated probes')
                     on_disk = e.read_json((path/'plan.json').read_bytes())
                     self.assertTrue(soak.compatible_diagnostic(on_disk, soak.sources()))
-                    self.assertTrue(e.diagnostic_clears_endurance([report]))
+                    self.assertFalse(e.diagnostic_clears_endurance([report]))
                     if warm:
+                        self.assertTrue(report['post_measurement_gpu_activity'])
                         self.assertFalse(report['cache_diagnostic']['historical_reuse_reproduced'])
                         self.assertEqual(len([p for p in report['diagnostic_precursors']
                                               if p['turn'].startswith('warm-long-')]), 2)
@@ -329,8 +338,17 @@ class TestSoak(unittest.TestCase):
                       [('fresh', 0, fresh), ('reused', 33844, reused)] for i, q in enumerate(values)]
             return {'trusted': True, 'diagnostic': 'completed', 'cache_diagnostic': e.probe_summary(probes)}
         self.assertFalse(e.diagnostic_clears_endurance([]))
-        self.assertTrue(e.diagnostic_clears_endurance([report(['pass']*2, ['pass','miss'])]))
-        self.assertFalse(e.diagnostic_clears_endurance([report(['pass']*2, ['miss']*2)]))
+        self.assertFalse(e.diagnostic_clears_endurance([report(['pass']*2, ['pass','miss'])]))
+        good = report(['pass']*2, ['pass']*2)
+        good['cache_diagnostic']['historical_reuse_reproduced'] = True
+        self.assertTrue(e.diagnostic_clears_endurance([good]))
+        drop = report(['pass']*2, ['miss']*2)
+        for p in drop['cache_diagnostic']['observations']:
+            if p['turn'].startswith('reused-'):
+                p['packets'] = [{'tokens': [2]}]
+        diagnostic = e.probe_summary(drop['cache_diagnostic']['observations'])
+        self.assertEqual(diagnostic['first_differing_id'], {'index': 0, 'fresh': 1, 'reused': 2})
+        self.assertFalse(e.diagnostic_clears_endurance([dict(drop, cache_diagnostic=diagnostic)]))
 
     def test_synthetic_replay_and_cpu_never_live(self):
         cases = [({}, True, 'passed'), ({'wrong': True}, False, 'passed'),
@@ -525,6 +543,7 @@ class TestSoak(unittest.TestCase):
             for k, v in {'memory.max': e.RAM_CAP, 'memory.swap.max': 0, 'pids.max': 256}.items():
                 (group/k).write_text(str(v))
             (group/'memory.stat').write_text('anon 0\n')
+            (group/'cgroup.procs').write_text('')
             child = subprocess.Popen(['/usr/bin/sleep', '10'])
             try:
                 ident = dict(soak.identity(child.pid), exe='/fake/engine')
@@ -560,8 +579,74 @@ class TestSoak(unittest.TestCase):
                 child.kill()
                 child.wait(timeout=1)
 
+    def test_foreign_activity_stops_owned_process_and_keeps_abort_monitor(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+            job.phase = 'diagnostic'
+            job.server_payload = job.start
+            child = subprocess.Popen(['/usr/bin/sleep', '10'])
+            job.proc = child
+            try:
+                def reading():
+                    now = time.monotonic_ns()
+                    s = sample(now)
+                    s['boottime_delta_ns'] = job.boottime_delta
+                    s['device']['clients'] = [{'pid': child.pid+1, 'type': 'C', 'activity': [30]*6}]
+                    return s
+                samples = [reading(), reading()]
+                def get_sample(*_):
+                    if job.phase == 'abort':
+                        self.assertEqual(child.wait(timeout=1), -9)
+                        job.stop_event.set()
+                    return job.phase, samples.pop(0)
+                with patch.object(soak, 'device_memory', side_effect=lambda: ('0', samples[0]['device'], [])), \
+                        patch.object(soak, 'device_details'), patch.object(job, 'get_sample', side_effect=get_sample), \
+                        patch.object(soak, 'watchdog_ready'):
+                    job.monitor()
+                events = list(e.rows(job.trace.path))
+                self.assertEqual([x['event'] for x in events], ['phase', 'measurement-guard', 'sample'])
+                self.assertEqual(events[1]['observed_phase'], 'diagnostic')
+                self.assertEqual(job.measurement_error, 'contended')
+                self.assertEqual(events[2]['sample']['post_gpu_activity'], 'contended')
+            finally:
+                child.kill()
+                child.wait(timeout=1)
+
+    def test_cpu_closure_monitor_never_calls_gpu_accessor(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+            job.phase = 'closing'
+            host = sample(time.monotonic_ns())
+            host['device'] = None
+            host['boottime_delta_ns'] = job.boottime_delta
+            with patch.object(soak, 'device_memory', side_effect=AssertionError('unexpected GPU read')) as gpu, \
+                    patch.object(job, 'get_sample', return_value=('closing', host)), \
+                    patch.object(soak, 'watchdog_ready', side_effect=job.stop_event.set):
+                job.monitor()
+            gpu.assert_not_called()
+            self.assertIsNone(job.error)
+            self.assertIsNone(job.sample['device'])
+
+    def test_cpu_closure_keeps_host_and_vram_guards(self):
+        s = sample(10)
+        s['device']['activity'][0] = 6
+        self.assertEqual(e.guard(s, []), 'contended')
+        self.assertIsNone(e.guard(s, [], cpu_closure=True))
+        s['device']['clients'] = [{'pid': 34, 'type': 'C', 'activity': [30]*6}]
+        self.assertEqual(e.guard(s, [12]), 'contended')
+        self.assertFalse(e.post_measurement('diagnostic', s))
+        self.assertIsNone(e.guard(s, [], cpu_closure=True))
+        s['group']['cgroup_swap_bytes'] = 1
+        self.assertEqual(e.guard(s, [], cpu_closure=True), 'memory')
+        s['device']['used_bytes'] = e.VRAM_LIMIT
+        self.assertEqual(e.guard(s, [], cpu_closure=True), 'vram-limit-observed')
+
     def test_hard_workload_failure_closes_after_verified_cleanup(self):
-        for closing_out in (RAM_OK, RAM_OK.replace('0 wrong', '7 wrong'), 'warning\n'+RAM_OK, ''):
+        for closing_out in (RAM_OK, RAM_OK.replace('0 wrong', '7 wrong'), 'warning\n'+RAM_OK, '', None):
             with self.subTest(closing_out=closing_out), tempfile.TemporaryDirectory() as name:
                 phase_calls = []
                 path = Path(name)/'001'
@@ -570,19 +655,31 @@ class TestSoak(unittest.TestCase):
                     job = soak.Job(path, {'inputs': {}, 'ram_command': ['/fake']}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
                 seen = sample(10*e.NS)
                 later = sample(20*e.NS+1)
+                later['device']['activity'][0] = 6
+                host_only = dict(later, device=None)
+                denied = PermissionError('cannot verify scope')
+                def scope():
+                    if closing_out is None:
+                        raise denied
+                    return []
                 def launch(*args):
                     out = RAM_OK if job.phase == 'opening' else closing_out
                     phase_calls.append(job.phase)
                     return subprocess.Popen([sys.executable, '-EsB', '-c', 'import sys; sys.stdout.write(sys.argv[1])', out],
                                             stdout=subprocess.PIPE)
                 with patch.object(e, 'QUIET', .5), patch.object(soak, 'verify_pins'), patch.object(soak, 'inputs', return_value={}), \
-                        patch.object(job, 'monitor'), patch.object(job, 'scope_pids', return_value=[]), \
-                        patch.object(job, 'connect'), patch.object(job, 'witness', side_effect=[seen, later]+[later]*5), \
+                        patch.object(job, 'monitor'), patch.object(job, 'scope_pids', side_effect=scope), \
+                        patch.object(job, 'connect'), patch.object(job, 'witness', side_effect=[seen, later, later, later, later, host_only, host_only]), \
                         patch.object(job, 'launch', side_effect=launch), \
                         patch.object(soak, 'run_endurance', side_effect=ValueError('bad native terminal')):
                     job.boot = threading.Thread(target=lambda: None)
                     failure, clean = soak.run_job(job)
                 events = list(e.rows(job.trace.path))
+                if closing_out is None:
+                    self.assertEqual(phase_calls, ['opening'])
+                    self.assertFalse(clean)
+                    self.assertFalse(any(x.get('phase') == 'closing' for x in events))
+                    continue
                 self.assertEqual(phase_calls, ['opening', 'closing'])
                 self.assertLess(next(x['seq'] for x in events if x['event']=='cleanup'),
                                 next(x['seq'] for x in events if x['event']=='ram' and x['phase']=='closing'))
@@ -661,7 +758,7 @@ class TestSoak(unittest.TestCase):
                     patch.object(e, 'validate_plan'):
                 job = soak.Job(path, plan, trace, start)
                 job.phase = 'launch'
-                job.sample = {'begin_ns': time.monotonic_ns()}
+                job.sample = sample(time.monotonic_ns())
                 offset = trace.size
                 emit = job.emit
 
