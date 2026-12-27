@@ -73,18 +73,18 @@ class Server(http.Server):
     def __enter__(self):
         try:
             pin = Path(__file__).with_name("identity.json").read_bytes()
-            identity = json.loads(pin)
+            self.identity = json.loads(pin)
             self.record["identity_sha256"] = run.digest(pin)
-            require(run.fixtures.sha256_file(self.args.bin / "unbiased-strata") == identity["adapter"]["sha256"], "adapter binary differs from freeze")
+            require(file_digest(self.args.bin / "unbiased-strata") == self.identity["adapter"]["sha256"], "adapter binary differs from freeze")
+            self.inputs = {str(path): verify_pack(path, self.identity) for path in (self.args.model, self.engram)}
+            self.record["verified_inputs"] = list(self.inputs.values())
             if not self.fixture:
                 require(int(time.time()) + (self.args.expected_seconds or self.seconds) + 60 < self.args.deadline,
                         "insufficient time before mission deadline")
-                require(run.fixtures.sha256_file(self.args.bin / "strata-hy4") == identity["engine"]["sha256"], "engine binary differs from freeze")
+                require(file_digest(self.args.bin / "strata-hy4") == self.identity["engine"]["sha256"], "engine binary differs from freeze")
                 rocr = self.args.rocr / "libhsa-runtime64.so.1"
-                repaired = next(value for path, value in identity["libraries"].items() if Path(path).name.startswith("libhsa-runtime64.so"))
-                require(run.fixtures.sha256_file(rocr) == repaired, "selected ROCr differs from freeze")
-                require(self.args.model.stat().st_size == 62030467072 and self.engram.stat().st_size == 67584905216,
-                        "not the verified native input pair")
+                repaired = next(value for path, value in self.identity["libraries"].items() if Path(path).name.startswith("libhsa-runtime64.so"))
+                require(file_digest(rocr) == repaired, "selected ROCr differs from freeze")
                 self.check_scratch()
                 require(run.available() >= 75 * run.GIB, "below 75 GiB start headroom")
                 require(int((self.gpu.path / "gpu_busy_percent").read_text()) == 0, "R9700 is busy")
@@ -145,10 +145,50 @@ class Server(http.Server):
         super().ready()
         require(self.cgroup is not None and self.samples is not None, "no live scope telemetry")
         props = json.load(run.urlopen(self.url + "/props", timeout=10))
-        require(props["engine"] == "strata-hy4", "adapter did not select Hy4")
+        require(props["engine"] == "strata-hy4" and props["total_slots"] == 1 and not any(props["modalities"].values()),
+                "adapter is not the selected one-slot Hy4 text server")
         self.record["chat_template_sha256"] = run.digest(props["chat_template"])
+        require(self.record["chat_template_sha256"] == self.identity["tokenizer_template"]["adapter_chat_template_sha256"], "effective chat template differs from freeze")
         self.record["build_info"] = props["build_info"]
+        if not self.fixture:
+            self.inspect_runtime()
         return self
+
+    def inspect_runtime(self):
+        found = {}
+        for pid in (self.cgroup / "cgroup.procs").read_text().split():
+            process = Path("/proc") / pid
+            name = (process / "comm").read_text().strip()
+            if name not in ("unbiased-strata", "strata-hy4"):
+                continue
+            libraries = {}
+            for line in (process / "maps").read_text().splitlines():
+                fields = line.split(maxsplit=5)
+                if len(fields) != 6 or not fields[5].startswith("/") or ".so" not in Path(fields[5]).name:
+                    continue
+                path = Path(fields[5])
+                if str(path) not in libraries:
+                    st = path.stat()
+                    major, minor = (int(part, 16) for part in fields[3].split(":"))
+                    require(st.st_dev == os.makedev(major, minor) and st.st_ino == int(fields[4]), f"mapped library changed on disk: {path}")
+                    value = file_digest(path)
+                    require(value == self.identity["libraries"].get(str(path)), f"unexpected mapped library {path}")
+                    libraries[str(path)] = value
+            require(libraries, f"no libraries observed for {name}")
+            found[name] = libraries
+            if name == "strata-hy4":
+                opened = {}
+                for fd in (process / "fd").iterdir():
+                    try:
+                        path = os.readlink(fd)
+                        if path in self.inputs:
+                            opened[path] = pack_stat(fd)
+                    except FileNotFoundError:
+                        continue
+                require(all(opened.get(path) == pack_stat(Path(path)) for path in self.inputs), "native process did not open the verified pair")
+                require(any(Path(path).name.startswith("libhsa-runtime64.so") for path in libraries), "repaired ROCr not mapped")
+        require(found.keys() == {"unbiased-strata", "strata-hy4"}, "did not observe both real processes")
+        self.record["mapped_libraries"] = found
 
     def chat(self, body, cancel_after=None):
         self.requests += 1
@@ -213,6 +253,20 @@ class Server(http.Server):
         super().save()
 
 
+def pack_stat(path):
+    info = path.stat()
+    return {"bytes": info.st_size, "device": info.st_dev, "inode": info.st_ino, "mode": oct(stat.S_IMODE(info.st_mode)),
+            "mtime_ns": info.st_mtime_ns, "ctime_ns": info.st_ctime_ns}
+
+
+def verify_pack(path, identity):
+    match = next((entry for entry in identity["inputs"] if entry["path"] == str(path)), None)
+    observed = pack_stat(path)
+    require(match is not None and not path.is_symlink() and observed["mode"] == "0o400" and
+            all(observed[key] == match[key] for key in observed), f"not the acquisition-verified file: {path}")
+    return match
+
+
 def file_digest(path):
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
@@ -222,6 +276,8 @@ def collect(args):
     records = []
     for path in sorted(args.out.glob("*.json")):
         record = json.loads(path.read_text())
+        if record.get("fixture_only") and "startup_seconds" in record:
+            record["fit_adapter_startup_seconds"] = record.pop("startup_seconds")
         attachments = [path.with_suffix(".log"), *args.out.glob(f"{path.stem}.stream-*.sse"), *args.out.glob(f"{path.stem}.samples.tsv"),
                        args.out / f"{path.stem}.bridge.log"]
         if "harness_run" in record:
@@ -329,8 +385,9 @@ def storage(args):
         server.ready()
         body = {"messages": [{"role": "user", "content": "Reply with exactly: ready"}],
                 "reasoning_effort": "none", "temperature": 0, "max_tokens": 32, "cache_prompt": False}
-        server.record["answer"] = server.chat(body)
+        answer = server.record["answer"] = server.chat(body)
         server.finish()
+        require(answer["message"]["content"].strip() == "ready", "adapter did not answer after startup")
 
 
 def main():
