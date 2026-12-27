@@ -142,6 +142,8 @@ class Fixture:
                         while line := response.readline():
                             result["sse"].append(line.decode())
                             chunk = sse_json(line)
+                            if streamed_text(chunk) and "first_token_at_ns" not in result:
+                                result["first_token_at_ns"] = time.monotonic_ns()
                             if (mode == "prefill" and chunk.get("prompt_progress")
                                     or mode == "decode" and streamed_text(chunk)):
                                 result["disconnect_at_ns"] = time.monotonic_ns()
@@ -354,7 +356,7 @@ def run_cycle(fixture, cycle, emit, *, controls=False):
     chat("cancel-prefill", mode="prefill", stream=True, return_progress=True, expected={"content": ""})
     chat("after-prefill")
     chat("cancel-decode", mode="decode", stream=True, expected={"content": "Hello"}, reply="Hello world")
-    chat("after-decode")
+    last = chat("after-decode")
     if controls:
         chat("engine-error", mode="error", expected={"error": "engine: fixture error"})
         chat("after-error")
@@ -365,6 +367,40 @@ def run_cycle(fixture, cycle, emit, *, controls=False):
         chat("after-stall")
         chat("missing-terminal", mode="missing-terminal", stream=True, expected={"content": answer("missing-terminal")})
         chat("after-missing-terminal")
+    done = last["native"][-1]["line"].split()
+    return int(done[1]) + int(done[2])
+
+
+def rehearse(run, fixture):
+    """Record an explicitly short CPU interval without changing the replay gate."""
+    def mark(event, **fields):
+        stamp = time.monotonic_ns()
+        run.emit({"event": event, "at_ns": stamp, "identity": fixture.current_pair(), **fields})
+        return stamp
+
+    def cycle(number):
+        mark("cycle-start", cycle=number)
+        occupancy = run_cycle(fixture, number, run.emit)
+        mark("cycle-end", cycle=number, occupancy=occupancy)
+
+    def idle():
+        # Allow a full periodic watchdog observation between workload boundaries.
+        time.sleep(run.limits.interval_seconds * 2)
+
+    cycle(0)
+    mark("window-start")
+    idle()
+    for number in (1, 2):
+        cycle(number)
+        idle()
+    boundary = mark("window-end")
+    run.request_window_seal()
+
+    def witnessed():
+        rows = run.trace.read_bytes().split(b"\n")[:-1]  # the writer may still be appending the last line
+        return any(row["event"] == "window-sealed" and row["sample_at_ns"] >= boundary for row in map(json.loads, rows))
+
+    wait_for(witnessed, "no watchdog observation after the window boundary")
 
 
 def main():
@@ -373,6 +409,7 @@ def main():
     parser.add_argument("vocabulary", type=Path)
     parser.add_argument("attempt", type=Path, help="new attempt directory for trace.jsonl and fixture output")
     parser.add_argument("--guarded", action="store_true", help="require hard limits in a transient user cgroup")
+    parser.add_argument("--soak-rehearsal", action="store_true", help="record a short, nonqualifying replay interval")
     args = parser.parse_args()
     attempt = args.attempt.resolve()
     with tempfile.TemporaryDirectory() as shim:
@@ -388,7 +425,11 @@ def main():
                    "--chat-template-file", HERE / "data/qwen4-chat-template.jinja",
                    "--host", "127.0.0.1", "--port", str(port), "--alias", "fake", "--", "--max-context", "4096"]
         mode = "guarded-cpu-fixture" if args.guarded else "cpu-fixture"
-        with OwnedRun(attempt, command, env=env, mode=mode) as run:
+        soak = None
+        if args.soak_rehearsal:
+            from soak_replay import CPU_REHEARSAL
+            soak = CPU_REHEARSAL
+        with OwnedRun(attempt, command, env=env, mode=mode, soak=soak) as run:
             def ready():
                 try:
                     with bounded_connection(port, 0.25) as conn:
@@ -403,9 +444,13 @@ def main():
             require(fixture.pair == run.identity, "HTTP fixture identity differs from owned pair")
             run.emit({"event": "fixture-start", "at_ns": time.monotonic_ns(),
                       "identity": fixture.pair, "native": fixture.startup})
-            for cycle in (1, 2):
-                run_cycle(fixture, cycle, run.emit, controls=cycle == 2)
-    print(f"mixed turns: two cycles on one adapter/engine pair; trace: {run.trace}")
+            if args.soak_rehearsal:
+                rehearse(run, fixture)
+            else:
+                for cycle in (1, 2):
+                    run_cycle(fixture, cycle, run.emit, controls=cycle == 2)
+    label = "bounded CPU soak rehearsal" if args.soak_rehearsal else "mixed turns"
+    print(f"{label}: two cycles on one adapter/engine pair; trace: {run.trace}")
 
 
 if __name__ == "__main__":

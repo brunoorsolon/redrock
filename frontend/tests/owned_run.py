@@ -70,10 +70,10 @@ class OwnedRun:
     bound its own workload calls. Mode 'measurement' always refuses before launch.
     """
 
-    def __init__(self, directory, command, *, mode, limits=Limits(), env=None):
+    def __init__(self, directory, command, *, mode, limits=Limits(), env=None, soak=None):
         self.directory = Path(directory).resolve()
         self.command = list(map(os.fspath, command))
-        self.limits, self.env, self.mode = limits, env, mode
+        self.limits, self.env, self.mode, self.soak = limits, env, mode, soak
         self.trace = self.directory / "trace.jsonl"
 
     def emit(self, record):
@@ -84,6 +84,7 @@ class OwnedRun:
         guarded = self.mode == "guarded-cpu-fixture"
         self.emit({"event": "attempt", "schema": 1, "mode": self.mode, "limits": asdict(self.limits),
                    "command": self.command, "python": sys.version.split()[0],
+                   **({"soak": self.soak} if self.soak is not None else {}),
                    "host": {"name": os.uname().nodename, "kernel": os.uname().release,
                             "arch": os.uname().machine, "boot_id": (PROC / "sys/kernel/random/boot_id").read_text().strip()},
                    "unmeasured": ["hard storage quota", "device"] + (
@@ -112,6 +113,10 @@ class OwnedRun:
             raise
         self._finish()
         raise RunFailed(f"no owned adapter started; see {self.trace}")
+
+    def request_window_seal(self):
+        """Ask the watchdog for a verified observation after the published window end."""
+        self.worker.stdin.write(b"S")
 
     def _finish(self, completed=False):
         if completed:
@@ -433,6 +438,7 @@ def _worker(limits, command, *, guarded):
         pair = None
         last = start
         peak = 0
+        seal_requested = sealed = False
         stage = "monitor"
         while True:
             at = time.monotonic_ns()
@@ -500,14 +506,21 @@ def _worker(limits, command, *, guarded):
                 pair = {"adapter": adapter_identity, "engine": engines[0]}
                 emit("owned-pair", identity=pair, at_ns=at)
                 print(json.dumps(pair), flush=True)
+            if seal_requested and not sealed:
+                emit("window-sealed", sample_at_ns=at, identity=pair)
+                sealed = True
             # Do not let a dead controller look like it completed the workload.
             if select.select([sys.stdin], [], [], 0)[0]:
-                if os.read(sys.stdin.fileno(), 1) != b"F":
+                control = os.read(sys.stdin.fileno(), 1)
+                if control == b"S" and pair and not seal_requested:
+                    seal_requested = True
+                elif control == b"F" and pair and (not seal_requested or sealed):
+                    failed = False
+                    break
+                elif not control:
                     raise RunFailed("controller closed without completing the workload")
-                if not pair:
-                    raise RunFailed("stopped without an observed adapter/engine pair")
-                failed = False
-                break
+                else:
+                    raise RunFailed("invalid workload completion or seal request")
             delay = min(limits.interval_seconds - (time.monotonic_ns() - at) / 1e9,
                         limits.seconds - (time.monotonic_ns() - start) / 1e9)
             select.select([sys.stdin], [], [], max(0, delay))
