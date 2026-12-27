@@ -1,6 +1,6 @@
 # Report card: Hy4-Flash SQ-64/Engram-Q8 with Redrock on the R9700
 
-**No grade yet: 15 of 36 scored runs are missing.** Points so far: 46.7 of 100.
+**No grade yet: 10 of 36 scored runs are missing.** Points so far: 60.0 of 100.
 
 - **Largest context with every long-context answer right:** 262,144 tokens, runs per question: 1
 - **Meets the 96K coding minimum:** yes (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
@@ -16,20 +16,20 @@ All at 98,304 tokens of context, with reasoning on.
 | Coding | Fix three bugs (`bugfix`) | 2 of 2, 1 missing | 6.7 of 10 |
 | Coding | Write a command-line tool (`md-toc`) | 1 of 2, 1 missing | 3.3 of 10 |
 | Coding | Write an HTTP store that survives a restart (`kvstore`) | 0 of 2, 1 missing | 0.0 of 10 |
-| Coding | Find a cause that only the data shows (`investigate`) | 1 of 1, 2 missing | 3.3 of 10 |
-| Coding | Avoid the obvious fix that breaks another caller (`trap`) | 1 of 1, 2 missing | 3.3 of 10 |
-| Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 1 of 1, 2 missing | 3.3 of 10 |
-| **Coding** | | | **20.0 of 60** |
+| Coding | Find a cause that only the data shows (`investigate`) | 2 of 2, 1 missing | 6.7 of 10 |
+| Coding | Avoid the obvious fix that breaks another caller (`trap`) | 2 of 2, 1 missing | 6.7 of 10 |
+| Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 2 of 2, 1 missing | 6.7 of 10 |
+| **Coding** | | | **30.0 of 60** |
 | Long context | Find a record near the start (`retrieval-10`) | 2 of 2, 1 missing | 4.0 of 6 |
 | Long context | Find a record in the middle (`retrieval-50`) | 2 of 2, 1 missing | 4.0 of 6 |
 | Long context | Find a record near the end (`retrieval-90`) | 2 of 2, 1 missing | 4.0 of 6 |
 | Long context | Find three records and add three numbers (`retrieval-use`) | 2 of 2, 1 missing | 8.0 of 12 |
 | **Long context** | | | **20.0 of 30** |
-| Tools and recovery | Call a tool and use its result (`tool`) | 2 of 2, 1 missing | 3.3 of 5 |
-| Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 2 of 2, 1 missing | 3.3 of 5 |
-| **Tools and recovery** | | | **6.7 of 10** |
+| Tools and recovery | Call a tool and use its result (`tool`) | 3 of 3 | 5.0 of 5 |
+| Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 3 of 3 | 5.0 of 5 |
+| **Tools and recovery** | | | **10.0 of 10** |
 
-Mean time and tokens of a coding run: 6 min, 5,364 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
+Mean time and tokens of a coding run: 6 min, 5,150 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
 
 ## Hard tasks
 
@@ -70,8 +70,11 @@ Only the scored size earns points. Cells show answers right out of runs.
 | `kvstore` | 98,304 | 7 | failed | 302 s | 3 / 2 | 1,117 | 2,855 |
 | `kvstore` | 98,304 | 8 | failed | 455 s | 7 / 6 | 9,207 | 10,966 |
 | `investigate` | 98,304 | 7 | passed | 600 s | 15 / 19 | 7,433 | 28,208 |
+| `investigate` | 98,304 | 8 | passed | 585 s | 13 / 17 | 5,877 | 34,353 |
 | `trap` | 98,304 | 7 | passed | 298 s | 11 / 10 | 5,635 | 8,689 |
+| `trap` | 98,304 | 8 | passed | 296 s | 11 / 19 | 5,857 | 9,496 |
 | `long-session` | 98,304 | 7 | passed | 310 s | 12 / 11 | 1,003 | 77,783 |
+| `long-session` | 98,304 | 8 | passed | 352 s | 8 / 13 | 1,786 | 78,130 |
 
 ## Everything that did not pass
 
