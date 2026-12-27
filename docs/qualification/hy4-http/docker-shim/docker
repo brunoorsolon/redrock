@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Use the #43 image-pin shim, but keep the agent and judge in the capped attempt slice with no network route.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+shim=$here/../../qwen4-hip-control/docker-shim/docker
+# The frozen tool watchdog skips PID 1 (Pi). Its relay is infrastructure, not an agent tool.
+if [[ $# == 5 && $1 == exec && $3 == sh && $4 == -c && $5 == 'ps -eo pid=,etimes=,comm= | awk '* ]]; then
+    exec "$shim" "$1" "$2" "$3" "$4" "$5 | awk -v relay=\"\$(cat /tmp/hy4-relay.pid 2>/dev/null)\" '\$1!=relay'"
+fi
+[[ $1 == run ]] || exec "$shim" "$@"
+shift
+private=$(mktemp -d "$(dirname "$GRADING_LOG")/container.XXXXXX")
+mkdir "$private/tmp"
+args=(--cgroup-parent "$HY4_CODING_SLICE" --read-only --read-only-tmpfs=false
+      -v "$private/tmp:/tmp" --log-opt "path=$private/container.log")
+if [[ $1 == -d ]]; then
+    flag=${*: -2:1}
+    [[ $flag == -c ]] || exit 125
+    command=${*: -1}
+    # shellcheck disable=SC2016 # Expanded inside the container.
+    entry='python3 /hy4-bridge.py "$HY4_CODING_PORT" & relay=$!; echo "$relay" >/tmp/hy4-relay.pid;
+           ready=; for i in {1..20}; do if (: >/dev/tcp/127.0.0.1/"$HY4_CODING_PORT") 2>/dev/null; then ready=1; break; fi; sleep .1; done;
+           [ "$ready" ] || exit 125; exec '
+    args+=(--cap-drop ALL --security-opt no-new-privileges -e "HY4_CODING_PORT=$HY4_CODING_PORT"
+           -v "$here/bridge.py:/hy4-bridge.py:ro" -v "$HY4_CODING_SOCKET:/hy4.sock:ro" --memory-swap 2g)
+    set -- "${@:1:$#-1}" "$entry$command"
+else
+    args+=(--network none --cap-drop ALL --security-opt no-new-privileges)
+fi
+for arg in "$@"; do
+    case $arg in
+        bridge) arg=none ;;
+        --add-host=host.docker.internal:host-gateway) arg=--add-host=host.docker.internal:127.0.0.1 ;;
+    esac
+    args+=("$arg")
+done
+exec "$shim" run "${args[@]}"

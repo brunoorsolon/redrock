@@ -1,0 +1,41 @@
+{
+  "context": 98304,
+  "output_reserve": 8704,
+  "sampling": {
+    "temperature": 0.6,
+    "top_k": 20,
+    "top_p": 0.95,
+    "reasoning_effort": "high",
+    "min_p": 0,
+    "repeat_penalty": 1
+  },
+  "prefix_record_count": 2201,
+  "longest_prompt_tokens": 89580,
+  "occupancy": 0.9112548828125,
+  "requests": {
+    "retrieval-10": {
+      "prompt_sha256": "ac67ee0ae8ba435a7aa00a7cf2fa259a76cf922833a7fee570036bbb62fa39d6",
+      "prompt_ids_sha256": "0ec9dbd2136679a6c48c75988cc299e69ec40b217e3cd921bc31cabe406d5443",
+      "prompt_tokens": 89554,
+      "message_sha256": "92d468d4034786e0fc5bfc45a952bbf7f67aece4971d883f8a2eb9510cf3c0fb"
+    },
+    "retrieval-50": {
+      "prompt_sha256": "731459c1945f0a0c7729673b854fca3e0dff79e91f578325504183cc7cfa59b4",
+      "prompt_ids_sha256": "1380149e4a9321ea9d864c1326fdb6fc3281b9385bc9680c804ee60f7f9610fd",
+      "prompt_tokens": 89555,
+      "message_sha256": "27fabf964b27ac8ec7889ef5f6896b0c4f18940c56f17c4cf09a50eb5dc4f8bc"
+    },
+    "retrieval-90": {
+      "prompt_sha256": "5637594fa5f014322f53e2669e516a20caa7f4b1d1ed2f7b621d6ca87d3d0aee",
+      "prompt_ids_sha256": "6e0f26f508d705cff7e0aeb26613e7861d2ac862dc63a4d827f50c26cc604d6d",
+      "prompt_tokens": 89555,
+      "message_sha256": "220a55fc88471282942bd498cc4cc0341f13f1d83ffa392b12297c046d442e13"
+    },
+    "retrieval-use": {
+      "prompt_sha256": "a91a232770db1198270797bd92a2242a4b4cd2fef4797a95a786a4f44978b349",
+      "prompt_ids_sha256": "71cb0d910d38e12cd21130f8e0a40c6fc4177b4713b59cda717516f62438afd5",
+      "prompt_tokens": 89580,
+      "message_sha256": "4e4dfca15d307bbc6979490e3bd104f7de0c45d5ec481a6c1cc27ae568e0c995"
+    }
+  }
+}

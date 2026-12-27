@@ -1,0 +1,99 @@
+{
+  "adapter": {
+    "file": "unbiased-strata",
+    "bytes": 14336752,
+    "sha256": "32d254d1e1daf730ca352122db604e219c5e30ff78b3dae9d580ea9decf4048e",
+    "source_commit": "ded232d9141bbfbdea9f32bc2ea623da20a9c60a",
+    "llama_cpp_pin": "db1f382bb25f9cc481893105dbead09c86a52f01",
+    "build_log": {
+      "file": "adapter-v1.log",
+      "bytes": 121825,
+      "sha256": "7362ac5b9ad42018f88afde4c265b60b1e3fe6d93f359458a0a2d4e34131ee54"
+    }
+  },
+  "engine": {
+    "file": "strata-hy4",
+    "bytes": 12758496,
+    "sha256": "fb0d2fe47e86ec26b10c1d95d4342a7f919f5454faa825e989bdc347d9ef19d1",
+    "source_commit": "e923e7066983da58885acb48dae25a36236f7195",
+    "architecture": "gfx1201",
+    "package_manifest": {
+      "file": "build.json",
+      "bytes": 6987,
+      "sha256": "b1e420cf92a2e66179ed333f3dc8bd8c315e57e8bb2df0a908c30a6f8f26a0d3"
+    }
+  },
+  "inputs": [
+    {
+      "file": "Hy4-Flash-Engram-Q8.strata",
+      "bytes": 67584905216,
+      "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+      "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+      "verified_at": "2026-12-27T00:17:27+01:00",
+      "device": 66305,
+      "inode": 71565315,
+      "mode": "0o400",
+      "mtime_ns": 1798327011152058213,
+      "ctime_ns": 1798327047821174194
+    },
+    {
+      "file": "Hy4-Flash-SQ-64.strata",
+      "bytes": 62030467072,
+      "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+      "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+      "verified_at": "2026-12-27T00:06:13+01:00",
+      "device": 66305,
+      "inode": 71565314,
+      "mode": "0o400",
+      "mtime_ns": 1798326339314940294,
+      "ctime_ns": 1798326373330046022
+    }
+  ],
+  "tokenizer_template": {
+    "tokenizer": {
+      "file": "tokenizer_json.txt",
+      "bytes": 9359191,
+      "sha256": "2e3f3d22065c2be5765ce99ab2410411ae338b32ce809ea20dcdb61d00198e83"
+    },
+    "chat_template": {
+      "file": "chat_template.txt",
+      "bytes": 17250,
+      "sha256": "63ddd5de294df36f10c8f2c8e5f7b2a9dc2011c8481335422f04554256aee4ad"
+    },
+    "adapter_chat_template_sha256": "0a712d404c35a867804f0bdd7d0b346ed3d54e9590b633750812131db5f02318"
+  },
+  "platform": {
+    "os": "Fedora release 44 (Forty Four)",
+    "kernel": "7.3.9-200.fc44.x86_64",
+    "gpu": "Radeon AI PRO R9700",
+    "architecture": "gfx1201",
+    "pci": "0000:03:00.0",
+    "rocr_uuid": "GPU-26508202313fa2ac",
+    "rocr_source": "f999715d0b28afdb4e9c3eb31317ff7789be54c9"
+  },
+  "libraries": {
+    "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib/libhsa-runtime64.so.1.18.0": "63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca",
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd",
+    "/usr/lib64/libamd_comgr.so.3.0": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c"
+  },
+  "acquisition": {
+    "source": "https://huggingface.co/strata-engine/Hy4-Flash-Strata/tree/995bac227ab7e0d221772be641e2b5954a9fac06",
+    "license": {
+      "name": "Tencent Hy License v1.0",
+      "url": "https://huggingface.co/tencent/Hy4-flash/blob/d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959/LICENSE",
+      "sha256": "52755a6786f2f4b83b48cd7246aa9e34f7aac98563e4e60808ab02390799fdbd"
+    },
+    "receipt_sha256": "db68b44eab1d63c9fbcb52b7090797b8237459bd7e9129c1967e1e387daa0195"
+  }
+}

@@ -244,7 +244,7 @@ class Server(Attempt):
         prompt = self.post("/apply-template", body)["prompt"]
         return prompt, self.post("/tokenize", {"content": prompt, "add_special": True, "parse_special": True})["tokens"]
 
-    def chat(self, body, cancel_after=None):
+    def chat(self, body, cancel_after=None, on_line=None):
         """One streamed request: the message, the engine's own timings and what the client saw."""
         body = {**body, "stream": True, "stream_options": {"include_usage": True}}
         start, first, last, usage, timings, finish, pieces = time.monotonic(), None, None, None, None, None, 0
@@ -256,6 +256,8 @@ class Server(Attempt):
             raise RuntimeError(f"HTTP {error.code}: {error.read().decode(errors='replace')}") from error
         with response:
             for line in response:
+                if on_line is not None:
+                    on_line(line)
                 if not line.startswith(b"data: ") or line.strip() == b"data: [DONE]":
                     continue
                 event = json.loads(line[6:])
@@ -421,7 +423,7 @@ def scored(args):
         server.finish()
 
 
-def long_context(args):
+def long_context(args, frozen=None):
     """The frozen retrieval fixture at one context size, graded without prompt cache, then timed with it."""
     fixture = fixtures.load_long_context_fixture()
     request = {k: v for k, v in fixture["request"].items() if k not in ("method", "stream", "cache_prompt")}
@@ -437,7 +439,10 @@ def long_context(args):
                 return count * 40
             return max(len(server.render(body(text))[1]) for text in fixtures.rendered_prompts(fixture, count).values())
 
-        count, longest = fixtures.fit_record_count(fixture, args.ctx, tokens)
+        if frozen is None:
+            count, longest = fixtures.fit_record_count(fixture, args.ctx, tokens)
+        else:
+            count, longest = frozen["prefix_record_count"], frozen["longest_prompt_tokens"]
         texts = fixtures.rendered_prompts(fixture, count)
         server.record.update(prefix_record_count=count, longest_prompt_tokens=longest, occupancy=longest / args.ctx,
                              fixture_fit_seconds=round(time.monotonic() - server.start - server.record["startup_seconds"], 1))
@@ -452,9 +457,11 @@ def long_context(args):
                 if args.replay and not cached and results:
                     break
                 prompt, ids = server.render(body(texts[query["name"]]))
+                identity = {"prompt_sha256": digest(prompt), "prompt_ids_sha256": digest(",".join(map(str, ids))), "prompt_tokens": len(ids)}
+                if frozen is not None and any(identity[key] != frozen["requests"][query["name"]][key] for key in identity):
+                    raise RuntimeError("long timing prompt differs from freeze")
                 result = server.chat({**body(texts[query["name"]]), "cache_prompt": cached})
-                result.update(name=query["name"], expected=query["answer"], prompt_sha256=digest(prompt),
-                              prompt_ids_sha256=digest(",".join(map(str, ids))), prompt_tokens=len(ids),
+                result.update(name=query["name"], expected=query["answer"], **identity,
                               correct=result["message"]["content"].strip() == query["answer"])
                 results.append(result)
                 if not result["correct"]:
@@ -467,7 +474,7 @@ def long_context(args):
             raise RuntimeError("wrong answers: " + "; ".join(wrong))
 
 
-def coding(args):
+def coding(args, run_harness=subprocess.run):
     """One frozen coding task through the unchanged acceptance harness, which runs its agent in a rootless Podman container."""
     workload = fixtures.load_manifest()["workload"]
     if args.task in workload["hard_tasks"] and args.seed is None:
@@ -495,7 +502,7 @@ def coding(args):
                        "PATH": f"{Path(__file__).resolve().parent / 'docker-shim'}:/usr/bin:/bin", "TMUX_TMPDIR": str(work),
                        "THINKING": "high", "TIMEOUT_S": str(limit - (3600 if args.task in workload["hard_tasks"] else 120)), **settings}
         try:
-            harness = subprocess.run([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=limit)
+            harness = run_harness([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=limit)
         finally:
             subprocess.run(["tmux", "kill-server"], env=environment, capture_output=True)
             server.record["containers"] = containers.read_text().splitlines() if containers.exists() else []
