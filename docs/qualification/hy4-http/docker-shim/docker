@@ -5,7 +5,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 shim=$here/../../qwen4-hip-control/docker-shim/docker
 [[ $1 == run ]] || exec "$shim" "$@"
 shift
-args=(--cgroup-parent "$HY4_CODING_SLICE")
+private=$(mktemp -d "$(dirname "$GRADING_LOG")/container.XXXXXX")
+mkdir "$private/tmp"
+args=(--cgroup-parent "$HY4_CODING_SLICE" --read-only --read-only-tmpfs=false
+      -v "$private/tmp:/tmp" --log-opt "path=$private/container.log")
 if [[ $1 == -d ]]; then
     flag=${*: -2:1}
     [[ $flag == -c ]] || exit 125

@@ -27,7 +27,9 @@ id=$(docker run -d --name "$name" --add-host=host.docker.internal:host-gateway -
     --entrypoint /bin/bash us2-acceptance:0.85.1 -c 'set -e; test "$(wc -l </proc/net/route)" = 1;
     test "$(curl -fsS --max-time 8 "http://host.docker.internal:$HY4_CODING_PORT/sentinel")" = redrock-local-only;
     grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/self/status;
-    grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/self/status; echo agent-isolated; sleep 2')
+    grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/self/status;
+    if touch /home/node/outside-scratch 2>/dev/null; then exit 1; fi;
+    touch /tmp/inside-scratch; pi --version; echo agent-isolated; sleep 2')
 pid=$(podman inspect -f '{{.State.Pid}}' "$id")
 grep -F "$HY4_CODING_SLICE/" "/proc/$pid/cgroup"
 group=$(systemctl --user show -P ControlGroup "$HY4_CODING_SLICE")
@@ -35,6 +37,7 @@ test "$(cat "/sys/fs/cgroup$group/memory.max")" = 77309411328
 test "$(cat "/sys/fs/cgroup$group/memory.swap.max")" = 0
 test "$(timeout 15 docker wait "$id")" = 0
 docker logs "$id"
+test "$(find "$work" -name inside-scratch -type f | wc -l)" = 1
 # shellcheck disable=SC2016 # Expanded inside the container.
 docker run --rm --entrypoint /bin/bash us2-acceptance:0.85.1 -c 'set -e; test "$(wc -l </proc/net/route)" = 1;
     test ! -S /hy4.sock; grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/self/status;
