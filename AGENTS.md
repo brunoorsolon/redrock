@@ -2,7 +2,7 @@
 
 For roadmap planning, selecting a delivery specification or deciding which host can validate a change, start at [the roadmap](docs/roadmap/README.md). Check the linked GitHub issues for the approved scope and live blockers.
 
-Before planning or running a hardware check, apply [desktop GPU and disk admission](docs/roadmap/evidence.md#desktop-gpu-and-disk-admission).
+When planning, running, reviewing or resuming hardware work, apply [hardware delivery and review](docs/roadmap/evidence.md#hardware-delivery-and-review) and [desktop GPU and disk admission](docs/roadmap/evidence.md#desktop-gpu-and-disk-admission).
 
 ## Current host platform
 
