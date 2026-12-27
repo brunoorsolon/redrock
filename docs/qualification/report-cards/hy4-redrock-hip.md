@@ -120,7 +120,7 @@ No formal T1 or T2 grade. The [#40 exact-weight diagnostics](../hy4-native-candi
 | Host and GPU | Fedora 44, running kernel `7.3.9-200.fc44.x86_64`, Ryzen 7 9800X3D, Radeon AI PRO R9700 `gfx1201` on PCI `0000:03:00.0`, ROCr UUID `GPU-26508202313fa2ac`, NVMe |
 | Placement | 52 GB decimal host CPU expert tier, 9 GiB GPU expert arena, 4,096-token chunks, device FP16 KV/IndexPool, on-demand direct Engram I/O, one text request at a time; drafting off |
 | Settings | Reasoning `high`, temperature 0.6, top-k 20, top-p 0.95, min-p 0, no repeat penalty. Seeds 7/8/9 at 98,304; seed 7 at larger rungs. Retrievals start fresh |
-| Limits | 25 GiB candidate/28 GiB whole card, conservative 24 GiB whole-card trip after initial attempt, 60 GiB host model tier, 72 GiB group including file cache, no group swap, at least 16 GiB MemAvailable, ≤60 min ordinary/≤90 min standard coding; separate hard jobs bound by the protocol and mission deadline |
+| Limits | 25 GiB candidate/28 GiB whole card, whole-card monitoring trip at 25 GiB for the failed startup and first three successful 262,144-token probes, then 24 GiB, 60 GiB host model tier, 72 GiB group including file cache, no group swap, at least 16 GiB MemAvailable, ≤60 min ordinary/≤90 min standard coding; separate hard jobs bound by the protocol and mission deadline |
 | Grading image | `b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340` (matches #32; verified at every invocation) |
 | Date | 2026-12-27 |
 
