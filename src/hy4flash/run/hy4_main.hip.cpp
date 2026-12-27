@@ -557,14 +557,18 @@ int main(int argc, char** argv) {
         std::ifstream f(tok_path);
         long v;
 #ifdef HY4_R9700_HIP
-        while (f >> v) {
+        while ((f >> std::ws) && !f.eof()) {
+            if (!(f >> v)) {
+                fprintf(stderr, "Invalid Hy4 token file\n");
+                return 2;
+            }
             if (v < 0 || v >= 120832 || tok.size() >= 1048576) {
                 fprintf(stderr, "Token IDs or prompt length are outside the model limits\n");
                 return 2;
             }
             tok.push_back((int32_t)v);
         }
-        if (!f.eof() || tok.empty() || (max_ctx == 0 && (int64_t)tok.size() + gen + 16 > 1048576) ||
+        if (f.bad() || !f.eof() || tok.empty() || (max_ctx == 0 && (int64_t)tok.size() + gen + 16 > 1048576) ||
             (max_ctx > 0 && (int64_t)tok.size() + gen >= max_ctx)) {
             fprintf(stderr, "Invalid Hy4 token file or context length\n");
             return 2;
