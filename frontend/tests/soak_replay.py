@@ -3,6 +3,7 @@
 
 import argparse
 import json
+from collections import deque
 from math import isfinite
 from pathlib import Path
 
@@ -165,7 +166,8 @@ def _replay(rows, verify_cycle, report):
              and count(observation["scratch_bytes"]) < limits["scratch_bytes"], "host or scratch limit violated")
 
     pair = adapter = launch = sample = start = end = pending = None
-    exchanges, idle = [], []
+    exchanges = []
+    idle_spans, idle = deque(), deque()
     cycle = None
     done = -1
     occupancy = workload_time = None
@@ -184,30 +186,42 @@ def _replay(rows, verify_cycle, report):
                 report["sample_gaps"].append({"previous_at_ns": previous, "at_ns": stamp, "gap_ns": length})
             raise ValueError("telemetry gap exceeds frozen limit")
 
-    def compare_idle(boundary, *, finish=True):
+    def compare_idle():
         nonlocal verified_idle_at
-        observations = [item for item in idle if item["collected_through_ns"] <= boundary]
-        for trend in observations:
-            resources = trend["resources"]
-            if report["baseline"] is None:
-                report["baseline"] = trend
-            baseline = report["baseline"]
-            need(occupancy == baseline["occupancy"], "idle occupancy differs from frozen baseline")
-            deltas = {role: {key: resources[role][key] - baseline["resources"][role][key] for key in GROWTH}
-                      for role in ("adapter", "engine")}
-            report["idle_trend"].append({**trend, "growth": deltas})
-            for role, counters in deltas.items():
-                for key, delta in counters.items():
-                    need(delta <= growth[key], f"idle growth exceeds frozen tolerance: {role} {key}")
-            verified_idle_at = trend["at_ns"]
-            report["verified_progress_ns"] = verified_idle_at - start
-        if finish:
+        while idle_spans:
+            lower, upper, number, tokens = idle_spans[0]
+            while idle and idle[0]["at_ns"] < lower:
+                idle.popleft()
+            # Keep the latest sample provisional while a controller boundary could still overlap it.
+            while idle and (idle[0]["at_ns"] < sample["at_ns"] if upper is None
+                            else idle[0]["collected_through_ns"] <= upper):
+                trend = {**idle.popleft(), "cycle": number, "occupancy": tokens}
+                resources = trend["resources"]
+                if report["baseline"] is None:
+                    report["baseline"] = trend
+                baseline = report["baseline"]
+                need(tokens == baseline["occupancy"], "idle occupancy differs from frozen baseline")
+                deltas = {role: {key: resources[role][key] - baseline["resources"][role][key] for key in GROWTH}
+                          for role in ("adapter", "engine")}
+                report["idle_trend"].append({**trend, "growth": deltas})
+                for role, counters in deltas.items():
+                    for key, delta in counters.items():
+                        need(delta <= growth[key], f"idle growth exceeds frozen tolerance: {role} {key}")
+                verified_idle_at = trend["at_ns"]
+                report["verified_progress_ns"] = verified_idle_at - start
+            # Samples cannot overlap each other: only the watchdog can retire a closed span.
+            if upper is None or sample["at_ns"] < upper:
+                return
             need(verified_idle_at is not None, "missing comparable idle telemetry")
-            gap(verified_idle_at, boundary)
+            gap(verified_idle_at, upper)
             verified_idle_at = None
-            idle.clear()
-        else:
-            del idle[:len(observations)]
+            idle_spans.popleft()
+        idle.clear()
+
+    def close_idle(boundary):
+        lower, _, number, tokens = idle_spans[-1]
+        idle_spans[-1] = (lower, boundary, number, tokens)
+        compare_idle()
 
     for row in records:
         finite(row)
@@ -255,7 +269,7 @@ def _replay(rows, verify_cycle, report):
             peak = count(row["sampled_scope_rss_peak_bytes"])
             need(peak == max(rss_peak, rss), "invalid scope RSS peak")
             rss_peak = peak
-            if end is None:
+            if end is None or through <= end:
                 report["resource_peaks"]["scope_rss_bytes"] = peak
             if guarded and (kernel_guards or pair is not None):
                 peak = count(row["cgroup_peak_bytes"])
@@ -265,7 +279,7 @@ def _replay(rows, verify_cycle, report):
                      "cgroup memory/no-swap limit violated")
                 need(peak >= group_peak, "cgroup peak went backwards")
                 group_peak = peak
-                if end is None:
+                if end is None or through <= end:
                     report["resource_peaks"]["cgroup_peak_bytes"] = group_peak
             else:
                 need(row["cgroup_peak_bytes"] is None, "unexpected cgroup evidence")
@@ -275,14 +289,13 @@ def _replay(rows, verify_cycle, report):
                     need(all(resources[role][key] >= last_sample[role][key] for role in resources
                              for key in ("read_bytes", "write_bytes")), "process I/O counters went backwards")
                 last_sample = resources
-                if start is not None and end is None and cycle is None and stamp >= workload_time:
-                    compare_idle(stamp, finish=False)
-                    idle.append({"at_ns": stamp, "collected_through_ns": through, "cycle": done,
-                                 "occupancy": occupancy, "resources": resources,
+                if idle_spans:
+                    idle.append({"at_ns": stamp, "collected_through_ns": through, "resources": resources,
                                  "scope_rss_bytes": rss, "cgroup_peak_bytes": row["cgroup_peak_bytes"],
                                  "cgroup_io_stat": row.get("cgroup_io_stat")})
+                    compare_idle()
         elif event == "window-sealed":
-            need(end is not None and not report["window_complete"] and sample["at_ns"] >= end
+            need(end is not None and not idle_spans and not report["window_complete"] and sample["at_ns"] >= end
                  and row["sample_at_ns"] == sample["at_ns"] and row["identity"] == pair
                  and sample["collected_through_ns"] <= stamp and stamp - sample["at_ns"] <= max_gap,
                  "missing verified watchdog coverage after window end")
@@ -323,11 +336,12 @@ def _replay(rows, verify_cycle, report):
             elif event == "window-start":
                 need(start is None and done == 0 and cycle is None, "window does not follow one completed warm-up")
                 start = stamp
+                idle_spans.append((stamp, None, done, occupancy))
             elif event == "cycle-start":
                 need(fixture_started and cycle is None and count(row["cycle"]) == done + 1
                      and (start is not None or done == -1), "duplicate or misplaced cycle start")
                 if start is not None:
-                    compare_idle(stamp)
+                    close_idle(stamp)
                 cycle = row["cycle"]
             elif event in {"request", "prepare-request"}:
                 need(cycle is not None and row["cycle"] == cycle and pending is None, "unexpected request")
@@ -349,9 +363,11 @@ def _replay(rows, verify_cycle, report):
                 done, cycle, occupancy = cycle, None, seen
                 report["cycles"] = done
                 exchanges.clear()
+                if start is not None:
+                    idle_spans.append((stamp, None, done, occupancy))
             elif event == "window-end":
                 need(start is not None and cycle is None and done > 0, "window ended without a complete interval")
-                compare_idle(stamp)
+                close_idle(stamp)
                 end = stamp
             else:
                 raise ValueError(f"unknown evidence event: {event}")

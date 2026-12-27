@@ -94,6 +94,67 @@ def find(rows, event, **fields):
 
 
 class ReplayTest(unittest.TestCase):
+    def test_idle_eligibility_follows_collection_not_publication(self):
+        for event, fields in (("cycle-start", {"cycle": 2}), ("window-end", {})):
+            for private, overlaps in ((110, False), (111, False), (111, True)):
+                for late in ((True,) if overlaps else (False, True)):
+                    with self.subTest(event=event, private=private, overlaps=overlaps, late=late):
+                        rows = synthetic()
+                        boundary = find(rows, event, **fields)
+                        index = rows.index(boundary)
+                        stamp = boundary["at_ns"]
+                        previous = rows[index - 1]
+                        self.assertEqual(previous["event"], "sample")
+                        for key in ("at_ns", "collected_through_ns", "recorded_at_ns"):
+                            previous[key] -= 10  # Make room for a second observation before cycle-start.
+                        observation = deepcopy(previous)
+                        observation.update(at_ns=stamp - 4, collected_through_ns=stamp + (1 if overlaps else -2),
+                                           recorded_at_ns=boundary["recorded_at_ns"] + 1 if late else stamp - 1)
+                        engine = observation["processes"][1]
+                        delta = private - engine["private_bytes"]
+                        engine["private_bytes"] = private
+                        engine["rss_bytes"] += delta
+                        observation["scope_rss_bytes"] += delta
+                        peak = max(observation["scope_rss_bytes"], observation["sampled_scope_rss_peak_bytes"])
+                        observation["sampled_scope_rss_peak_bytes"] = peak
+                        rows.insert(index + late, observation)
+                        for sample in (r for r in rows[index + 2:] if r["event"] == "sample"):
+                            sample["sampled_scope_rss_peak_bytes"] = max(sample["sampled_scope_rss_peak_bytes"], peak)
+                        report = replay(rows, verify_cycle=verify_synthetic)
+                        start = find(rows, "window-start")["at_ns"]
+                        trends = [item for item in report["idle_trend"] if item["at_ns"] == observation["at_ns"]]
+                        if private == 111 and not overlaps:
+                            self.assertFalse(report["window_complete"], report)
+                            self.assertEqual(report["duration_ns"], 0)
+                            self.assertEqual(report["failures"], ["idle growth exceeds frozen tolerance: engine private_bytes"])
+                            self.assertLess(report["verified_progress_ns"], observation["at_ns"] - start)
+                            self.assertEqual(report["post_window"]["failures"], [])
+                        else:
+                            self.assertTrue(report["passed"], report["failures"])
+                        if overlaps:
+                            self.assertEqual(trends, [])
+                        else:
+                            self.assertEqual([item["cycle"] for item in trends], [1 if event == "cycle-start" else 10])
+
+    def test_only_final_idle_sample_can_arrive_after_window_end(self):
+        rows = synthetic()
+        end = find(rows, "window-end")
+        index = rows.index(end)
+        last_idle = rows.pop(index - 1)
+        last_idle["recorded_at_ns"] = end["recorded_at_ns"] + 1
+        rows.insert(index, last_idle)
+        unsealed = replay(rows[:index + 1], verify_cycle=verify_synthetic)
+        self.assertFalse(unsealed["passed"])
+        self.assertEqual(unsealed["failures"], ["missing watchdog coverage after window end"])
+        self.assertEqual(unsealed["duration_ns"], 0)
+        report = replay(rows, verify_cycle=verify_synthetic)
+        self.assertTrue(report["passed"], report["failures"])
+        self.assertEqual(report["idle_trend"][-1]["at_ns"], last_idle["at_ns"])
+        last_idle["collected_through_ns"] = end["at_ns"] + 1
+        report = replay(rows, verify_cycle=verify_synthetic)
+        self.assertFalse(report["window_complete"])
+        self.assertEqual(report["failures"], ["missing comparable idle telemetry"])
+
     def test_gate_and_corruption(self):
         valid = synthetic()
         report = replay(valid, verify_cycle=verify_synthetic)
