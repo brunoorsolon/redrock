@@ -1,6 +1,6 @@
 # Redrock
 
-Contents: [Status](#status-and-targets) · [Releases](#releases-and-updates) · [Preparation](#prepare-explicitly) · [Build](#build-a-new-candidate) · [Serving](#serving-boundary) · [Conversion](#optional-model-preparation) · [Checks](#checks-and-next-qualification) · [Credits](#credits-and-licenses).
+Contents: [Status](#status-and-targets) · [Roadmap and specifications](docs/roadmap/README.md) · [Releases](#releases-and-updates) · [Preparation](#prepare-explicitly) · [Build](#build-a-new-candidate) · [Serving](#serving-boundary) · [Conversion](#optional-model-preparation) · [Checks](#checks-and-next-qualification) · [Credits](#credits-and-licenses).
 
 **A minimal, reproducible Strata-family inference-engine distribution for AMD and NVIDIA.** Redrock adapts existing engines; it does not claim to have invented them. It is independent of any model manager or serving consumer, and is not a chat application.
 

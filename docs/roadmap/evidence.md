@@ -1,0 +1,33 @@
+# Where can the RTX 3080 substitute for the R9700?
+
+[Roadmap](README.md) · Use the spare machine for development, controls and dedicated CUDA measurements. **Move work between hosts, not results between scorecards.** A passing CUDA test cannot establish HIP performance or correct execution on AMD hardware.
+
+## Choose a host
+
+| Work | What the 20 GB RTX 3080 host (z20) can establish | What still requires the target |
+|---|---|---|
+| CPU checks | Source audits, fixture identity, deterministic replay, parser tests, fake-engine HTTP tests, card regeneration and builds with a compatible pinned toolchain | Device dispatch, actual model output and loaded runtime |
+| [A · Endurance](A-reliability.md) | Fault-injection harness and a real Qwen4 CUDA soak | A separate persistent process on each claimed HIP configuration |
+| [B · Prefix reuse](B-prefix.md) | Trace analysis, request lifecycle, Qwen4 control and opt-out tests | Hy4 state restoration, memory cost and latency on the R9700 |
+| [C · Hy4.1](C-hy41.md) | Inspect artifacts, formats and templates; small CPU fixtures | R9700 reference and any native HIP candidate. The earlier Hy4 placement already peaked above 20 GiB. |
+| [D · Mistral](D-mistral.md) | A separate llama.cpp CUDA compatibility experiment if memory and backend gates pass | R9700 fit and coding assessment. MXFP4 storage alone says nothing about native kernel support. |
+| [E · Qwen4](E-qwen4.md) | **Original target for #87**; valid storage and cache comparisons on this host | A3000 runs for #65; separate SATA and NVMe decisions for #57 |
+| [F · DeepSeek](F-deepseek.md) | Layout checks, budgeting and small supported operator tests | R9700 memory and I/O evidence, HIP fallback and grouped expert comparisons |
+| [G · Concurrency](G-concurrency.md) | Protocol and failure tests; a CUDA result if the selected engine really admits overlapping requests | Every other advertised backend and device needs its own live test |
+
+## Evidence behind the split
+
+- [z20 record](../qualification/qwen4-rtx3080.md#setup): RTX 3080, 20,480 MiB, compute capability 8.6, 61.9 GiB system RAM, 512 GB SATA SSD. The recorded Qwen4 setup used 17.26 GiB whole-card at 131,072 context with 129,017 prompt tokens. This was a single-request greedy result, not a coding grade or evidence of spare room for two slots.
+- [R9700 record](../qualification/r9700-coding.md): gfx1201, roughly 30 GiB exposed VRAM, 123 GiB host RAM and NVMe. The measured Hy4 HTTP setup peaked at 22.71 GiB on the device and 55.07 GiB in its host group. A smaller CUDA placement would be a different configuration.
+- The [builder](../../tools/redrock.py) offers CUDA 86 for eligible engines including Qwen4, but selects HIP gfx1201 only for `strata-hy4` and `strata-ik2`. A retained CUDA source file or successful HIP cross-build is not a supported package or GPU result.
+- [#81](../qualification/qwen4-rtx3080.md#does-the-output-repeat-81) found inconsistent CPU reads on z20. After a memory setting change and restart, a repeated check showed zero differences and short outputs repeated. That neither proves the cause nor repairs historical references. Complete [#87](https://github.com/brunoorsolon/redrock/issues/87) before relying on the refreshed reference set.
+
+## Before measuring
+
+1. Check live host, device identity, available RAM, group limits, disk space and other users of the machine. Historical values are not reservations. Get approval for exact inputs, hardware, duration and resource limits. Keep acquisition outside builds and serving. Preserve the running kernel, installed engines, existing models, references and rollback inputs.
+2. Record artifact and companion hashes, source, patches, engine and adapter binaries, runtime, driver, template and tokenizer, context and occupied tokens, placement, sampling, seeds, draft and cache state. Verify transferred files at the destination. Use an isolated evidence directory per configuration and attempt.
+3. Budget loading, scratch, KV growth, pinned buffers, file cache and teardown. Enforce memory, storage, no-swap and time limits continuously with headroom below hard caps. Stop only the experiment’s own processes. A busy host is a deferral, not a failed model.
+4. Time one workload at a time without competing builds or I/O. For causal comparisons vary one factor, interleave matched trials and publish median and range. Separate startup, native prefill, client time to first token, sustained decode, true reuse and end-to-end task time. Report cold-advised and uncontrolled page cache honestly.
+5. Keep every failure, refusal and retry. Preserve first results under the [comparison protocol](../qualification/comparison-protocol.md). Use the highest eligible occupied coding rung first down to 98,304; smaller diagnostics require explicit approval and never qualify a coding model. Separate functional checks, stability, numerical agreement and coding quality. Existing device-specific functional tickets can have different floors.
+
+Never pool seeds, fill a missing result with another device’s run or transfer a tolerance to different weights. An explicitly approved reference from another host, as in #65, must be identified as such. If artifacts, hardware or controls differ, compare **whole setups** rather than attributing the difference to one engine.
