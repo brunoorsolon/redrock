@@ -7,7 +7,7 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 phase=${2:-core}
 q_() {
-    local mode=$1 flag=$2 label=$3 next=$3 attempt=0 path
+    local mode=$1 flag=$2 label=$3 next=$3 attempt=0 path retries=0
     shift 3
     [[ ! -e $E/stop ]] || exit 0
     while [[ -f $E/runs/$next.json ]]; do
@@ -25,8 +25,21 @@ q_() {
             return 0
         fi
     done
-    sleep 3 # let the driver's busy counter settle after the last scope exits
-    q "$mode" "$flag" "$next" "$@" </dev/null
+    while :; do
+        sleep 3 # let the driver's busy counter settle after the last scope exits
+        q "$mode" "$flag" "$next" "$@" </dev/null || true
+        path=$E/runs/$next.json
+        # Give transient idle-counter admission at most two same-case retries, under distinct labels.
+        if [[ -e $E/stop || $retries == 2 || ! -f $path ]] ||
+            ! jq -e '.outcome == "refused" and .failure == "R9700 is busy" and ((.scored // []) | length) == 0' "$path" >/dev/null; then
+            break
+        fi
+        attempt=$((attempt + 1))
+        retries=$((retries + 1))
+        next=$label-start-retry-$attempt
+        sleep 7
+        [[ ! -e $E/stop ]] || exit 0
+    done
 }
 
 probes=(retrieval-10 retrieval-50 retrieval-90 retrieval-use)
