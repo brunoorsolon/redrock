@@ -1,6 +1,6 @@
 # Report card: Hy4-Flash SQ-64/Engram-Q8 with Redrock on the R9700
 
-**No grade yet: 4 of 36 scored runs are missing.** Points so far: 76.7 of 100.
+**Grade A: 90.0 of 100 points.**
 
 - **Largest context with every long-context answer right:** 262,144 tokens, runs per question: 1
 - **Meets the 96K coding minimum:** yes (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
@@ -15,11 +15,11 @@ All at 98,304 tokens of context, with reasoning on.
 | --- | --- | ---: | ---: |
 | Coding | Fix three bugs (`bugfix`) | 3 of 3 | 10.0 of 10 |
 | Coding | Write a command-line tool (`md-toc`) | 2 of 3 | 6.7 of 10 |
-| Coding | Write an HTTP store that survives a restart (`kvstore`) | 0 of 2, 1 missing | 0.0 of 10 |
-| Coding | Find a cause that only the data shows (`investigate`) | 2 of 2, 1 missing | 6.7 of 10 |
-| Coding | Avoid the obvious fix that breaks another caller (`trap`) | 2 of 2, 1 missing | 6.7 of 10 |
-| Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 2 of 2, 1 missing | 6.7 of 10 |
-| **Coding** | | | **36.7 of 60** |
+| Coding | Write an HTTP store that survives a restart (`kvstore`) | 1 of 3 | 3.3 of 10 |
+| Coding | Find a cause that only the data shows (`investigate`) | 3 of 3 | 10.0 of 10 |
+| Coding | Avoid the obvious fix that breaks another caller (`trap`) | 3 of 3 | 10.0 of 10 |
+| Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 3 of 3 | 10.0 of 10 |
+| **Coding** | | | **50.0 of 60** |
 | Long context | Find a record near the start (`retrieval-10`) | 3 of 3 | 6.0 of 6 |
 | Long context | Find a record in the middle (`retrieval-50`) | 3 of 3 | 6.0 of 6 |
 | Long context | Find a record near the end (`retrieval-90`) | 3 of 3 | 6.0 of 6 |
@@ -29,7 +29,7 @@ All at 98,304 tokens of context, with reasoning on.
 | Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 3 of 3 | 5.0 of 5 |
 | **Tools and recovery** | | | **10.0 of 10** |
 
-Mean time and tokens of a coding run: 6 min, 5,665 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
+Mean time and tokens of a coding run: 7 min, 5,966 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
 
 ## Hard tasks
 
@@ -71,12 +71,16 @@ Only the scored size earns points. Cells show answers right out of runs.
 | `md-toc` | 98,304 | 9 | passed | 706 s | 14 / 13 | 15,025 | 17,013 |
 | `kvstore` | 98,304 | 7 | failed | 302 s | 3 / 2 | 1,117 | 2,855 |
 | `kvstore` | 98,304 | 8 | failed | 455 s | 7 / 6 | 9,207 | 10,966 |
+| `kvstore` | 98,304 | 9 | passed | 440 s | 6 / 5 | 9,624 | 11,319 |
 | `investigate` | 98,304 | 7 | passed | 600 s | 15 / 19 | 7,433 | 28,208 |
 | `investigate` | 98,304 | 8 | passed | 585 s | 13 / 17 | 5,877 | 34,353 |
+| `investigate` | 98,304 | 9 | passed | 436 s | 14 / 18 | 5,639 | 26,859 |
 | `trap` | 98,304 | 7 | passed | 298 s | 11 / 10 | 5,635 | 8,689 |
 | `trap` | 98,304 | 8 | passed | 296 s | 11 / 19 | 5,857 | 9,496 |
+| `trap` | 98,304 | 9 | passed | 624 s | 16 / 22 | 11,475 | 14,999 |
 | `long-session` | 98,304 | 7 | passed | 310 s | 12 / 11 | 1,003 | 77,783 |
 | `long-session` | 98,304 | 8 | passed | 352 s | 8 / 13 | 1,786 | 78,130 |
+| `long-session` | 98,304 | 9 | passed | 249 s | 9 / 12 | 1,338 | 77,598 |
 
 ## Everything that did not pass
 

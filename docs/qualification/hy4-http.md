@@ -1,6 +1,6 @@
 # Hy4-Flash on the R9700 through Redrock HTTP (#42)
 
-**Status: 96K coding minimum demonstrated; report card in progress.** The standalone HIP engine of [#40](hy4-native-candidate.md) is serving the released SQ-64/Engram-Q8 pair through `unbiased-strata`. All four occupied high-reasoning questions passed at 98,304 for seeds 7 and 8; all four also passed once at 262,144, 196,608 and 131,072 (seed 7). The observed interface and context checks meet the minimum, but do not confer an overall grade with missing runs or determine support outside this configuration. See the [run freeze](hy4-http/frozen-plan.md), [exact identity](hy4-http/identity.json), and [report card](report-cards/hy4-redrock-hip.md).
+**Status: qualified for this configuration, grade A (90.0/100).** The standalone HIP engine of [#40](hy4-native-candidate.md) serves the released SQ-64/Engram-Q8 pair through `unbiased-strata`. The real HTTP interface checks and 96K coding minimum passed. All four occupied high-reasoning questions passed in all three seeds at 98,304, and once at each of 262,144, 196,608 and 131,072 (seed 7). The qualification does not cover other models, devices, kernels, concurrent requests, images or drafting. See the [run freeze](hy4-http/frozen-plan.md), [exact identity](hy4-http/identity.json), and [report card](report-cards/hy4-redrock-hip.md).
 
 ## Setup and controls
 
@@ -40,8 +40,9 @@ For the 262,144-token configuration, the four scored prompts generated 212, 238,
 | 262,144 | 4/4 / 4/4 | 253,392 | 838 / 307 | 302.82 / 824.73 s | 18.57 / 7.58 |
 | 196,608 | 4/4 / 4/4 | 187,860 | 867 / 320 | 216.83 / 588.00 s | 20.22 / 9.19 |
 | 131,072 | 4/4 / 4/4 | 122,340 | 897 / 329 | 136.50 / 371.61 s | 22.02 / 11.77 |
+| 98,304 | 4/4 / 4/4 | 89,554 | 912 / 342 | 98.35 / 261.73 s | 22.13 / 13.57 |
 
-Each cell compares Redrock SQ-64/Engram-Q8 first, then #32 llama.cpp Q2_K_XL. Only the first question per rung is a fresh-prefill timing comparison: llama.cpp reused the ledger on later questions, while Redrock started each probe from a new server. Report cache timings separately. The first generated token comes from the last prefill position; the engine's decode time and client sustained decode are different clocks.
+Each cell compares Redrock SQ-64/Engram-Q8 first, then #32 llama.cpp Q2_K_XL. Only the first question per rung is a fresh-prefill timing comparison (at 98,304 the control cached 11 of 89,554 tokens). llama.cpp reused the ledger on later questions, while Redrock started each probe from a new server. Report cache timings separately. The first generated token comes from the last prefill position; the engine's decode time and client sustained decode are different clocks.
 
 Across the four Redrock attempts at each rung and the corresponding #32 v2 grouped attempt, measured peaks were:
 
@@ -55,9 +56,11 @@ Host headroom at admission differed. Disk read counters cover the whole measured
 
 ## Coding tasks
 
+All 36 scored first results exist: 33 passed. The six coding tasks passed 15/18 vs #32's 17/18; all 12 floor retrievals and six tool/recovery runs passed in both. The coding means were 7 minutes and 5,966 output tokens for Redrock, 8 minutes and 6,926 tokens for #32. Read these as whole-configuration observations, not a model ranking or an engine-only speed test.
+
 The first frozen `bugfix` run (seed 7, 98,304 announced context, `high`) completed in 97 s with 1,659 generated tokens, six assistant turns and 12 completed tool calls. The actual work tree changed `pkg/duration.py`, `pkg/intervals.py` and `pkg/slug.py`, added `NOTES.md`, and left `tests/test_pkg.py` byte-identical (`946d4c0261b55e75bcd7b34818dc38666e254ea8dea8f78059f28b52f5a73ed8`). The pinned grader returned six passing tests. The untouched seed failed all six when run independently through the same judge. The matching #32 v2 seed passed in 121 s and generated 1,950 tokens. See the [report card](report-cards/hy4-redrock-hip.md) for all graded runs; one task pass is not the final grade.
 
-The first `md-toc` and `kvstore` runs (seed 7) failed: the initial transport wrapper made Pi a child of the launcher rather than PID 1, and the unchanged tool watchdog terminated both Pi and the relay at about 300 s. The requests started, so those two results are counted failures, not replaced or voided. Return Pi to PID 1 and exempt only its dedicated relay from the tool watchdog; the 300-second timeout still applies to tool children. The retained isolation test covers both the relay exemption and the selection of an aged tool child. Seed 8 `md-toc` passed all four hidden and nine own tests after 767 s. Seed 8 `kvstore` finished, but its program returned 413 before draining an oversized upload, which produced a broken pipe in the unchanged judge. It is a counted coding failure, distinct from the old watchdog and the adapter itself; #32 reported the same underlying program defect on its seed 9.
+The first `md-toc` and `kvstore` runs (seed 7) failed: the initial transport wrapper made Pi a child of the launcher rather than PID 1, and the unchanged tool watchdog terminated both Pi and the relay at about 300 s. The requests started, so those two results are counted failures, not replaced or voided. Return Pi to PID 1 and exempt only its dedicated relay from the tool watchdog; the 300-second timeout still applies to tool children. The retained isolation test covers both the relay exemption and the selection of an aged tool child. Seed 8 `md-toc` passed all four hidden and nine own tests after 767 s. Seed 8 `kvstore` finished, but its program returned 413 before draining an oversized upload, which produced a broken pipe in the unchanged judge. It is a counted coding failure, distinct from the old watchdog and the adapter itself; #32 reported the same underlying program defect on its seed 9. The corrected transport completed each later long run; seed 9 `kvstore` passed the unchanged judge. None of the three failures was removed from the grade.
 
 ## Comparison boundaries
 
