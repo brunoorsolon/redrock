@@ -244,7 +244,7 @@ class Server(Attempt):
         prompt = self.post("/apply-template", body)["prompt"]
         return prompt, self.post("/tokenize", {"content": prompt, "add_special": True, "parse_special": True})["tokens"]
 
-    def chat(self, body, cancel_after=None):
+    def chat(self, body, cancel_after=None, on_line=None):
         """One streamed request: the message, the engine's own timings and what the client saw."""
         body = {**body, "stream": True, "stream_options": {"include_usage": True}}
         start, first, last, usage, timings, finish, pieces = time.monotonic(), None, None, None, None, None, 0
@@ -256,6 +256,8 @@ class Server(Attempt):
             raise RuntimeError(f"HTTP {error.code}: {error.read().decode(errors='replace')}") from error
         with response:
             for line in response:
+                if on_line is not None:
+                    on_line(line)
                 if not line.startswith(b"data: ") or line.strip() == b"data: [DONE]":
                     continue
                 event = json.loads(line[6:])
@@ -467,7 +469,7 @@ def long_context(args):
             raise RuntimeError("wrong answers: " + "; ".join(wrong))
 
 
-def coding(args):
+def coding(args, run_harness=subprocess.run):
     """One frozen coding task through the unchanged acceptance harness, which runs its agent in a rootless Podman container."""
     workload = fixtures.load_manifest()["workload"]
     if args.task in workload["hard_tasks"] and args.seed is None:
@@ -495,7 +497,7 @@ def coding(args):
                        "PATH": f"{Path(__file__).resolve().parent / 'docker-shim'}:/usr/bin:/bin", "TMUX_TMPDIR": str(work),
                        "THINKING": "high", "TIMEOUT_S": str(limit - (3600 if args.task in workload["hard_tasks"] else 120)), **settings}
         try:
-            harness = subprocess.run([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=limit)
+            harness = run_harness([work / "run-task.sh", ALIAS, args.task], env=environment, capture_output=True, text=True, timeout=limit)
         finally:
             subprocess.run(["tmux", "kill-server"], env=environment, capture_output=True)
             server.record["containers"] = containers.read_text().splitlines() if containers.exists() else []

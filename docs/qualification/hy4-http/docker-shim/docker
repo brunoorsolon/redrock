@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Use the #43 image-pin shim, but keep the agent and judge in the capped attempt slice with no network route.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+shim=$here/../../qwen4-hip-control/docker-shim/docker
+[[ $1 == run ]] || exec "$shim" "$@"
+shift
+args=(--cgroup-parent "$HY4_CODING_SLICE")
+if [[ $1 == -d ]]; then
+    [[ ${@: -2:1} == -c ]] || exit 125
+    entry='python3 /hy4-bridge.py "$HY4_CODING_PORT" & p=$!; trap "kill $p 2>/dev/null || true" EXIT;
+           for i in {1..20}; do (echo > /dev/tcp/127.0.0.1/$HY4_CODING_PORT) 2>/dev/null && break; sleep .1; done; '
+    args+=(-e "HY4_CODING_PORT=$HY4_CODING_PORT" -v "$here/bridge.py:/hy4-bridge.py:ro" -v "$HY4_CODING_SOCKET:/hy4.sock:ro" --memory-swap 2g)
+    set -- "${@:1:$#-1}" "$entry${@: -1}"
+else
+    args+=(--network none)
+fi
+for arg in "$@"; do
+    case $arg in
+        bridge) arg=none ;;
+        --add-host=host.docker.internal:host-gateway) arg=--add-host=host.docker.internal:127.0.0.1 ;;
+    esac
+    args+=("$arg")
+done
+exec "$shim" run "${args[@]}"

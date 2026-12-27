@@ -6,16 +6,21 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import socket
+import stat
 import subprocess
 import sys
 import time
 
 QUAL = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(QUAL / "qwen4-hip-control"))
+import run  # noqa: E402
+
+add_common = run.add_common
 spec = importlib.util.spec_from_file_location("qwen4_http", QUAL / "qwen4-http/run.py")
 http = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(http)
-run = http.run
 require = http.require
 run.ISSUE, run.ALIAS, run.ATTEMPT_SECONDS = 42, "hy4", 3540
 # Bound candidate VRAM conservatively by limiting the whole device to the lower cap.
@@ -41,26 +46,44 @@ class Server(http.Server):
         self.engram = args.model.with_name("Hy4-Flash-Engram-Q8.strata")
         self.gtt_baseline = None
         self.samples = None
+        self.requests = 0
+        self.slice = None
+        self.slice_started = False
         cache = 0 if self.fixture or args.mode == "cold" or getattr(args, "no_reuse", False) else 1
         engine = args.fit_engine if self.fixture else args.bin / "strata-hy4"
         run.Attempt.__init__(self, args, label, [
             args.bin / "unbiased-strata", "--engine", engine, "-m", args.model,
-            "--host", "127.0.0.1", "--port", self.port, "--alias", run.ALIAS, "--jinja",
+            "--host", "127.0.0.1", "--port", self.port, "--alias", run.ALIAS, "--jinja", "--min-p", "0", "--repeat-penalty", "1",
             "--", "--engram", self.engram, "--ctx", ctx, "--chunk", CHUNK,
             "--draft", "off", "--session-reuse", cache,
         ], env={**PLACEMENT, "HY4_EXPERT_VRAM_GB": str(args.expert_vram), "LD_LIBRARY_PATH": str(args.rocr)},
             gpu=not self.fixture, **options)
         self.peak.update(swap=0, host_model_proxy=0)
-        self.record.update(context=ctx, session_reuse=bool(cache), fixture_only=self.fixture)
+        self.record.update(context=ctx, session_reuse=bool(cache), fixture_only=self.fixture,
+                           runner_sha256=run.digest(Path(__file__).read_bytes()), shared_runner_sha256=run.digest(Path(run.__file__).read_bytes()))
         self.record["limits"].update(device_authorized=28 * run.GIB, host_model_tiers=60 * run.GIB,
                                      available_start_floor=75 * run.GIB, deadline=args.deadline)
+        if args.expected_seconds:
+            self.record["deadline_admission_estimate_seconds"] = args.expected_seconds
+        if args.mode == "coding":
+            self.slice = self.unit.removesuffix(".scope").replace("-", "") + ".slice"
+            self.command.insert(4, f"--slice={self.slice}")
 
     def __enter__(self):
         try:
+            pin = Path(__file__).with_name("identity.json").read_bytes()
+            identity = json.loads(pin)
+            self.record["identity_sha256"] = run.digest(pin)
+            require(run.fixtures.sha256_file(self.args.bin / "unbiased-strata") == identity["adapter"]["sha256"], "adapter binary differs from freeze")
             if not self.fixture:
-                require(int(time.time()) + self.seconds + 60 < self.args.deadline, "insufficient time before mission deadline")
+                require(int(time.time()) + (self.args.expected_seconds or self.seconds) + 60 < self.args.deadline,
+                        "insufficient time before mission deadline")
+                require(run.fixtures.sha256_file(self.args.bin / "strata-hy4") == identity["engine"]["sha256"], "engine binary differs from freeze")
+                rocr = self.args.rocr / "libhsa-runtime64.so.1"
+                require(run.fixtures.sha256_file(rocr) == identity["libraries"].get(str(rocr.resolve())), "selected ROCr differs from freeze")
                 require(self.args.model.stat().st_size == 62030467072 and self.engram.stat().st_size == 67584905216,
                         "not the verified native input pair")
+                self.check_scratch()
                 require(run.available() >= 75 * run.GIB, "below 75 GiB start headroom")
                 require(int((self.gpu.path / "gpu_busy_percent").read_text()) == 0, "R9700 is busy")
                 self.gtt_baseline = self.gpu.used("gtt")
@@ -76,13 +99,42 @@ class Server(http.Server):
             self.log_path.write_text(f"not started: {error}\n")
             self.save()
             raise
+        if self.slice:
+            try:
+                subprocess.run(["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+                                "org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))",
+                                self.slice, "fail", "2", "MemoryMax", "t", str(run.MEMORY_CAP), "MemorySwapMax", "t", "0", "0"],
+                               check=True, stdout=subprocess.DEVNULL, timeout=5)
+                self.slice_started = True
+                self.record["coding_slice"] = self.slice
+                self.args.slice, self.args.port = self.slice, self.port
+                return super().__enter__()
+            except BaseException as error:
+                if not (self.args.out / f"{self.label}.json").exists():
+                    self.record.update(outcome="failed", failure_stage="isolation", failure=f"coding slice: {error}")
+                    self.log_path.touch()
+                    self.save()
+                raise
         return super().__enter__()
+
+    def stop_slice(self):
+        if self.slice_started:
+            subprocess.run(["systemctl", "--user", "stop", self.slice], capture_output=True, timeout=15, check=True)
+
+    def kill(self, sig):
+        super().kill(sig)
+        if self.slice:
+            subprocess.run(["systemctl", "--user", "stop", "--no-block", self.slice], capture_output=True, timeout=5)
 
     def processes(self):
         data = super().processes()
-        require(int((self.cgroup / "memory.max").read_text()) == run.MEMORY_CAP, "cgroup memory cap missing")
-        data["swap"] = int((self.cgroup / "memory.swap.current").read_text())
-        require(int((self.cgroup / "memory.swap.max").read_text()) == 0 and not data["swap"], "cgroup swap detected or not disabled")
+        group = self.cgroup.parent if self.slice else self.cgroup
+        if self.slice:
+            require(group.name == self.slice, "coding processes lack their shared resource slice")
+            data["cgroup_memory"] = int((group / "memory.peak").read_text())
+        require(int((group / "memory.max").read_text()) == run.MEMORY_CAP, "cgroup memory cap missing")
+        data["swap"] = int((group / "memory.swap.current").read_text())
+        require(int((group / "memory.swap.max").read_text()) == 0 and not data["swap"], "cgroup swap detected or not disabled")
         if not self.fixture:
             data["host_model_proxy"] = data["process_rss"] + max(0, self.gpu.used("gtt") - self.gtt_baseline)
             require(data["host_model_proxy"] <= 60 * run.GIB, "host model-tier RSS+GTT bound exceeded")
@@ -98,11 +150,77 @@ class Server(http.Server):
         self.record["build_info"] = props["build_info"]
         return self
 
+    def chat(self, body, cancel_after=None):
+        self.requests += 1
+        raw = self.args.out / f"{self.label}.stream-{self.requests}.sse"
+        with raw.open("xb", buffering=0) as stream:
+            return super().chat({**body, "return_progress": True}, cancel_after, on_line=stream.write)
+
+    def enforce(self):
+        columns = ("device_vram", "device_gtt", "available", "cgroup_memory", "process_rss", "host_model_proxy", "disk_read", "swap")
+        with (self.args.out / f"{self.label}.samples.tsv").open("x", buffering=1) as log:
+            log.write("elapsed_s\t" + "\t".join(columns) + "\n")
+            previous = 0.0
+            while not self.stopped.is_set() and self.process.poll() is None:
+                elapsed = time.monotonic() - self.start
+                if self.cgroup is None:
+                    try:
+                        path = Path(f"/proc/{self.process.pid}/cgroup").read_text().strip().split("::")[-1]
+                    except FileNotFoundError:
+                        if self.process.poll() is not None:
+                            break
+                        raise
+                    if self.unit in path:
+                        self.cgroup = Path("/sys/fs/cgroup" + path)
+                    else:
+                        require(elapsed < 3, "attempt scope was not established")
+                values = {"device_vram": self.gpu.used(), "device_gtt": self.gpu.used("gtt"), "available": run.available()}
+                if self.cgroup:
+                    try:
+                        values.update(self.processes())
+                    except FileNotFoundError:
+                        if self.process.poll() is not None:
+                            break
+                        raise
+                for key in self.peak.keys() & values.keys():
+                    self.peak[key] = max(self.peak[key], values[key])
+                self.low_available = min(self.low_available, values["available"])
+                log.write(f"{elapsed:.3f}\t" + "\t".join(str(values.get(k, "")) for k in columns) + "\n")
+                require(values["device_vram"] <= run.VRAM_CAP, "device memory above 25 GiB")
+                require(values["available"] >= run.AVAILABLE_FLOOR, "available system memory below 16 GiB")
+                require(elapsed < self.seconds and time.time() < self.args.deadline - 45, "attempt deadline reached")
+                if elapsed - previous >= 15:
+                    self.check_scratch()
+                    previous = elapsed
+                self.stopped.wait(run.INTERVAL)
+
+    def check_scratch(self):
+        if self.args.scratch is not None:
+            size = subprocess.check_output(["du", "-sB1", self.args.scratch], text=True, timeout=5).split()[0]
+            require(int(size) <= 16 * run.GIB, "scratch near authorized 17 GiB ceiling")
+
     def save(self):
         peak = self.record.get("peak_bytes")
         if peak and peak["device_vram_after"] > self.baseline_vram + run.GIB // 4:
             self.record.update(outcome="failed", failure_stage="teardown", failure="VRAM did not return to baseline")
+        try:
+            self.stop_slice()
+        except subprocess.SubprocessError as error:
+            self.record.update(outcome="failed", failure_stage="teardown", failure=f"coding slice cleanup: {error}")
         super().save()
+
+
+def collect(args):
+    records = []
+    for path in sorted(args.out.glob("*.json")):
+        record = json.loads(path.read_text())
+        attachments = [path.with_suffix(".log"), *args.out.glob(f"{path.stem}.stream-*.sse"), *args.out.glob(f"{path.stem}.samples.tsv")]
+        if "harness_run" in record:
+            attachments.extend(args.out / record["harness_run"] / name for name in ("pi.jsonl", "judge.json", "meta.json"))
+        record["evidence_sha256"] = {str(p.relative_to(args.out)): run.fixtures.sha256_file(p) for p in attachments if p.is_file()}
+        records.append(record)
+    records.sort(key=lambda r: r["started"])
+    args.dest.write_text(json.dumps(records, indent=1).replace(str(Path.home()), "~") + "\n")
 
 
 def settings():
@@ -162,9 +280,31 @@ def retrieval(args):
         identity = prompt_identity(server, body)
         require(frozen["context"] == args.ctx and identity == frozen["requests"][args.test], "rendered prompt changed after freeze")
         entry.update(identity, **server.chat(body))
+        require(entry["usage"]["prompt_tokens"] == identity["prompt_tokens"], "request token count differs from the frozen prompt")
+        require(entry["engine_timings"]["cache_n"] == 0, "fresh retrieval unexpectedly reused a prefix")
         entry["passed"] = entry["message"]["content"].strip() == expected
         server.finish()
         require(entry["passed"], f"wrong answer: {entry['message']['content'][:300]!r}")
+
+
+def coding(args):
+    def harness(command, *, env, **options):
+        path = args.out / f".{args.label}.sock"
+        scope = ["systemd-run", "--user", "--scope", "--quiet", f"--slice={args.slice}"]
+        # The networkless agent has only this socket, forwarded to the one actual adapter port.
+        with (args.out / f"{args.label}.bridge.log").open("w") as log:
+            bridge = subprocess.Popen([*scope, f"--unit={args.slice.removesuffix('.slice')}-bridge", "socat",
+                                       f"UNIX-LISTEN:{path},fork,mode=0600", f"TCP:127.0.0.1:{args.port}"],
+                                      stdout=log, stderr=log)
+            expires = time.monotonic() + 5
+            while not (path.exists() and stat.S_ISSOCK(path.stat().st_mode)):
+                require(bridge.poll() is None and time.monotonic() < expires, "coding socket did not start")
+                time.sleep(.05)
+            env.update(PATH=f"{Path(__file__).resolve().parent / 'docker-shim'}:{env['PATH']}",
+                       HY4_CODING_SLICE=args.slice, HY4_CODING_PORT=str(args.port), HY4_CODING_SOCKET=str(path))
+            return subprocess.run([*scope, *command], env=env, **options)
+
+    run.coding(args, run_harness=harness)
 
 
 def storage(args):
@@ -179,27 +319,51 @@ def storage(args):
 def main():
     run.Server = http.Server = Server
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("fit", "retrieval", "interface", "tool", "scored", "coding", "cold", "warm", "generate"))
-    http.add_common.__defaults__[0](parser)
+    if sys.argv[1:2] == ["collect"]:
+        parser.add_argument("out", type=Path)
+        parser.add_argument("dest", type=Path)
+        collect(parser.parse_args(sys.argv[2:]))
+        return 0
+    parser.add_argument("mode", choices=("fit", "retrieval", "interface", "tool", "scored", "coding", "cold", "warm", "generate", "long"))
+    add_common(parser)
     parser.add_argument("--rocr", type=Path, required=True)
+    parser.add_argument("--scratch", type=lambda p: Path(p).resolve(), help="bounded build/evidence root (default: parent of --out)")
     parser.add_argument("--deadline", type=int, required=True)
     parser.add_argument("--label", required=True)
     parser.add_argument("--ctx", type=int, required=True)
     parser.add_argument("--expert-vram", type=int, choices=(9, 12), default=9)
     parser.add_argument("--freeze", type=Path)
-    parser.add_argument("--fit-engine", type=Path)
+    parser.add_argument("--fit-engine", type=Path, default=Path(__file__).with_name("fit-child.py"))
     parser.add_argument("--no-reuse", action="store_true")
     parser.add_argument("--test", choices=RETRIEVAL)
-    parser.add_argument("--only", nargs="+", choices=("tool", "recovery"))
+    parser.add_argument("--only", nargs="+", choices=run.SCORED)
+    timing = parser.add_mutually_exclusive_group()
+    timing.add_argument("--graded-only", action="store_true", help="long: only the uncached timing arm, never scored")
+    timing.add_argument("--replay", action="store_true", help="long: first fresh probe, then all probes with prompt reuse enabled")
     parser.add_argument("--seed", type=int)
     parser.add_argument("--seeds", nargs="+", type=int, default=[7, 8, 9])
     parser.add_argument("--task")
+    parser.add_argument("--expected-seconds", type=int, help="documented mission admission estimate for a larger task, not its workload limit")
     parser.add_argument("--image")
     args = parser.parse_args()
-    if args.mode == "scored" and not args.only:
+    args.scratch = args.scratch or args.out.parent
+    if not re.fullmatch(r"[a-z0-9-]+", args.label) or not args.out.is_relative_to(args.scratch):
+        parser.error("use a simple attempt label and an evidence directory inside the bounded scratch root")
+    if args.mode == "scored" and (not args.only or any(test not in ("tool", "recovery") for test in args.only)):
         parser.error("use retrieval with a frozen prompt for retrieval tests")
+    if args.mode in ("fit", "retrieval") and not args.freeze:
+        parser.error("fit and retrieval require --freeze")
+    if args.mode == "retrieval" and (args.test is None or args.seed is None):
+        parser.error("retrieval requires --test and --seed")
+    if args.mode == "coding" and (not args.task or not args.image or args.seed is None):
+        parser.error("coding requires --task, --image and --seed")
+    workload = run.fixtures.load_manifest()["workload"]
+    if args.expected_seconds is not None and (args.mode != "coding" or args.task not in workload["hard_tasks"] or
+                                              not 0 < args.expected_seconds <= workload["hard_seconds"]):
+        parser.error("an estimate is only for a larger task and cannot exceed its frozen time limit")
     actions = {"fit": fit, "retrieval": retrieval, "interface": http.interface, "tool": run.tool,
-               "scored": run.scored, "coding": run.coding, "cold": storage, "warm": storage, "generate": run.generate}
+               "scored": run.scored, "coding": coding, "cold": storage, "warm": storage, "generate": run.generate,
+               "long": run.long_context}
     actions[args.mode](args)
     return bool(run.Attempt.unsuccessful)
 
