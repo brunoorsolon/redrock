@@ -22,19 +22,31 @@ for _ in {1..50}; do
     [[ -S $HY4_CODING_SOCKET ]] && curl -fsS --max-time 1 "http://127.0.0.1:$HY4_CODING_PORT/sentinel" >/dev/null 2>&1 && break
     sleep .1
 done
-# shellcheck disable=SC2016 # Expanded inside the container.
+cat > "$work/probe.sh" <<'PROBE'
+set -e
+test "$(wc -l </proc/net/route)" = 1
+test "$(curl -fsS --max-time 8 "http://host.docker.internal:$HY4_CODING_PORT/sentinel")" = redrock-local-only
+grep -q '^CapEff:[[:space:]]*0000000000000000$' /proc/self/status
+grep -q '^NoNewPrivs:[[:space:]]*1$' /proc/self/status
+if touch /home/node/outside-scratch 2>/dev/null; then exit 1; fi
+touch /tmp/inside-scratch
+pi --version
+echo agent-isolated
+sleep 6
+PROBE
 id=$(docker run -d --name "$name" --add-host=host.docker.internal:host-gateway --network bridge --memory 2g --cpus 2 \
-    --entrypoint /bin/bash us2-acceptance:0.85.1 -c 'set -e; test "$(wc -l </proc/net/route)" = 1;
-    test "$(curl -fsS --max-time 8 "http://host.docker.internal:$HY4_CODING_PORT/sentinel")" = redrock-local-only;
-    grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/self/status;
-    grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/self/status;
-    if touch /home/node/outside-scratch 2>/dev/null; then exit 1; fi;
-    touch /tmp/inside-scratch; pi --version; echo agent-isolated; sleep 2')
+    -v "$work/probe.sh:/probe.sh:ro" --entrypoint /bin/bash us2-acceptance:0.85.1 -c 'bash /probe.sh')
 pid=$(podman inspect -f '{{.State.Pid}}' "$id")
 grep -F "$HY4_CODING_SLICE/" "/proc/$pid/cgroup"
 group=$(systemctl --user show -P ControlGroup "$HY4_CODING_SLICE")
 test "$(cat "/sys/fs/cgroup$group/memory.max")" = 77309411328
 test "$(cat "/sys/fs/cgroup$group/memory.swap.max")" = 0
+# Same watchdog command shape as the frozen harness, with a zero-second threshold.
+sleep 2
+relay=$(docker exec "$id" cat /tmp/hy4-relay.pid)
+docker exec "$id" sh -c 'ps -eo pid=,etimes=,comm= | awk '\''$1>1 && $2>0 && $3!="ps" && $3!="sh" && $3!="awk" {print $1, $2, $3}'\''' > "$work/watchdog.txt"
+if grep -Eq "^($relay|1) " "$work/watchdog.txt"; then exit 1; fi
+grep -q ' sleep$' "$work/watchdog.txt"
 test "$(timeout 15 docker wait "$id")" = 0
 docker logs "$id"
 test "$(find "$work" -name inside-scratch -type f | wc -l)" = 1
