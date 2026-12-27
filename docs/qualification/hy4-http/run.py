@@ -23,14 +23,14 @@ http = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(http)
 require = http.require
 run.ISSUE, run.ALIAS, run.ATTEMPT_SECONDS = 42, "hy4", 3540
-# Bound candidate VRAM conservatively by limiting the whole device to the lower cap.
-run.VRAM_CAP = 25 * run.GIB
+# Trip at 24 GiB whole-device, leaving 1 GiB for allocation/sampling latency below the candidate cap.
+run.VRAM_CAP = 24 * run.GIB
 run.IDLE_VRAM = 128 * 1024**2
 run.CODING_SECONDS = 5340
 CHUNK = 4096
 PLACEMENT = {
     "OMP_NUM_THREADS": "8", "HY4_CPU_THREADS": "8", "HY4_CPU_EXPERTS": "1",
-    "HY4_EXPERT_VRAM_GB": "12", "HY4_RAM_BUDGET_GB": "52", "HY4_KV_HOST": "0",
+    "HY4_RAM_BUDGET_GB": "52", "HY4_KV_HOST": "0",
     "HY4_KV_NO_GROW": "1", "HY4_ENGRAM_ODIRECT": "1",
 }
 RETRIEVAL = tuple(test for test in run.SCORED if test.startswith("retrieval-"))
@@ -49,7 +49,7 @@ class Server(http.Server):
         self.requests = 0
         self.slice = None
         self.slice_started = False
-        cache = 0 if self.fixture or args.mode == "cold" or getattr(args, "no_reuse", False) else 1
+        cache = int(not (self.fixture or args.mode in ("cold", "retrieval") or args.no_reuse))
         engine = args.fit_engine if self.fixture else args.bin / "strata-hy4"
         run.Attempt.__init__(self, args, label, [
             args.bin / "unbiased-strata", "--engine", engine, "-m", args.model,
@@ -61,7 +61,7 @@ class Server(http.Server):
         self.peak.update(swap=0, host_model_proxy=0)
         self.record.update(context=ctx, session_reuse=bool(cache), fixture_only=self.fixture,
                            runner_sha256=run.digest(Path(__file__).read_bytes()), shared_runner_sha256=run.digest(Path(run.__file__).read_bytes()))
-        self.record["limits"].update(device_authorized=28 * run.GIB, host_model_tiers=60 * run.GIB,
+        self.record["limits"].update(candidate_authorized=25 * run.GIB, device_authorized=28 * run.GIB, host_model_tiers=60 * run.GIB,
                                      available_start_floor=75 * run.GIB, deadline=args.deadline)
         if args.expected_seconds:
             self.record["deadline_admission_estimate_seconds"] = args.expected_seconds
@@ -123,8 +123,7 @@ class Server(http.Server):
 
     def kill(self, sig):
         super().kill(sig)
-        if self.slice:
-            subprocess.run(["systemctl", "--user", "stop", "--no-block", self.slice], capture_output=True, timeout=5)
+        subprocess.run(["systemctl", "--user", "stop", "--no-block", self.slice or self.unit], capture_output=True, timeout=5)
 
     def processes(self):
         data = super().processes()
@@ -186,7 +185,7 @@ class Server(http.Server):
                     self.peak[key] = max(self.peak[key], values[key])
                 self.low_available = min(self.low_available, values["available"])
                 log.write(f"{elapsed:.3f}\t" + "\t".join(str(values.get(k, "")) for k in columns) + "\n")
-                require(values["device_vram"] <= run.VRAM_CAP, "device memory above 25 GiB")
+                require(values["device_vram"] <= run.VRAM_CAP, "device memory above 24 GiB trip point")
                 require(values["available"] >= run.AVAILABLE_FLOOR, "available system memory below 16 GiB")
                 require(elapsed < self.seconds and time.time() < self.args.deadline - 45, "attempt deadline reached")
                 if elapsed - previous >= 15:
@@ -195,11 +194,12 @@ class Server(http.Server):
                 self.stopped.wait(run.INTERVAL)
 
     def check_scratch(self):
-        if self.args.scratch is not None:
-            size = subprocess.check_output(["du", "-sB1", self.args.scratch], text=True, timeout=5).split()[0]
-            require(int(size) <= 16 * run.GIB, "scratch near authorized 17 GiB ceiling")
+        size = subprocess.check_output(["du", "-sB1", self.args.scratch], text=True, timeout=5).split()[0]
+        require(int(size) <= 16 * run.GIB, "scratch near authorized 17 GiB ceiling")
 
     def save(self):
+        if self.args.mode == "coding" and not getattr(self.args, "coding_harness_started", False) and "scored" in self.record:
+            self.record["not_started_scored"] = self.record.pop("scored")
         peak = self.record.get("peak_bytes")
         if peak and peak["device_vram_after"] > self.baseline_vram + run.GIB // 4:
             self.record.update(outcome="failed", failure_stage="teardown", failure="VRAM did not return to baseline")
@@ -240,8 +240,8 @@ def fit(args):
     fixture = run.fixtures.load_long_context_fixture()
     rules = run.fixtures.load_manifest()["report_card"]
     off = {"temperature": 0, "reasoning_effort": "none"}
-    budget = rules["long_context_output_reserve_tokens"] if not args.no_reuse else fixture["input_builder"]["output_reserve_tokens"]
-    sampling = off if args.no_reuse else settings()
+    budget = fixture["input_builder"]["output_reserve_tokens"] if args.greedy else rules["long_context_output_reserve_tokens"]
+    sampling = off if args.greedy else settings()
     with Server(args, args.label, args.ctx, seconds=120) as server:
         server.ready()
 
@@ -270,16 +270,16 @@ def retrieval(args):
     expected = next(query["answer"] for query in run.fixtures.probe_queries(fixture, count) if query["name"] == args.test)
     text = run.fixtures.rendered_prompts(fixture, count)[args.test]
     body = {**frozen["sampling"], "messages": [{"role": "user", "content": text}], "seed": args.seed,
-            "max_tokens": rules["max_tokens"][args.test], "cache_prompt": not args.no_reuse}
+            "max_tokens": rules["max_tokens"][args.test], "cache_prompt": False}
     with Server(args, args.label, args.ctx) as server:
         server.record.update(freeze_sha256=run.digest(args.freeze.read_bytes()), occupancy=frozen["occupancy"],
                              prefix_record_count=count, longest_prompt_tokens=frozen["longest_prompt_tokens"])
         server.ready()
-        entry = {"test": args.test, "context": args.ctx, "seed": args.seed, "expected": expected, "passed": False}
-        server.record["unscored" if args.no_reuse else "scored"] = [entry]
         identity = prompt_identity(server, body)
         require(frozen["context"] == args.ctx and identity == frozen["requests"][args.test], "rendered prompt changed after freeze")
-        entry.update(identity, **server.chat(body))
+        entry = {"test": args.test, "context": args.ctx, "seed": args.seed, "expected": expected, "passed": False, **identity}
+        server.record["scored"] = [entry]
+        entry.update(server.chat(body))
         require(entry["usage"]["prompt_tokens"] == identity["prompt_tokens"], "request token count differs from the frozen prompt")
         require(entry["engine_timings"]["cache_n"] == 0, "fresh retrieval unexpectedly reused a prefix")
         entry["passed"] = entry["message"]["content"].strip() == expected
@@ -302,6 +302,7 @@ def coding(args):
                 time.sleep(.05)
             env.update(PATH=f"{Path(__file__).resolve().parent / 'docker-shim'}:{env['PATH']}",
                        HY4_CODING_SLICE=args.slice, HY4_CODING_PORT=str(args.port), HY4_CODING_SOCKET=str(path))
+            args.coding_harness_started = True
             return subprocess.run([*scope, *command], env=env, **options)
 
     run.coding(args, run_harness=harness)
@@ -331,10 +332,11 @@ def main():
     parser.add_argument("--deadline", type=int, required=True)
     parser.add_argument("--label", required=True)
     parser.add_argument("--ctx", type=int, required=True)
-    parser.add_argument("--expert-vram", type=int, choices=(9, 12), default=9)
+    parser.add_argument("--expert-vram", type=int, choices=(9,), default=9)
     parser.add_argument("--freeze", type=Path)
     parser.add_argument("--fit-engine", type=Path, default=Path(__file__).with_name("fit-child.py"))
-    parser.add_argument("--no-reuse", action="store_true")
+    parser.add_argument("--no-reuse", action="store_true", help="disable native session reuse for timing/functional checks")
+    parser.add_argument("--greedy", action="store_true", help="fit: use the unscored greedy comparison settings")
     parser.add_argument("--test", choices=RETRIEVAL)
     parser.add_argument("--only", nargs="+", choices=run.SCORED)
     timing = parser.add_mutually_exclusive_group()

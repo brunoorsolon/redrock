@@ -7,13 +7,18 @@ shim=$here/../../qwen4-hip-control/docker-shim/docker
 shift
 args=(--cgroup-parent "$HY4_CODING_SLICE")
 if [[ $1 == -d ]]; then
-    [[ ${@: -2:1} == -c ]] || exit 125
+    flag=${*: -2:1}
+    [[ $flag == -c ]] || exit 125
+    command=${*: -1}
+    # shellcheck disable=SC2016 # Expanded inside the container.
     entry='python3 /hy4-bridge.py "$HY4_CODING_PORT" & p=$!; trap "kill $p 2>/dev/null || true" EXIT;
-           for i in {1..20}; do (echo > /dev/tcp/127.0.0.1/$HY4_CODING_PORT) 2>/dev/null && break; sleep .1; done; '
-    args+=(-e "HY4_CODING_PORT=$HY4_CODING_PORT" -v "$here/bridge.py:/hy4-bridge.py:ro" -v "$HY4_CODING_SOCKET:/hy4.sock:ro" --memory-swap 2g)
-    set -- "${@:1:$#-1}" "$entry${@: -1}"
+           ready=; for i in {1..20}; do if (: >/dev/tcp/127.0.0.1/"$HY4_CODING_PORT") 2>/dev/null; then ready=1; break; fi; sleep .1; done;
+           [ "$ready" ] || exit 125; '
+    args+=(--cap-drop ALL --security-opt no-new-privileges -e "HY4_CODING_PORT=$HY4_CODING_PORT"
+           -v "$here/bridge.py:/hy4-bridge.py:ro" -v "$HY4_CODING_SOCKET:/hy4.sock:ro" --memory-swap 2g)
+    set -- "${@:1:$#-1}" "$entry$command"
 else
-    args+=(--network none)
+    args+=(--network none --cap-drop ALL --security-opt no-new-privileges)
 fi
 for arg in "$@"; do
     case $arg in

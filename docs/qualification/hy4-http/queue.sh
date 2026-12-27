@@ -2,6 +2,7 @@
 # q in ENV calls run.py with the pinned run's adapter, exact pack, ROCr, device, deadline and scratch.
 # E is that run's private evidence root. A stop file ends the queue after the current attempt.
 set -u
+# shellcheck source=/dev/null
 . "${1:?environment script}"
 here=$(cd "$(dirname "$0")" && pwd)
 q_() {
