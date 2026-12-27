@@ -556,6 +556,9 @@ class Job:
             self.check(ignore_stop=closing)
             e.need(self.sample and self.sample['begin_ns'] == witness and time.monotonic_ns() - witness < e.GAP*e.NS,
                    'no usable launch-phase witness')
+            if closing:
+                e.need(not self.scope_pids() and e.selected_witness_fresh(self.sample, time.monotonic_ns()),
+                       'closing scope or selected witness changed during publication')
             if role == 'command':
                 self.server_payload = stamp
             self.proc = sp.Popen([*PYTHON, '_exec', str(self.path), str(offset), self.trace.tail],
@@ -746,10 +749,15 @@ class Job:
                     with self.lock:
                         self.check(ignore_stop=True)
                         left = self.scope_pids()
-                        if not left and not self.incomplete and time.monotonic_ns() < deadline:
-                            self.cleanup_ns = self.emit('cleanup', owned_left=left, device_owned_left=owned_gpu, known=known,
+                        now = time.monotonic_ns()
+                        if not left and not self.incomplete and now < deadline and e.selected_witness_fresh(sample, now):
+                            stamp = self.emit('cleanup', owned_left=left, device_owned_left=owned_gpu, known=known,
                                 server_payload=self.server_payload, returncode=proc.returncode if proc is not None else None,
-                                sample=sample, seconds=(time.monotonic_ns() - begin)/e.NS)
+                                sample=sample, seconds=(now - begin)/e.NS)
+                            e.need(e.selected_witness_fresh(sample, stamp)
+                                   and e.selected_witness_fresh(sample, time.monotonic_ns()),
+                                   'cleanup GPU witness expired during publication')
+                            self.cleanup_ns = stamp
                             self.cleaned_payload = self.server_payload
                             self.cleaned_pids = known
                             self.targets = []

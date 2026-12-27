@@ -487,6 +487,10 @@ def observation_ns(sample):
     return sample['end_ns'] if sample['device'] is None else sample['device']['observed_ns']
 
 
+def selected_witness_fresh(sample, now):
+    return 0 <= now - observation_ns(sample) <= GAP*NS
+
+
 def row_device(row):
     return (row.get('sample') or {}).get('device') or row.get('device')
 
@@ -522,7 +526,7 @@ def failed_batch(directory):
                  and tail['command'] == plan['ram_command'], 'mismatched integrity phase')
             checks[phase] = 'passed' if integrity(tail['output'], tail['returncode']) else 'failed/incomplete'
         elif tail['event'] in ('failure', 'refused', 'guard-error', 'signal-error', 'measurement-guard'):
-            failures.append({k: tail[k] for k in ('event', 'phase', 'reason', 'detail', 'pid') if k in tail})
+            failures.append({k: tail[k] for k in ('event', 'phase', 'observed_phase', 'reason', 'detail', 'pid', 'sample', 'device') if k in tail})
     result = {'failure_events': failures, 'vram_events': vram_events, 'trip_teardown': teardown,
               'post_measurement_gpu_activity': post_activity}
     receipt = directory / 'receipt.json'
@@ -545,7 +549,7 @@ def _replay(directory, report):
     last_sample = None
     last_boottime_delta = None
     all_samples = []
-    sample_by_stamp = {}
+    sample_by_stamp, sample_phase = {}, {}
     logpos = 0
     logstream = None
     server_payload = cleanup_ns = None
@@ -600,6 +604,7 @@ def _replay(directory, report):
                     need(type(proc[key]) is int and proc[key] >= 0, f'missing process metric {key}')
             all_samples.append((row['phase'], s))
             sample_by_stamp[s['begin_ns']] = s
+            sample_phase[s['begin_ns']] = row['phase']
         raise ValueError(f'missing {phase}/{event}')
 
     def phase(name):
@@ -739,6 +744,8 @@ def _replay(directory, report):
              and not sample['owned'] and not sample.get('retired_clients')
              and not guard(sample, [], cpu_closure=cpu_closure)
              and match_baseline(baseline, sample) and sample_by_stamp.get(sample['begin_ns']) == sample
+             and sample_phase.get(sample['begin_ns']) == name
+             and sample['end_ns'] <= result['ns'] and selected_witness_fresh(sample, result['ns'])
              and not set(result['known']).intersection(p['pid'] for p in sample['device']['clients']),
              f'{name}: baseline/ownership cleanup not verified')
         cleanup_ns = result['ns']
@@ -795,13 +802,15 @@ def _replay(directory, report):
                 p['reused'] == expected_reuse for p in edits if p['turn'].startswith('reused-'))
     else:
         replacement = endurance(original)
-    phase('closing')
+    closing_start = phase('closing')
     payload = take('payload', 'closing')
     need(payload['role'] == 'ram_command' and payload['cleanup_ns'] == cleanup_ns, 'closing payload mismatch')
     if cpu_closure:
         witness = sample_by_stamp.get(payload['witness_ns'])
         need(witness is not None and witness['device'] is None and not witness['owned']
-             and cleanup_ns < witness['begin_ns'] <= payload['ns'], 'missing fresh CPU closing witness')
+             and sample_phase.get(witness['begin_ns']) == 'closing'
+             and cleanup_ns < closing_start < witness['begin_ns'] <= witness['end_ns'] <= payload['ns']
+             and selected_witness_fresh(witness, payload['ns']), 'missing fresh CPU closing witness')
     row = take('ram', 'closing')
     need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'closing RAM failure')
     report['integrity'] = 'opening and closing passed'
@@ -879,12 +888,16 @@ def probe_summary(probes, historical_reused=33844):
     comparable = (len(fresh) == len(reused) == 2 and len({p['prompt_digest'] for p in probes}) == 1
                   and all(p['reused'] < 16 for p in fresh)
                   and all(p['reused'] >= historical_reused - 2048 for p in reused))
-    outputs = [(p['finish'], tuple(t for frame in p['packets'] for t in frame.get('tokens', []))) for p in probes]
-    status = ('matched on repeated probes' if comparable and len(set(outputs)) == 1 else
+    def outputs(lane):
+        return [(p['finish'], tuple(t for frame in p['packets'] for t in frame.get('tokens', []))) for p in lane]
+
+    fresh_outputs, reused_outputs = outputs(fresh), outputs(reused)
+    stable = comparable and len(set(fresh_outputs)) == len(set(reused_outputs)) == 1
+    status = ('matched on repeated probes' if stable and fresh_outputs == reused_outputs else
               'inconclusive divergence' if comparable else 'incomparable native reuse')
     result = {'status': status, 'observations': probes}
-    if comparable:
-        a, b = outputs[0][1], outputs[len(fresh)][1]
+    if stable:
+        a, b = fresh_outputs[0][1], reused_outputs[0][1]
         for i in range(max(len(a), len(b))):
             left, right = a[i] if i < len(a) else None, b[i] if i < len(b) else None
             if left != right:

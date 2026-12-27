@@ -164,14 +164,19 @@ class Fixture:
                     return
                 raise
 
-    def cleanup(self, *, bad=False):
+    def cleanup(self, *, bad=False, stale=False):
+        selected = self.tick()
+        if stale:
+            for _ in range(5):
+                self.tick()
         self.cleanup_ns = self.emit('cleanup', server_payload=self.server_payload,
                   owned_left=[self.pair['engine']['pid']] if bad else [],
                   device_owned_left=[], known=[p['pid'] for p in self.pair.values()],
-                  seconds=1, returncode=0, sample=self.tick())
+                  seconds=1, returncode=0, sample=selected)
         self.pair = None
 
-    def record(self, *, wrong=False, early_fault=False, memory_difference=False, orphan=False, gap=False, extra_tail=False, final_vram=None, missing_final=False, teardown_vram=False):
+    def record(self, *, wrong=False, early_fault=False, memory_difference=False, orphan=False, gap=False, extra_tail=False, final_vram=None, missing_final=False, teardown_vram=False,
+               stale_cleanup=False, stale_closing=False):
         reservation = self.emit('reservation', plan=w.digest(self.plan), attempt=self.path.name)
         start = self.emit('start', boot='cpu-only')
         self.stage('quiet')
@@ -189,11 +194,14 @@ class Fixture:
             self.tick()
             self.respond(w.diagnostic(self.plan['historical']))
             self.stage('diagnostic-cleanup')
-            self.cleanup()
+            self.cleanup(stale=stale_cleanup)
         else:
             self.endurance(wrong, early_fault, orphan, gap)
         self.stage('closing')
         witness = self.tick()['begin_ns'] if self.plan.get('cpu_closure') else None
+        if stale_closing:
+            for _ in range(5):
+                self.tick()
         self.emit('payload', role='ram_command', cleanup_ns=self.cleanup_ns, witness_ns=witness)
         output = RAM_OK.replace('0 wrong', '7 wrong') if memory_difference else RAM_OK
         self.emit('ram', command=self.plan['ram_command'], output=output, returncode=int(memory_difference))
@@ -343,12 +351,53 @@ class TestSoak(unittest.TestCase):
         good['cache_diagnostic']['historical_reuse_reproduced'] = True
         self.assertTrue(e.diagnostic_clears_endurance([good]))
         drop = report(['pass']*2, ['miss']*2)
-        for p in drop['cache_diagnostic']['observations']:
-            if p['turn'].startswith('reused-'):
-                p['packets'] = [{'tokens': [2]}]
-        diagnostic = e.probe_summary(drop['cache_diagnostic']['observations'])
-        self.assertEqual(diagnostic['first_differing_id'], {'index': 0, 'fresh': 1, 'reused': 2})
+        fresh1, fresh2, reused1, reused2 = drop['cache_diagnostic']['observations']
+        interleaved = [fresh1, reused1, fresh2, reused2]
+        for p in interleaved:
+            first = 265 if p['turn'].startswith('fresh-') else 760
+            p['packets'] = [{'tokens': [first]}]
+        diagnostic = e.probe_summary(interleaved)
+        self.assertEqual(diagnostic['first_differing_id'], {'index': 0, 'fresh': 265, 'reused': 760})
+        reused2['packets'] = [{'tokens': [761]}]
+        unstable = e.probe_summary(interleaved)
+        self.assertEqual(unstable['status'], 'inconclusive divergence')
+        self.assertNotIn('first_differing_id', unstable)
         self.assertFalse(e.diagnostic_clears_endurance([dict(drop, cache_diagnostic=diagnostic)]))
+
+    def test_replay_rejects_stale_selected_witness_despite_new_samples(self):
+        for fault, expected in (('stale_cleanup', 'baseline/ownership cleanup not verified'),
+                                ('stale_closing', 'missing fresh CPU closing witness')):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as name:
+                path = Path(name)
+                fx = Fixture(path)
+                fx.plan.update(workload='diagnostic-002', cpu_closure=1,
+                    historical={'edit': [17]*33001, 'extension': [17]*33000+[20], 'historical_lines': []})
+                (path/'plan.json').unlink()
+                e.atomic(path/'plan.json', fx.plan)
+                fx.record(**{fault: True})
+                with patch.multiple(e, validate_plan=lambda _: None, placement=lambda _: None, QUIET=.5,
+                                    TEMPLATE=__import__('hashlib').sha256(b'fixture').hexdigest()):
+                    result = e.replay(path)
+                self.assertFalse(result['trusted'])
+                self.assertIn(expected, result['rejected'])
+
+    def test_runtime_reacquires_stale_cleanup_sample_after_tail_scan(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
+                job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+            job.phase = 'diagnostic-cleanup'
+            job.server_payload = job.start
+            now = time.monotonic_ns()
+            stale, fresh = sample(now-3*e.NS), sample(now)
+            job.last_sample = now
+            with patch.object(job, 'scope_pids', return_value=[]), \
+                    patch.object(job, 'witness', side_effect=[stale, fresh]) as witness, \
+                    patch.object(e, 'check_log_tail'):
+                job.cleanup(fresh)
+            self.assertEqual(witness.call_count, 2)
+            row, = e.rows(job.trace.path)
+            self.assertEqual(row['sample'], fresh)
 
     def test_synthetic_replay_and_cpu_never_live(self):
         cases = [({}, True, 'passed'), ({'wrong': True}, False, 'passed'),
@@ -654,7 +703,7 @@ class TestSoak(unittest.TestCase):
                 with patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)):
                     job = soak.Job(path, {'inputs': {}, 'ram_command': ['/fake']}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
                 seen = sample(10*e.NS)
-                later = sample(20*e.NS+1)
+                later = sample(time.monotonic_ns())
                 later['device']['activity'][0] = 6
                 host_only = dict(later, device=None)
                 denied = PermissionError('cannot verify scope')
