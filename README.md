@@ -97,6 +97,8 @@ The conversion interpreter must match the lock's platform. Do not run `mtp_fetch
 
 ## Checks and next qualification
 
+The [qualification policy](docs/qualification/README.md) explains what a failed task says about the model, how to check for an engine regression and when to stop an endurance run.
+
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools -p test_redrock.py -v
 python3 tools/redrock.py check
