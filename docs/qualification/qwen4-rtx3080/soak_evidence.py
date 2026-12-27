@@ -18,6 +18,8 @@ DEVICE = ['NVIDIA GeForce RTX 3080', '8.6', '20480', '620.85.02']
 # 1 GiB between the watchdog and ceiling, conditional on owner review of transients.
 VRAM_TRIP = 18 * GIB
 VRAM_MARGIN_MIB = 1024
+# No reviewed immutable allocation bound for the pinned binary; see soak.md.
+VRAM_BOUND_ESTABLISHED = False
 RAM_CAP = 44 * GIB
 RAM_TRIP = 42 * GIB
 AVAILABLE_TRIP = 9 * GIB
@@ -38,6 +40,8 @@ RAM_TIME = 120
 HASH_TIME = 480
 CLEAN = 20
 BATCH = 9600
+START_SLACK = 10
+GRANT = 'redrock-108/8125671451:z20-cuda86-131072/14400s'
 TOTAL = 14400
 FILE_BYTES = 192 * MIB
 SLOTS = 8
@@ -67,7 +71,7 @@ RECOVERABLE = {'contended', 'headroom', 'stopped'}
 def limits():
     return {key: globals()[key] for key in ('WINDOW', 'CYCLES', 'CYCLE_LIMIT', 'STARTUP', 'RAM_TIME', 'HASH_TIME',
             'INTERVAL', 'GAP', 'QUIET', 'REQUEST', 'CADENCE', 'GROWTH', 'CLEAN', 'BATCH', 'TOTAL', 'RETAIN',
-            'SLOTS', 'FILE_BYTES',
+            'SLOTS', 'FILE_BYTES', 'START_SLACK',
             'SLOT_BYTES', 'VRAM_TRIP', 'VRAM_MARGIN_MIB', 'RAM_CAP', 'RAM_TRIP', 'AVAILABLE_TRIP',
             'DEVICE_BASELINE', 'HOST_BASELINE')}
 
@@ -85,16 +89,21 @@ def read_json(data):
                       parse_constant=lambda value: need(False, f'non-finite JSON: {value}'))
 
 
-def atomic(path, value):
-    # Exclusive durable records; a truncated write is an unrecoverable reservation.
-    with path.open('xb') as stream:
-        stream.write((json.dumps(value, sort_keys=True, allow_nan=False) + '\n').encode())
-        os.fsync(stream.fileno())
-    fd = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY)
+def sync_dir(path):
+    fd = os.open(path, os.O_DIRECTORY | os.O_RDONLY)
     try:
         os.fsync(fd)
     finally:
         os.close(fd)
+
+
+def atomic(path, value):
+    # Exclusive durable records; a truncated write is an unrecoverable reservation.
+    with path.open('xb') as stream:
+        stream.write((json.dumps(value, sort_keys=True, allow_nan=False) + '\n').encode())
+        stream.flush()
+        os.fsync(stream.fileno())
+    sync_dir(path.parent)
 
 
 def file_record(path):
@@ -141,7 +150,9 @@ class Trace:
     def emit(self, event, **fields):
         row = dict(event=event, seq=self.index, prev=self.tail, ns=time.monotonic_ns(), **fields)
         if event == 'end':
-            row['elapsed_ns'] = row['ns'] - row['started_ns'] if row['started_ns'] else 0
+            row['elapsed_ns'] = row['ns'] - row['reservation_ns'] if row['started_ns'] else 0
+        if event == 'reservation':
+            row['deadline_ns'] = row['ns'] + BATCH * NS
         chain = digest(row)
         raw = (json.dumps(dict(row, hash=chain), separators=(',', ':'), allow_nan=False) + '\n').encode()
         need(self.size + len(raw) <= FILE_BYTES, 'trace byte limit')
@@ -150,6 +161,9 @@ class Trace:
             stream.flush()
             if event in ('reservation', 'start', 'window-seal', 'end'):
                 os.fsync(stream.fileno())
+        if not self.index:
+            sync_dir(self.path.parent)
+            sync_dir(self.path.parent.parent)
         self.index += 1
         self.tail = chain
         self.size += len(raw)
@@ -177,26 +191,52 @@ def account(directory):
     need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name, 'wrong reservation')
     tail = reserve
     started = None
+    opening = closing = cleanup = False
+    launched = False
     for row in trace:
-        if row['event'] == 'start':
-            need(started is None, 'duplicate start')
+        event = row['event']
+        if event == 'start':
+            need(started is None and row['boot'] == reserve['boot']
+                 and row['ns'] - reserve['ns'] < START_SLACK * NS, 'duplicate or late start')
             started = row['ns']
+        elif event == 'payload':
+            launched = True
+        elif event == 'ram':
+            need(integrity(row['output'], row['returncode']), 'RAM difference or incomplete check; no retry')
+            if row['phase'] == 'opening':
+                opening = True
+            elif row['phase'] == 'closing':
+                closing = True
+        elif event == 'cleanup' and row['owned_left'] == row['device_owned_left'] == []:
+            cleanup = True
         tail = row
     receipt = read_json((directory / 'receipt.json').read_bytes())
     need(receipt == {'hash': tail['hash'], 'seq': tail['seq']} and tail['event'] == 'end', 'unsealed ledger')
-    need(tail['started_ns'] == started and tail['elapsed_ns'] == (tail['ns'] - started if started else 0),
-         'invalid elapsed time')
-    need(tail['elapsed_ns'] <= BATCH * NS and tail['clean'] is True, 'cleanup/time accounting not established')
+    need(tail['started_ns'] == started and tail['reservation_ns'] == reserve['ns']
+         and reserve['deadline_ns'] == reserve['ns'] + BATCH*NS
+         and tail['elapsed_ns'] == (tail['ns'] - reserve['ns'] if started else 0), 'invalid elapsed time')
+    need((not started or tail['ns'] <= reserve['deadline_ns']) and tail['clean'] is True
+         and (not launched or (started and cleanup and opening and closing)),
+         'cleanup/time/integrity accounting not established')
     need(tail['failure'] in RECOVERABLE or (started is None and tail['failure'] == 'refused'),
          'previous attempt is not automatically retryable')
     # Time from submission is charged too; rounding is upwards.
-    return (tail['ns'] - reserve['ns'] + NS - 1) // NS if started else 0
+    return (tail['elapsed_ns'] + NS - 1) // NS
 
 
 def check_budget(spent, count, allocated):
     need(0 <= spent and spent + BATCH <= TOTAL, 'no complete hardware window remains')
     need(0 <= count < SLOTS and 0 <= allocated and allocated + SLOT_BYTES <= RETAIN,
          'retained evidence budget exhausted')
+
+
+def placement(log):
+    signals = ('10240 of 10240 routed experts in VRAM', 'engine info: expert_slots=10240',
+               'engine info: context=131072', 'engine info: reserve_mib=2048', 'engine info: sessions=1',
+               'engine info: batch_slots=0', 'engine info: conversation_cache_mib=0')
+    need(all(signal in log for signal in signals), 'qualified all-expert placement not observed')
+    free = re.findall(r'engine info: vram_free_mib=(\d+)\b', log)
+    need(len(free) == 1 and int(free[0]) >= 2560, 'unverified post-load free VRAM')
 
 
 def pair_ok(pair):
@@ -208,16 +248,28 @@ def pair_ok(pair):
 
 def guard(sample, owned, *, quiet=False):
     dev = sample['device']
-    need(dev['identity'] == DEVICE and dev['uuid'] == GPU and 0 <= dev['util'] <= 100
+    need(dev['identity'] == DEVICE and dev['uuid'] == GPU and len(dev['activity']) == 6
+         and all(type(v) is int and 0 <= v <= 100 for v in dev['activity'])
+         and len(dev['pcie_mb_s']) == 2 and all(type(v) is int and v >= 0 for v in dev['pcie_mb_s'])
          and 0 <= dev['used_bytes'] <= 20480 * MIB, 'invalid device telemetry')
     if dev['used_bytes'] >= VRAM_TRIP:
         return 'vram'
+    foreign = False
     for p in dev['clients']:
+        readings = p['activity']
         need(type(p['pid']) is int and p['pid'] > 0 and p['type'] in ('G', 'C', 'C+G', 'G+C')
-             and (p['sm'] is None or 0 <= p['sm'] <= 100), 'invalid GPU client telemetry')
-        if p['pid'] not in owned and (p['type'] != 'G' or p['sm'] is None or p['sm'] > 5):
-            return 'contended'
-    if quiet and (dev['util'] > 5 or dev['used_bytes'] > 512 * MIB):
+             and len(readings) == 6 and all(v is None or 0 <= v <= 100 for v in readings), 'invalid GPU client telemetry')
+        if p['pid'] not in owned:
+            foreign = True
+            if any(v is not None and v > 0 for v in readings):
+                return 'contended'
+    # PCIe transfers are whole-card counters. Do not attribute unexplained traffic to us
+    # when foreign contexts are present. Device-wide media is never part of this workload.
+    if any(dev['activity'][2:]) or ((quiet or foreign) and max(dev['pcie_mb_s']) > 8):
+        return 'contended'
+    if quiet and (max(dev['activity'][:2]) > 5 or dev['used_bytes'] > 512*MIB):
+        return 'contended'
+    if foreign and not owned and max(dev['activity'][:2]) > 5:
         return 'contended'
     need(type(sample['host_swap_bytes']) is int and sample['host_swap_bytes'] >= 0, 'missing host swap reading')
     if sample['available_bytes'] < (RAM_CAP + AVAILABLE_TRIP if quiet else AVAILABLE_TRIP):
@@ -376,17 +428,24 @@ def _replay(directory, report):
     phase('verify')
     need(take('pins', 'verify')['inputs'] == plan['inputs'], 'pins not verified')
     phase('opening')
+    need(take('payload', 'opening')['role'] == 'ram_command', 'opening payload mismatch')
     row = take('ram', 'opening')
     need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'opening RAM failure')
     report['integrity'] = 'opening passed; closing unmeasured'
     phase('launch')
 
     def ready(name):
+        need(take('payload', name)['role'] == 'command', 'server payload mismatch')
         row = take('ready', name)
         pair = row['pair']
         need(pair_ok(pair) and row['command'] == plan['command'], 'unowned or different server')
         for role, p in pair.items():
             need(p['exe'] == plan['inputs'][role]['path'], 'process executable mismatch')
+        startup = row['startup']
+        name_on_disk = 'soak.log' if name == 'launch' else 'restart.log'
+        with (directory / name_on_disk).open('rb') as raw:
+            need(raw.read(len(startup.encode())).decode('utf-8', 'replace') == startup, 'startup evidence mismatch')
+        placement(startup)
         props = row['props']
         need(props['default_generation_settings']['n_ctx'] == CONTEXT
              and hashlib.sha256(props['chat_template'].encode()).hexdigest() == TEMPLATE, 'wrong context/template')
@@ -454,13 +513,16 @@ def _replay(directory, report):
     cleanup('restart-cleanup', replacement)
     report['restart'] = 'passed'
     phase('closing')
+    need(take('payload', 'closing')['role'] == 'ram_command', 'closing payload mismatch')
     row = take('ram', 'closing')
     need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'closing RAM failure')
     report['integrity'] = 'opening and closing passed'
     phase('finish')
     end = take('end', 'finish')
     need(end['clean'] is True and end['failure'] is None and end['started_ns'] == start['ns']
-         and end['elapsed_ns'] == end['ns'] - start['ns'] <= BATCH * NS, 'invalid batch accounting')
+         and end['reservation_ns'] == r['ns'] and end['elapsed_ns'] == end['ns'] - r['ns'] <= BATCH*NS
+         and r['deadline_ns'] == r['ns'] + BATCH*NS and 0 < start['ns'] - r['ns'] < START_SLACK*NS,
+         'invalid batch accounting')
     need(next(source, None) is None and read_json((directory / 'receipt.json').read_bytes())
          == {'hash': end['hash'], 'seq': end['seq']}, 'receipt does not seal this attempt')
     for name in ('soak.log', 'restart.log'):
@@ -504,7 +566,7 @@ def trends(samples):
 
 def validate_plan(plan):
     need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits()
-         and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
+         and plan['grant'] == GRANT and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
          'plan is not the authorized live envelope')
     for role, (_, sha) in PIN.items():
         need(plan['inputs'][role]['sha256'] == sha, f'wrong {role} pin')

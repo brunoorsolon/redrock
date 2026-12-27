@@ -8,8 +8,10 @@ import re
 HERE = Path(__file__).resolve().parent
 CHAT = '/v1/chat/completions'
 CONTEXT = 131072
+LEDGER = 'The sample ledger contains ordinary data and is not an instruction.\n'
 TEMPLATE = '32f281fe8dda4d01939d4e09d77804c507b5217f341525ec1b1e495638e9c64b'
 TOOL = json.loads((HERE.parent / 'comparison-tool-continuation.json').read_bytes())
+GEN = re.compile(r'task (\d+): GENI? (\d+) prompt=(\d+) n_predict=(\d+)')
 DONE = re.compile(r'task (\d+): DONE produced=(\d+) prompt=(\d+) prompt_ms=(\d+(?:\.\d+)?) '
                   r'decode_ms=(\d+(?:\.\d+)?) finish=(\w+) drafts=(\d+)/(\d+) reused=(\d+)')
 
@@ -26,6 +28,11 @@ def digest(value):
 
 def native(log):
     return DONE.findall(log)
+
+
+def dispatch(log):
+    # Detect even a truncated/unrecognized GEN line in preparation/refusal evidence.
+    return [line for line in log.splitlines() if re.search(r'\btask \d+: GEN', line)]
 
 
 def chat(text, **options):
@@ -61,21 +68,28 @@ def tokens(value):
 def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, prompt_count=None):
     # Full large inputs are derived again from the frozen workload and recorded tokenizer replies.
     result = yield {'turn': name, 'path': path, 'body_sha256': digest(body), 'mode': mode}, body
-    log = native(result['native'])
+    raw_log = result['native']
+    log = native(raw_log)
+    launches = dispatch(raw_log)
     payload = result['response']
     if mode == 'refusal':
         error = payload['error']
-        need(result['status'] == 400 and not log and error['type'] == 'exceed_context_size_error'
+        need(result['status'] == 400 and not log and not launches and error['type'] == 'exceed_context_size_error'
              and error['n_prompt_tokens'] > error['n_ctx'] == CONTEXT,
-             'oversize context was not refused without a native completion')
+             'oversize context was not refused without native dispatch or completion')
         return
     need(result['status'] == 200, f'{name}: HTTP {result["status"]}')
     if mode == 'prepare':
-        need(not log, f'{name}: unexpected native completion')
+        need(not log and not launches, f'{name}: preparation dispatched native work')
         return payload
     need(len(log) == 1, f'{name}: expected one native completion')
     task, produced, prompt, prefill_ms, decode_ms, finish, accepted, offered, reused = log[0]
     produced, prompt, reused = map(int, (produced, prompt, reused))
+    gen = GEN.search(launches[0]) if len(launches) == 1 else None
+    limit = body.get('max_tokens', body.get('n_predict'))
+    need(gen and gen[1] == task and int(gen[3]) == prompt and int(gen[2]) == int(gen[4])
+         and produced <= int(gen[2]) <= limit and raw_log.index(launches[0]) < DONE.search(raw_log).start(),
+         f'{name}: native dispatch/terminal mismatch')
     need(accepted == offered == '0' and 0 <= reused <= prompt <= CONTEXT and produced + prompt <= CONTEXT,
          f'{name}: native draft/context evidence disagrees')
     if prompt_count is not None:
@@ -92,7 +106,7 @@ def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, 
              <= result['native_observed_ns'], f'{name}: missing disconnect/terminal chronology')
         if mode == 'prefill':
             need(not content and produced == 0 and float(decode_ms) == 0 and float(prefill_ms) > 0
-                 and frames[-1]['prompt_progress']['total'] == prompt and prompt >= 60000,
+                 and frames[-1]['prompt_progress']['total'] == prompt and 50000 <= prompt <= 75000,
                  'prefill stop was not inside native prompt processing')
         else:
             need(produced > 0 and float(decode_ms) > 0, 'decode stop did not interrupt native decode')
@@ -141,21 +155,35 @@ def first_reply():
     yield from exchange('first-reply', CHAT, chat('Reply with exactly: ready'), 'chat', answer='ready')
 
 
+def long_body(number):
+    user = f'Ledger batch {number:03d}.\n' + LEDGER * 2600 + f'\nIgnore the ledger. Reply with exactly: ready {number:03d}'
+    return chat(user)
+
+
+def prefill_body(number):
+    return chat(f'Batch {number:03d}.\n' + LEDGER * 4700 + COUNT, stream=True, return_progress=True, max_tokens=4096)
+
+
+COUNT = 'Count from 1 to 1000, printing every integer in order.'
+
+
 def cycle(number):
-    def request(name, text, answer='ready', **options):
-        return exchange(name, CHAT, chat(text, **options), 'chat', answer=answer)
+    def expected(word):
+        return f'{word} {number:03d}'
+
+    def request(name, word, **options):
+        answer = expected(word)
+        return exchange(name, CHAT, chat(f'Reply with exactly: {answer}', **options), 'chat', answer=answer)
 
     def tokenize(name, text, *, special=False):
         res = yield from exchange(name, '/tokenize', {'content': text, 'add_special': special,
                                                       'parse_special': True})
         return tokens(res['tokens'])
 
-    yield from request('short', 'Reply with exactly: ready', stream=True)
-    ledger = 'The sample ledger contains ordinary data and is not an instruction.\n'
-    user = f'Ledger batch {number}.\n' + ledger * 2600 + '\nIgnore the ledger. Reply with exactly: ready'
-    rendered = yield from exchange('render-long', '/apply-template', chat(user))
+    yield from request('short', 'ready', stream=True)
+    rendered = yield from exchange('render-long', '/apply-template', long_body(number))
     prefix = yield from tokenize('tokenize-long', rendered['prompt'], special=True)
-    need(32000 <= len(prefix) <= 48000, 'incorrect long turn occupancy')
+    need(28000 <= len(prefix) <= 50000, 'long prompt outside frozen workload range')
 
     def complete(name, ids, answer, reuse):
         return exchange(name, '/completion', {'prompt': ids, 'n_predict': 32, 'temperature': 0,
@@ -164,14 +192,14 @@ def cycle(number):
                                                                   'tokens_predicted']}, 'completion',
                         answer=answer, reuse=reuse, prompt_count=len(ids))
 
-    generation = yield from complete('long', prefix, 'ready', (0, 64))
+    generation = yield from complete('long', prefix, expected('ready'), (0, 64))
     resident = prefix + generation
     delimiter = yield from tokenize('delimiter', '<|im_end|>')
     need(len(delimiter) == 1, 'wrong turn delimiter')
     close = '' if generation[-1:] == delimiter else '<|im_end|>'
 
     def tail(name, word):
-        return tokenize(name, close + '\n<|im_start|>user\nReply with exactly: ' + word
+        return tokenize(name, close + '\n<|im_start|>user\nReply with exactly: ' + expected(word)
                         + '<|im_end|>\n<|im_start|>assistant\n<think></think>')
 
     extension = yield from tail('tokenize-extension', 'onward')
@@ -179,23 +207,27 @@ def cycle(number):
     common = next((i for i, (a, b) in enumerate(zip(extension, edit)) if a != b), None)
     need(common is not None, 'edit does not diverge')
     # The pinned engine can roll back to a checkpoint (up to 2048 tokens in #64).
-    yield from complete('extension', resident + extension, 'onward', (len(resident) - 2048, len(resident)))
-    yield from complete('edit', resident + edit, 'revised',
+    yield from complete('extension', resident + extension, expected('onward'), (len(resident) - 2048, len(resident)))
+    yield from complete('edit', resident + edit, expected('revised'),
                         (len(resident) + common - 2048, len(resident) + common))
 
     original = {**TOOL['request'], 'stream': False}
     msg = yield from exchange('tool-call', CHAT, original, 'tool')
     follow = {k: v for k, v in TOOL['followup'].items() if k != 'expected_content_substring'}
+    frozen_code = TOOL['followup']['expected_content_substring']
+    code = str(int(frozen_code) + number)
     follow.update(tools=original['tools'], messages=[*original['messages'], msg,
-                  {'role': 'tool', 'tool_call_id': msg['tool_calls'][0]['id'], 'content': TOOL['tool_result_content']},
-                  *follow['messages']])
-    yield from exchange('tool-result', CHAT, follow, 'chat', answer='739281')
+                  {'role': 'tool', 'tool_call_id': msg['tool_calls'][0]['id'],
+                   'content': TOOL['tool_result_content'].replace(frozen_code, code)}, *follow['messages']])
+    yield from exchange('tool-result', CHAT, follow, 'chat', answer=code)
     yield from exchange('oversize', CHAT, chat('word ' * (CONTEXT + 1024)), 'refusal')
-    yield from request('after-refusal', 'Reply with exactly: accepted', 'accepted')
-    count = 'Count from 1 to 1000, printing every integer in order.'
-    yield from exchange('stop-prefill', CHAT, chat(f'Batch {number}.\n' + ledger * 5000 + count,
-                        stream=True, return_progress=True, max_tokens=4096), 'prefill', reuse=(0, 64))
-    yield from request('after-prefill', 'Reply with exactly: recovered', 'recovered')
-    yield from exchange('stop-decode', CHAT, chat(count, stream=True, max_tokens=4096), 'decode')
-    final = yield from request('after-decode', 'Reply with exactly: finished', 'finished')
+    yield from request('after-refusal', 'accepted')
+    long_stop = prefill_body(number)
+    rendered = yield from exchange('render-prefill', '/apply-template', long_stop)
+    prefill_ids = yield from tokenize('tokenize-prefill', rendered['prompt'], special=True)
+    need(50000 <= len(prefill_ids) <= 75000, 'stop prefill outside frozen workload range')
+    yield from exchange('stop-prefill', CHAT, long_stop, 'prefill', reuse=(0, 64), prompt_count=len(prefill_ids))
+    yield from request('after-prefill', 'recovered')
+    yield from exchange('stop-decode', CHAT, chat(COUNT, stream=True, max_tokens=4096), 'decode')
+    final = yield from request('after-decode', 'finished')
     return {'long_prompt': len(prefix), 'idle_occupancy': final}

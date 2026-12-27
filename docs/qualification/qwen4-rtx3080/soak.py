@@ -73,7 +73,7 @@ def freeze():
     git('merge-base', '--is-ancestor', CHECKOUT_BASE, 'HEAD')
     pins = inputs()
     plan = {'schema': 1, 'mode': 'live', 'head': git('rev-parse', 'HEAD'), 'source': sources(), 'host': host(),
-            'device': e.DEVICE, 'gpu': e.GPU, 'limits': e.limits(), 'environment': ENV, 'inputs': pins,
+            'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(), 'environment': ENV, 'inputs': pins,
             'command': e.command(pins), 'ram_command': e.ram_command(pins)}
     e.validate_plan(plan)
     return plan
@@ -136,13 +136,13 @@ def pmon_used(index, output):
             continue
         seen = True
         fields = line.split()
-        e.need(len(fields) >= 5 and int(fields[0]) == index, 'malformed GPU client sample')
+        e.need(len(fields) >= 10 and int(fields[0]) == index, 'malformed GPU client sample')
         if fields[1] == '-':
             e.need(not clients and all(v == '-' for v in fields[1:]), 'mixed empty GPU client row')
             continue
-        pid, kind, sm = int(fields[1]), fields[2], fields[3]
-        e.need(sm == '-' or sm.isdecimal(), 'invalid GPU client utilization')
-        clients.append({'pid': pid, 'type': kind, 'sm': None if sm == '-' else int(sm)})
+        pid, kind, *activity = fields[1:9]
+        e.need(all(v == '-' or v.isdecimal() for v in activity), 'invalid GPU client utilization')
+        clients.append({'pid': int(pid), 'type': kind, 'activity': [None if v == '-' else int(v) for v in activity]})
     e.need(seen, 'missing GPU client telemetry')
     return clients
 
@@ -158,13 +158,18 @@ def watchdog_ready():
 
 
 def device():
-    query = 'index,uuid,name,compute_cap,memory.total,driver_version,memory.used,utilization.gpu'
+    query = ('index,uuid,name,compute_cap,memory.total,driver_version,memory.used,utilization.gpu,'
+             'utilization.memory,utilization.encoder,utilization.decoder,utilization.jpeg,utilization.ofa')
     values = command(['/usr/bin/nvidia-smi', '-i', e.GPU, '--query-gpu=' + query,
                       '--format=csv,noheader,nounits'], timeout=.55, env=ENV).split(', ')
-    index, uuid, name, cap, total, driver, used, util = values
+    index, uuid, name, cap, total, driver, used, *activity = values
     output = command(['/usr/bin/nvidia-smi', 'pmon', '-i', index, '-c', '1', '-s', 'um'], timeout=.55, env=ENV)
+    traffic = command(['/usr/bin/nvidia-smi', 'dmon', '-i', index, '-c', '1', '-s', 't'], timeout=.55, env=ENV)
+    row, = [line.split() for line in traffic.splitlines() if line.strip() and not line.startswith('#')]
+    e.need(len(row) == 3 and row[0] == index, 'malformed device PCIe traffic sample')
     return {'uuid': uuid, 'identity': [name, cap, total, driver], 'used_bytes': int(used) * e.MIB,
-            'util': int(util), 'clients': pmon_used(int(index), output)}
+            'activity': list(map(int, activity)), 'pcie_mb_s': list(map(int, row[1:])),
+            'clients': pmon_used(int(index), output)}
 
 
 def pidexe(pid):
@@ -208,8 +213,9 @@ class Stop(ValueError):
 
 
 class Job:
-    def __init__(self, path, plan, trace, start):
+    def __init__(self, path, plan, trace, start, deadline=None):
         self.path, self.plan, self.trace, self.start = path, plan, trace, start
+        self.deadline = deadline if deadline is not None else start + e.BATCH*e.NS
         self.group = _cgroup(os.getpid())
         e.need(self.group.name == unit(path) and self.group != Path('/sys/fs/cgroup'), 'not in its delegated service')
         self.lock = threading.RLock()
@@ -230,16 +236,16 @@ class Job:
             return self.trace.emit(event, phase=self.phase, **fields)
 
     def stage(self, name):
-        self.check(ignore_stop=name in ('closing', 'finish'))
         with self.lock:
+            self.check(ignore_stop=name in ('closing', 'finish'))
             self.phase = name
+            self.sample = None
             return self.emit('phase')
 
     def get_sample(self):
         began = time.monotonic_ns()
         # During warmup/window/reply the exact pair must stay present and in this unit.
-        with self.lock:
-            pair, phase, proc = self.pair, self.phase, self.proc
+        pair, phase, proc = self.pair, self.phase, self.proc
         processes = []
         owned = []
         if proc is not None and proc.poll() is None:
@@ -279,41 +285,45 @@ class Job:
     def monitor(self):
         while not self.stop_event.is_set():
             began = time.monotonic()
-            try:
-                phase, sample = self.get_sample()
-                with self.lock:
-                    # No sample collected across a phase is evidence for either phase.
-                    if self.phase != phase:
-                        continue
-                    self.sample = sample
-                    self.emit('sample', sample=sample)
-                    if (sample['end_ns'] - (self.last_sample or self.start)) > e.GAP * e.NS:
+            with self.lock:
+                sample = None
+                try:
+                    # No action may slip between readback and publishing its usable witness or trip.
+                    phase, sample = self.get_sample()
+                    if time.monotonic_ns() - (self.last_sample or self.start) > e.GAP * e.NS:
                         raise Stop('telemetry-gap')
                     if abs(sample['boottime_delta_ns'] - self.boottime_delta) >= .1*e.NS:
                         raise Stop('host-suspended')
-                    self.last_sample = sample['begin_ns']
                     if (self.path / 'stop').exists() and phase not in ('abort', 'closing', 'finish'):
-                        if self.proc is not None and self.proc.poll() is None:
-                            self.emergency_kill()
+                        self.emergency_kill()
                     failure = e.guard(sample, sample['owned'], quiet=phase in ('quiet', 'verify'))
                     if failure:
                         raise Stop(failure)
+                    self.emit('sample', sample=sample)
                     watchdog_ready()
-            except Exception as error:
-                with self.lock:
-                    self.error = str(error) if isinstance(error, Stop) else 'telemetry-missing'
-                    self.emit('guard-error', reason=self.error, detail=str(error))
-                    # Immediate kill only of the experiment's own pair (unit wall limit is independent).
-                    self.emergency_kill()
-                return
+                    self.last_sample = sample['begin_ns']
+                    self.sample = sample
+                except Exception as error:
+                    self.trip(error, sample)
+                    return
             self.stop_event.wait(max(0, e.INTERVAL - (time.monotonic() - began)))
+
+    def trip(self, error, sample=None):
+        with self.lock:
+            if self.error:
+                return
+            self.error = str(error) if isinstance(error, Stop) else 'telemetry-missing'
+            self.sample = None
+            self.emergency_kill()  # never depend on an evidence write before stopping the payload
+            self.emit('guard-error', reason=self.error, detail=str(error), sample=sample)
 
     def emergency_kill(self):
         for target in reversed(self.targets):
             with suppress(ValueError, OSError):
                 safe_signal(target, signal.SIGKILL)
         if self.proc is not None and self.proc.poll() is None:
-            self.proc.kill()  # subprocess owns this direct child and hasn't reaped it
+            with suppress(OSError):
+                self.proc.kill()  # subprocess owns this direct child and hasn't reaped it
 
     def stage_abort(self):
         with self.lock:
@@ -327,22 +337,25 @@ class Job:
             raise Stop('telemetry-gap')
         if not ignore_stop and (self.path / 'stop').exists():
             raise Stop('stopped')
-        if time.monotonic_ns() - self.start >= (e.BATCH - e.CLEAN) * e.NS:
+        if time.monotonic_ns() >= self.deadline - e.CLEAN*e.NS:
             raise Stop('time-limit')
 
     def witness(self, since, *, timeout=e.GAP, ignore_stop=False):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            self.check(ignore_stop=ignore_stop)
             with self.lock:
+                self.check(ignore_stop=ignore_stop)
                 if self.sample and self.sample['begin_ns'] > since:
                     return self.sample
             time.sleep(.025)
         raise Stop('missing-witness')
 
     def launch(self, role, output):
-        self.check(ignore_stop=self.phase == 'closing')
         with self.lock:
+            self.check(ignore_stop=self.phase == 'closing')
+            e.need(self.sample and time.monotonic_ns() - self.sample['begin_ns'] < e.GAP*e.NS,
+                   'no usable launch-phase witness')
+            self.emit('payload', role=role)
             self.proc = sp.Popen([*PYTHON, '_exec', str(self.path), role],
                                  stdin=sp.DEVNULL, stdout=output, stderr=sp.STDOUT, env=ENV)
             return self.proc
@@ -377,7 +390,7 @@ class Job:
                          {'Content-Type': 'application/json'})
             with conn.getresponse() as res:
                 status = res.status
-                if body is not None and body.get('stream') and status == 200:
+                if mode != 'prepare' and body is not None and body.get('stream') and status == 200:
                     e.need(res.getheader('Content-Type', '').startswith('text/event-stream'), 'SSE content type missing')
                     size = 0
                     while raw := res.readline(2*e.MIB):
@@ -432,9 +445,13 @@ class Job:
                             e.need(ident['exe'] == self.plan['inputs'][role]['path'] and _cgroup(ident['pid']) == self.group,
                                    'live pair does not match pin or scope')
                         verify_mappings(pair, self.plan['inputs'])
+                        with self.log.open('rb') as raw:
+                            startup = raw.read(2*e.MIB).decode('utf-8', 'replace')
+                        e.placement(startup)
                         with self.lock:
                             self.pair = pair
-                            self.emit('ready', pair=pair, command=self.plan['command'], props=props['response'])
+                            self.emit('ready', pair=pair, command=self.plan['command'], props=props['response'],
+                                      startup=startup)
                         return
             else:
                 e.need(not children, 'unexpected extra engine children')
@@ -455,7 +472,8 @@ class Job:
             except Exception as error:
                 self.emit('http-error', spec=spec, detail=str(error))
                 raise
-            deadline = time.monotonic() + e.CLEAN if spec['mode'] not in ('prepare', 'refusal') else 0
+            no_dispatch = spec['mode'] in ('prepare', 'refusal')
+            deadline = time.monotonic() + (.1 if no_dispatch else e.CLEAN)
             while True:
                 self.check()
                 with self.log.open('rb') as raw:
@@ -464,7 +482,7 @@ class Job:
                 e.need(len(data) < 2*e.MIB, 'unbounded per-turn adapter log')
                 complete = data.rsplit(b'\n', 1)[0] + b'\n' if b'\n' in data else b''
                 log = complete.decode('utf-8', 'replace')
-                if w.native(log) or time.monotonic() >= deadline:
+                if w.native(log) or (no_dispatch and w.dispatch(log)) or time.monotonic() >= deadline:
                     break
                 time.sleep(.025)
             self.log_offset += len(complete)
@@ -481,8 +499,12 @@ class Job:
         pair, proc = self.pair, self.proc
         known = [p['pid'] for p in self.targets]
         if fault:
-            e.need(pair and safe_signal(pair['engine'], signal.SIGKILL), 'could not inject owned engine failure')
-            self.emit('fault', signal='SIGKILL', target=pair['engine'])
+            self.witness(begin)
+            with self.lock:
+                self.check()
+                e.need(self.sample and pair and safe_signal(pair['engine'], signal.SIGKILL),
+                       'could not inject owned engine failure')
+                self.emit('fault', signal='SIGKILL', target=pair['engine'])
         if proc is not None and proc.poll() is None:
             if abort:
                 self.emergency_kill()
@@ -566,10 +588,10 @@ def run_job(job):
         job.stage('verify')
         verify_pins(job.plan, job.check)
         job.emit('pins', inputs=job.plan['inputs'])
-        job.stage('opening')
+        job.witness(job.stage('opening'))
         job.ram()
         opening = True
-        job.stage('launch')
+        job.witness(job.stage('launch'))
         job.connect('soak.log')
         job.stage('warmup')
         warmup = time.monotonic_ns()
@@ -594,7 +616,7 @@ def run_job(job):
         job.emit('window-seal', cycles=n, pair=job.pair, boundary_ns=boundary)
         job.stage('fault')
         job.cleanup(baseline, fault=True)
-        job.stage('restart')
+        job.witness(job.stage('restart'))
         job.connect('restart.log')
         job.stage('first-reply')
         job.workload(w.first_reply())
@@ -604,8 +626,9 @@ def run_job(job):
     except Exception as error:
         reason = (str(error) if isinstance(error, Stop) else
                   'stopped' if (job.path / 'stop').exists() else 'workload-or-admission')
-        job.emit('failure', reason=reason, detail=str(error))
-        job.emergency_kill()
+        with job.lock:
+            job.emergency_kill()
+            job.emit('failure', reason=reason, detail=str(error))
         if job.phase in ('quiet', 'verify') and not opening and job.proc is None:
             clean = True  # refused before any experimental process was launched
         elif not job.error and baseline is not None:
@@ -618,7 +641,7 @@ def run_job(job):
     finally:
         if opening and clean:
             try:
-                job.stage('closing')
+                job.witness(job.stage('closing'), ignore_stop=True)
                 job.ram()
             except Exception as error:
                 clean = False
@@ -639,6 +662,7 @@ def unit(directory):
 
 def private_directory(path):
     path.mkdir(mode=0o700, exist_ok=True)
+    e.sync_dir(path.parent)
     st = path.lstat()
     e.need(path == path.resolve() and st.st_uid == os.getuid() and st.st_mode & 0o777 == 0o700
            and path.is_dir() and not path.is_relative_to(ROOT), 'use a private directory outside the checkout')
@@ -671,7 +695,7 @@ def locked(root):
         yield
 
 
-def submit(root, plan_path, approved, margin):
+def submit(root, plan_path, candidate_digest):
     e.need(root == CAMPAIGN, f'use the single cumulative campaign root: {CAMPAIGN}')
     root = private_directory(root)
     with locked(root):
@@ -681,56 +705,67 @@ def submit(root, plan_path, approved, margin):
         path.mkdir(mode=0o700)
         trace = e.Trace(path / 'trace.jsonl')
         submitted = False
+        reservation = None
+        plan = None
         try:
             e.need(plan_path.stat().st_size <= e.MIB, 'oversize run plan')
             plan = e.read_json(plan_path.read_bytes())
             e.atomic(path / 'plan.json', plan)
-            trace.emit('reservation', attempt=path.name, plan=w.digest(plan), seconds=e.BATCH, boot=e.EPOCH.read_text().strip())
             e.validate_plan(plan)
-            e.need(approved == w.digest(plan) and margin == e.VRAM_MARGIN_MIB and plan == freeze(),
-                   'exact plan/head or reviewed GPU stopping margin not authorized')
+            e.need(candidate_digest == w.digest(plan) and plan == freeze(), 'exact plan/head digest mismatch')
+            e.need(e.VRAM_BOUND_ESTABLISHED, 'pinned whole-card VRAM stopping bound not established; see soak.md')
             for old in dirs:
                 state = command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '--value', unit(old)])
                 e.need(state in ('inactive', 'failed'), 'previous batch service is still active or unknown')
             e.check_budget(sum(e.account(d) for d in dirs), len(dirs), used)
+            reservation = trace.emit('reservation', attempt=path.name, plan=candidate_digest, seconds=e.BATCH,
+                                     boot=e.EPOCH.read_text().strip())
+            e.need(time.monotonic_ns() - reservation < e.START_SLACK*e.NS, 'reservation expired before submission')
             submitted = True
             command(['/usr/bin/systemd-run', '--user', '--no-block', '--quiet', f'--unit={unit(path)}',
                      '-p', 'UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT',
-                     '-p', 'Type=exec', '-p', f'RuntimeMaxSec={e.BATCH-e.CLEAN}', '-p', f'TimeoutStopSec={e.CLEAN}',
+                     '-p', 'Type=exec', '-p', f'TimeoutStartSec={e.START_SLACK}',
+                     '-p', f'RuntimeMaxSec={e.BATCH-e.CLEAN-e.START_SLACK}', '-p', f'TimeoutStopSec={e.CLEAN}',
                      '-p', 'KillMode=control-group', '-p', 'Restart=no', '-p', 'OOMPolicy=kill',
                      '-p', 'WatchdogSec=3s', '-p', 'WatchdogSignal=SIGKILL', '-p', 'TimeoutAbortSec=2s',
                      '-p', 'NotifyAccess=main', '-p', 'LimitCORE=0',
                      '-p', f'MemoryMax={e.RAM_CAP}', '-p', 'MemorySwapMax=0', '-p', 'TasksMax=256',
                      '-p', 'StandardOutput=null', '-p', 'StandardError=null',
-                     *PYTHON, '_job', str(path), approved])
+                     *PYTHON, '_job', str(path), candidate_digest])
         except Exception as error:
             # Refusals before submission have no worker; after an ambiguous submit preserve reservation.
             if submitted:
                 raise
             if not trace.index:
-                trace.emit('reservation', attempt=path.name, plan=None, seconds=e.BATCH, boot=e.EPOCH.read_text().strip())
+                reservation = trace.emit('reservation', attempt=path.name, plan=w.digest(plan) if plan is not None else None,
+                                         seconds=e.BATCH, boot=e.EPOCH.read_text().strip())
             trace.emit('refused', detail=str(error))
-            trace.emit('end', started_ns=None, clean=True, failure='refused')
+            trace.emit('end', started_ns=None, reservation_ns=reservation, clean=True, failure='refused')
             e.atomic(path / 'receipt.json', {'hash': trace.tail, 'seq': trace.index-1})
             raise
     return path
 
 
-def worker(path, approved):
+def worker(path, candidate_digest):
     e.need(path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path), 'invalid worker scope')
     plan = e.read_json((path / 'plan.json').read_bytes())
     trace = e.Trace(path / 'trace.jsonl')
     reserve, = e.rows(trace.path)
-    e.need(reserve['event'] == 'reservation' and approved == reserve['plan'] == w.digest(plan)
+    e.need(e.VRAM_BOUND_ESTABLISHED and reserve['event'] == 'reservation'
+           and candidate_digest == reserve['plan'] == w.digest(plan)
            and reserve['boot'] == e.EPOCH.read_text().strip() and plan == freeze()
-           and time.monotonic_ns() - reserve['ns'] < 10*e.NS, 'stale reservation or altered executable')
+           and reserve['deadline_ns'] == reserve['ns'] + e.BATCH*e.NS
+           and 0 <= time.monotonic_ns() - reserve['ns'] < e.START_SLACK*e.NS,
+           'stale reservation, altered executable or unestablished device bound')
     trace.index, trace.tail, trace.size = 1, reserve['hash'], trace.path.stat().st_size
     started = trace.emit('start', boot=reserve['boot'], utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
     e.need(int(os.environ.get('WATCHDOG_USEC', '0')) == 3_000_000, 'independent sampling watchdog is not active')
-    job = Job(path, plan, trace, started)
+    e.need(started - reserve['ns'] < e.START_SLACK*e.NS, 'service missed reservation start horizon')
+    job = Job(path, plan, trace, started, reserve['deadline_ns'])
     reason, clean = run_job(job)
     logs = {name: e.sha_file(path / name) for name in ('soak.log', 'restart.log') if (path / name).exists()}
-    trace.emit('end', phase=job.phase, started_ns=started, clean=clean, failure=reason, logs=logs)
+    trace.emit('end', phase=job.phase, started_ns=started, reservation_ns=reserve['ns'],
+               clean=clean, failure=reason, logs=logs)
     e.atomic(path / 'receipt.json', {'hash': trace.tail, 'seq': trace.index-1})
     return int(bool(reason) or not clean)
 
@@ -744,8 +779,9 @@ def main():
         plan = e.read_json((path / 'plan.json').read_bytes())
         e.validate_plan(plan)
         reserve = next(e.rows(path / 'trace.jsonl'))
-        e.need(reserve['event'] == 'reservation' and reserve['plan'] == w.digest(plan)
-               and reserve['boot'] == e.EPOCH.read_text().strip() and not (path / 'receipt.json').exists(),
+        e.need(e.VRAM_BOUND_ESTABLISHED and reserve['event'] == 'reservation' and reserve['plan'] == w.digest(plan)
+               and reserve['boot'] == e.EPOCH.read_text().strip() and not (path / 'receipt.json').exists()
+               and time.monotonic_ns() < reserve['deadline_ns'] - e.CLEAN*e.NS,
                'missing intact active reservation')
         sandbox_exec(plan[role])
     if args[0:1] == ['_job']:
@@ -757,8 +793,7 @@ def main():
     launch = subs.add_parser('launch', help='submit exactly one independently authorized batch')
     launch.add_argument('root', type=Path)
     launch.add_argument('plan', type=Path)
-    launch.add_argument('--approve-plan', required=True)
-    launch.add_argument('--verified-vram-margin-mib', required=True, type=int)
+    launch.add_argument('--plan-digest', required=True, help='bind the exact reviewed manifest; not an approval signature')
     for name in ('status', 'stop', 'replay'):
         subs.add_parser(name).add_argument('attempt', type=Path)
     arg = parser.parse_args(args)
@@ -769,7 +804,7 @@ def main():
         e.atomic(arg.plan, plan)
         print(w.digest(plan))
     elif arg.operation == 'launch':
-        print(submit(arg.root.absolute(), arg.plan, arg.approve_plan, arg.verified_vram_margin_mib))
+        print(submit(arg.root.absolute(), arg.plan, arg.plan_digest))
     elif arg.operation == 'status':
         print(command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '-p', 'SubState',
                        '-p', 'Result', unit(arg.attempt)]))
