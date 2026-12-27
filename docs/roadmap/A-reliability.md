@@ -1,6 +1,6 @@
 # A · Continuous server reliability
 
-[Roadmap](README.md) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Proposal [#95](https://github.com/brunoorsolon/redrock/issues/95) · [Hardware and evidence rules](evidence.md)
 
 **Question:** Can one adapter and one engine serve a mixed workload for hours without leaking state or resources? The [Hy4 ledger](../qualification/report-cards/hy4-redrock-hip/attempts.json) records 252 native requests across 58 attempts with requests, but no more than 16 within an attempt. The longest attempt lasted about 32 minutes. The [coding driver](../qualification/qwen4-hip-control/run.py) starts a separate server per task. Adding more tasks does not test the lifetime of one server.
 

@@ -1,6 +1,6 @@
 # B · Reuse shared prefixes after a conversation changes
 
-[Roadmap](README.md) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Proposal [#96](https://github.com/brunoorsolon/redrock/issues/96) · [Hardware and evidence rules](evidence.md)
 
 **Question:** How much repeated prefill can we safely avoid on edited coding conversations? [Hy4 HTTP](../qualification/hy4-http.md) reused 40,003 of 40,020 positions for a true extension. It reused none on the modified ledger replay at 262,144 context. The middle replay took 312.69 seconds to first token versus 0.82 seconds in a different llama.cpp setup. These timings motivate an investigation, not a predicted gain.
 

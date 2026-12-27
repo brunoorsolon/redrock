@@ -1,6 +1,6 @@
 # C · Hy4.1 Flash: evaluate before porting
 
-[Roadmap](README.md) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Proposal [#97](https://github.com/brunoorsolon/redrock/issues/97) · [Hardware and evidence rules](evidence.md)
 
 **Decision:** retain Hy4, recommend a separate llama.cpp control, or justify adapting a retained native engine. The [Hy4 baseline](../qualification/hy4-http.md) stands; its optional hard jobs are not a prerequisite.
 

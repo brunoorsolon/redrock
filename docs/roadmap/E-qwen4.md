@@ -1,6 +1,6 @@
 # E · Qwen4 references, storage and cache controls
 
-[Roadmap](README.md) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · E3 proposal [#99](https://github.com/brunoorsolon/redrock/issues/99) · [Hardware and evidence rules](evidence.md)
 
 Repair the numerical evidence for the 20 GB RTX 3080 before using it as a reference. Keep the existing work under [#54](https://github.com/brunoorsolon/redrock/issues/54); the post-#82 study is a separate comparison, not a rerun of every earlier result.
 

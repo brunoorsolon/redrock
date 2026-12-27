@@ -8,13 +8,15 @@ The letters are stable references within the roadmap. Numbers such as C1 identif
 
 | Priority | Specification | First decision | Tracker |
 |---|---|---|---|
-| 1 | [C · Hy4.1 Flash](C-hy41.md) | Can an existing loader, format and runtime support the new checkpoint? | Control before native work |
-| 2 | [B · Hy4 shared-prefix reuse](B-prefix.md) | Do edited prompts waste enough prefill to justify a safe state restore? | [#82](https://github.com/brunoorsolon/redrock/issues/82) covered Qwen4 only |
-| 3 | [A · Continuous reliability](A-reliability.md) | Can one process remain correct and bounded through repeated use? | Separate endurance from coding grades |
-| Parallel | [E · Qwen4 and NVIDIA references](E-qwen4.md) | Can we rely on the CUDA reference, and which storage and cache controls work? | [#87](https://github.com/brunoorsolon/redrock/issues/87) → [#65](https://github.com/brunoorsolon/redrock/issues/65); [#57](https://github.com/brunoorsolon/redrock/issues/57) independent |
-| 4 | [D · Mistral 5 Nano](D-mistral.md) | Is a separate llama.cpp configuration useful enough? | [#88](https://github.com/brunoorsolon/redrock/issues/88) first |
+| 1 | [C · Hy4.1 Flash](C-hy41.md) | Can an existing loader, format and runtime support the new checkpoint? | [#97](https://github.com/brunoorsolon/redrock/issues/97) · control before native work |
+| 2 | [B · Hy4 shared-prefix reuse](B-prefix.md) | Do edited prompts waste enough prefill to justify a safe state restore? | [#96](https://github.com/brunoorsolon/redrock/issues/96) · [#82](https://github.com/brunoorsolon/redrock/issues/82) covered Qwen4 only |
+| 3 | [A · Continuous reliability](A-reliability.md) | Can one process remain correct and bounded through repeated use? | [#95](https://github.com/brunoorsolon/redrock/issues/95) · endurance, not a coding grade |
+| Parallel | [E · Qwen4 and NVIDIA references](E-qwen4.md) | Can we rely on the CUDA reference, and which storage and cache controls work? | [#87](https://github.com/brunoorsolon/redrock/issues/87) → [#65](https://github.com/brunoorsolon/redrock/issues/65); [#57](https://github.com/brunoorsolon/redrock/issues/57) storage; [#99](https://github.com/brunoorsolon/redrock/issues/99) cache |
+| 4 | [D · Mistral 5 Nano](D-mistral.md) | Is a separate llama.cpp configuration useful enough? | [#88](https://github.com/brunoorsolon/redrock/issues/88) exploration → [#98](https://github.com/brunoorsolon/redrock/issues/98) comparison |
 | 5 | [F · DeepSeek V4.1](F-deepseek.md) | Can either route fit at useful latency? | [#9 GGUF](https://github.com/brunoorsolon/redrock/issues/9) and [#10 EXL3](https://github.com/brunoorsolon/redrock/issues/10) are independent |
 | 6 | [G · Concurrent serving](G-concurrency.md) | Can two clients share an engine without sharing state? | [#11](https://github.com/brunoorsolon/redrock/issues/11), critical |
+
+**Choosing a source for delivery:** #95–#99 are proposals for review. #98 is conditional on #88. #99 covers E3 only. For F choose either #9 or #10; for G use #11. Those existing issues already define the work. Check the [delivery requirements](#how-to-use-the-tracker) before invoking a workflow.
 
 ## Choose the next assignment
 

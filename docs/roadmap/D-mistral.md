@@ -1,6 +1,6 @@
 # D · Mistral 5 Nano: is the standalone control enough?
 
-[Roadmap](README.md) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Follow-up proposal [#98](https://github.com/brunoorsolon/redrock/issues/98) · [Hardware and evidence rules](evidence.md)
 
 Start with [#88](https://github.com/brunoorsolon/redrock/issues/88) after the active model campaign. That exploration covers feasibility and a recommendation, **not** a port. A comparative coding study is a follow-up only if the baseline is useful. Schedule one live model campaign at a time.
 
