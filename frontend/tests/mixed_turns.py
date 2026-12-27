@@ -173,7 +173,8 @@ class Fixture:
             finally:
                 if "native" not in result:
                     result["native"] = self.native_since_request()
-                emit({"at_ns": time.monotonic_ns(), **result})
+                result["at_ns"] = time.monotonic_ns()
+                emit(result)
         return result
 
     def prepare(self, emit, cycle, name, path, body, key, value_type):
@@ -317,14 +318,24 @@ def verify(request, result):
     return "reply"
 
 
+def chat_turn(fixture, cycle, emit, name, *, messages=None, mode="reply", expected=None, reply=None, **options):
+    body = {"model": "fake", "messages": messages or [{"role": "user", "content": f"Check {cycle}: {name}."}],
+            "max_tokens": 64, "temperature": 0, "reasoning_effort": "off", **options}
+    return fixture.turn(emit, cycle, name, CHAT, body, expected or {"content": f"Result {cycle}: {name}."},
+                        mode=mode, reply=reply)
+
+
+def occupancy(result):
+    done = result["native"][-1]["line"].split()
+    return int(done[1]) + int(done[2])
+
+
 def run_cycle(fixture, cycle, emit, *, controls=False):
     """Run one serial mixed cycle; raise on unexpected evidence; emit failures too."""
     answer = lambda name: f"Result {cycle}: {name}."
 
-    def chat(name, *, messages=None, mode="reply", expected=None, reply=None, **options):
-        body = {"model": "fake", "messages": messages or [{"role": "user", "content": f"Check {cycle}: {name}."}],
-                "max_tokens": 64, "temperature": 0, "reasoning_effort": "off", **options}
-        return fixture.turn(emit, cycle, name, CHAT, body, expected or {"content": answer(name)}, mode=mode, reply=reply)
+    def chat(name, **options):
+        return chat_turn(fixture, cycle, emit, name, **options)
 
     chat("short", stream=True)
     # Token arrays make the *native* extension and edit exact, independent of chat-template suffixes.
@@ -367,11 +378,15 @@ def run_cycle(fixture, cycle, emit, *, controls=False):
         chat("after-stall")
         chat("missing-terminal", mode="missing-terminal", stream=True, expected={"content": answer("missing-terminal")})
         chat("after-missing-terminal")
-    done = last["native"][-1]["line"].split()
-    return int(done[1]) + int(done[2])
+    return occupancy(last)
 
 
-def rehearse(run, fixture):
+def published_rows(path):
+    # The watchdog may be appending the last line.
+    return map(json.loads, path.read_bytes().split(b"\n")[:-1])
+
+
+def rehearse(run, fixture, *, after_first_cycle=None):
     """Record an explicitly short CPU interval without changing the replay gate."""
     def mark(event, **fields):
         stamp = time.monotonic_ns()
@@ -390,28 +405,25 @@ def rehearse(run, fixture):
     cycle(0)
     mark("window-start")
     idle()
-    for number in (1, 2):
-        cycle(number)
-        idle()
+    cycle(1)
+    idle()
+    if after_first_cycle is not None:
+        after_first_cycle(run)
+    cycle(2)
+    idle()
     boundary = mark("window-end")
     run.request_window_seal()
 
     def witnessed():
-        rows = run.trace.read_bytes().split(b"\n")[:-1]  # the writer may still be appending the last line
-        return any(row["event"] == "window-sealed" and row["sample_at_ns"] >= boundary for row in map(json.loads, rows))
+        return any(row["event"] == "window-sealed" and row["sample_at_ns"] >= boundary
+                   for row in published_rows(run.trace))
 
     wait_for(witnessed, "no watchdog observation after the window boundary")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("adapter", type=Path)
-    parser.add_argument("vocabulary", type=Path)
-    parser.add_argument("attempt", type=Path, help="new attempt directory for trace.jsonl and fixture output")
-    parser.add_argument("--guarded", action="store_true", help="require hard limits in a transient user cgroup")
-    parser.add_argument("--soak-rehearsal", action="store_true", help="record a short, nonqualifying replay interval")
-    args = parser.parse_args()
-    attempt = args.attempt.resolve()
+@contextmanager
+def adapter_fixture(adapter, vocabulary, attempt, *, mode="cpu-fixture", soak=None):
+    attempt = attempt.resolve()
     with tempfile.TemporaryDirectory() as shim:
         with socket.socket() as reserve:
             reserve.bind(("127.0.0.1", 0))
@@ -421,34 +433,48 @@ def main():
         plan, wire = attempt / "plan", attempt / "wire"
         env = {k: v for k, v in os.environ.items() if not k.startswith("FAKE_")}
         env.update(FAKE_PLAN_FILE=str(plan), FAKE_WIRE_FILE=str(wire))
-        command = [args.adapter.resolve(), "--engine", engine, "-m", args.vocabulary.resolve(), "--jinja",
+        command = [adapter.resolve(), "--engine", engine, "-m", vocabulary.resolve(), "--jinja",
                    "--chat-template-file", HERE / "data/qwen4-chat-template.jinja",
                    "--host", "127.0.0.1", "--port", str(port), "--alias", "fake", "--", "--max-context", "4096"]
-        mode = "guarded-cpu-fixture" if args.guarded else "cpu-fixture"
-        soak = None
-        if args.soak_rehearsal:
-            from soak_replay import CPU_REHEARSAL
-            soak = CPU_REHEARSAL
         with OwnedRun(attempt, command, env=env, mode=mode, soak=soak) as run:
             def ready():
                 try:
                     with bounded_connection(port, 0.25) as conn:
                         conn.request("GET", "/health")
                         with conn.getresponse() as response:
-                            return response.status == 200 and json.load(response)["status"] == "ok"
+                            if response.status == 200:
+                                body = json.load(response)
+                                if body["status"] == "ok":
+                                    return {"status": response.status, "body": body}
                 except OSError:
-                    return False
+                    return None
 
-            wait_for(ready, "adapter not ready")
+            health = wait_for(ready, "adapter not ready")
             fixture = Fixture(port, run.adapter_pid, plan, wire)
             require(fixture.pair == run.identity, "HTTP fixture identity differs from owned pair")
             run.emit({"event": "fixture-start", "at_ns": time.monotonic_ns(),
-                      "identity": fixture.pair, "native": fixture.startup})
-            if args.soak_rehearsal:
-                rehearse(run, fixture)
-            else:
-                for cycle in (1, 2):
-                    run_cycle(fixture, cycle, run.emit, controls=cycle == 2)
+                      "identity": fixture.pair, "native": fixture.startup, "health": health})
+            yield run, fixture
+
+
+def main():
+    from soak_replay import CPU_REHEARSAL
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("adapter", type=Path)
+    parser.add_argument("vocabulary", type=Path)
+    parser.add_argument("attempt", type=Path, help="new attempt directory for trace.jsonl and fixture output")
+    parser.add_argument("--guarded", action="store_true", help="require hard limits in a transient user cgroup")
+    parser.add_argument("--soak-rehearsal", action="store_true", help="record a short, nonqualifying replay interval")
+    args = parser.parse_args()
+    mode = "guarded-cpu-fixture" if args.guarded else "cpu-fixture"
+    with adapter_fixture(args.adapter, args.vocabulary, args.attempt, mode=mode,
+                         soak=CPU_REHEARSAL if args.soak_rehearsal else None) as (run, fixture):
+        if args.soak_rehearsal:
+            rehearse(run, fixture)
+        else:
+            for cycle in (1, 2):
+                run_cycle(fixture, cycle, run.emit, controls=cycle == 2)
     label = "bounded CPU soak rehearsal" if args.soak_rehearsal else "mixed turns"
     print(f"{label}: two cycles on one adapter/engine pair; trace: {run.trace}")
 
