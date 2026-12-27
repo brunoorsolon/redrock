@@ -168,10 +168,10 @@ class Server(http.Server):
                     continue
                 path = Path(fields[5])
                 if str(path) not in libraries:
-                    st = path.stat()
-                    major, minor = (int(part, 16) for part in fields[3].split(":"))
-                    require(st.st_dev == os.makedev(major, minor) and st.st_ino == int(fields[4]), f"mapped library changed on disk: {path}")
-                    value = file_digest(path)
+                    # Linux maps reports the superblock device; Btrfs stat reports a subvolume device.
+                    mapped_path = process / "root" / path.relative_to("/")
+                    require(mapped_path.stat().st_ino == int(fields[4]), f"mapped library changed on disk: {path}")
+                    value = file_digest(mapped_path)
                     require(value == self.identity["libraries"].get(str(path)), f"unexpected mapped library {path}")
                     libraries[str(path)] = value
             require(libraries, f"no libraries observed for {name}")
