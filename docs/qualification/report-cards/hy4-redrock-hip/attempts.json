@@ -12802,5 +12802,1623 @@
    "scored-98304-recovery-9.stream-1.sse": "a6f6b280f0b4f648768dd4f466064b90b04f060562aaebc34940ab00d6d58077",
    "scored-98304-recovery-9.samples.tsv": "147029ef216d3d67cee0758a9be3060e1be505f310c555553f0641dcbf12d94d"
   }
+ },
+ {
+  "label": "scored-98304-retrieval-10-9",
+  "command": [
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/unbiased-strata",
+   "--engine",
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/strata-hy4",
+   "-m",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "53475",
+   "--alias",
+   "hy4",
+   "--jinja",
+   "--min-p",
+   "0",
+   "--repeat-penalty",
+   "1",
+   "--",
+   "--engram",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+   "--ctx",
+   "98304",
+   "--chunk",
+   "4096",
+   "--draft",
+   "off",
+   "--session-reuse",
+   "0"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T03:21:29Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 25769803776,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 3540,
+   "candidate_authorized": 26843545600,
+   "device_authorized": 30064771072,
+   "host_model_tiers": 64424509440,
+   "available_start_floor": 80530636800,
+   "deadline": 1798358468
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "OMP_NUM_THREADS": "8",
+   "HY4_CPU_THREADS": "8",
+   "HY4_CPU_EXPERTS": "1",
+   "HY4_RAM_BUDGET_GB": "52",
+   "HY4_KV_HOST": "0",
+   "HY4_KV_NO_GROW": "1",
+   "HY4_ENGRAM_ODIRECT": "1",
+   "HY4_EXPERT_VRAM_GB": "9",
+   "LD_LIBRARY_PATH": "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 98304,
+  "session_reuse": false,
+  "fixture_only": false,
+  "runner_sha256": "3e080909648db359be002b8639f9af2065f2ca88f57e533d277b51fab91a68aa",
+  "shared_runner_sha256": "9a37c770effad80baaa9ba46fdd8ee352812f6eaf12c044b23c42d7bafb47c5c",
+  "identity_sha256": "9ee7970fd3dc0924b7f57255f7fefa0baef9ed1fee3d7696dc9addadbaeba910",
+  "verified_inputs": [
+   {
+    "file": "Hy4-Flash-SQ-64.strata",
+    "bytes": 62030467072,
+    "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+    "verified_at": "2026-12-27T00:06:13+01:00",
+    "device": 66305,
+    "inode": 71565314,
+    "mode": "0o400",
+    "mtime_ns": 1798326339314940294,
+    "ctime_ns": 1798326373330046022
+   },
+   {
+    "file": "Hy4-Flash-Engram-Q8.strata",
+    "bytes": 67584905216,
+    "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+    "verified_at": "2026-12-27T00:17:27+01:00",
+    "device": 66305,
+    "inode": 71565315,
+    "mode": "0o400",
+    "mtime_ns": 1798327011152058213,
+    "ctime_ns": 1798327047821174194
+   }
+  ],
+  "storage": "uncontrolled OS cache; native Engram direct I/O",
+  "host_load_at_start": 3.328125,
+  "freeze_sha256": "4ea810f89cf0bde69b8a5f8275f065aeb32c50619f9ca859c46580b632d8c4f4",
+  "occupancy": 0.9112548828125,
+  "prefix_record_count": 2201,
+  "longest_prompt_tokens": 89580,
+  "startup_seconds": 8.92,
+  "device_vram_ready": 20360003584,
+  "chat_template_sha256": "0a712d404c35a867804f0bdd7d0b346ed3d54e9590b633750812131db5f02318",
+  "build_info": "b11072-db1f382bb",
+  "mapped_libraries": {
+   "unbiased-strata": {
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   },
+   "strata-hy4": {
+    "/usr/lib64/libamd_comgr.so.3.0": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
+    "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib/libhsa-runtime64.so.1.18.0": "63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   }
+  },
+  "scored": [
+   {
+    "test": "retrieval-10",
+    "context": 98304,
+    "seed": 9,
+    "expected": "c16201bb72",
+    "passed": true,
+    "prompt_sha256": "ac67ee0ae8ba435a7aa00a7cf2fa259a76cf922833a7fee570036bbb62fa39d6",
+    "prompt_ids_sha256": "0ec9dbd2136679a6c48c75988cc299e69ec40b217e3cd921bc31cabe406d5443",
+    "prompt_tokens": 89554,
+    "message_sha256": "92d468d4034786e0fc5bfc45a952bbf7f67aece4971d883f8a2eb9510cf3c0fb",
+    "message": {
+     "role": "assistant",
+     "content": "c16201bb72",
+     "reasoning_content": "We need answer user asks manifest seal of ledger entry 220. Need parse. Need provide seal only. Need locate entry 00220. In text: \"Ledger entry 00220: shipment received at depot 35, quantity 175 crates, manifest seal c16201bb72, clerk note...\" Need answer c16201bb72. Need ensure no confusion with entry 220 vs 0220? They ask ledger entry 220, equivalent 00220. Yes. Need final only seal. Done. Need final concise."
+    },
+    "finish_reason": "stop",
+    "usage": {
+     "completion_tokens": 116,
+     "prompt_tokens": 89554,
+     "total_tokens": 89670,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     }
+    },
+    "engine_timings": {
+     "cache_n": 0,
+     "prompt_n": 89554,
+     "prompt_ms": 97156.107,
+     "prompt_per_token_ms": 1.0848885253590013,
+     "prompt_per_second": 921.7536886281374,
+     "predicted_n": 116,
+     "predicted_ms": 5208.007,
+     "predicted_per_token_ms": 45.287017391304346,
+     "predicted_per_second": 22.08138353116653
+    },
+    "http_timings": {
+     "first_token_seconds": 97.2789,
+     "total_seconds": 102.4881,
+     "decode_tokens_per_second": 22.24
+    }
+   }
+  ],
+  "engine_requests": [
+   {
+    "produced": 116,
+    "prompt": 89554,
+    "prompt_ms": 97153.3,
+    "decode_ms": 5208.1,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   }
+  ],
+  "exit_code_after_sigterm": 0,
+  "shutdown_seconds": 0.464,
+  "host_load_at_end": 3.0673828125,
+  "seconds": 112.089,
+  "process_started": true,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 20512088064,
+   "device_gtt": 27332608,
+   "cgroup_memory": 54786715648,
+   "process_rss": 54758977536,
+   "process_rss_anon": 53285130240,
+   "disk_read": 61626413056,
+   "swap": 0,
+   "host_model_proxy": 54759092224,
+   "device_vram_before": 59916288,
+   "device_vram_after": 59916288,
+   "available_at_start": 91680604160,
+   "available_lowest": 37232435200
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card, desktop included; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "evidence_sha256": {
+   "scored-98304-retrieval-10-9.log": "7fcdfc107b1573d9e3867a33e89abfd92c3116770c2a412f9c7e101b4eaad042",
+   "scored-98304-retrieval-10-9.stream-1.sse": "797d6a1f22f43e169fbd0313283673b8e0be1566fe2e7aaf8ba404e8116e0dd8",
+   "scored-98304-retrieval-10-9.samples.tsv": "3208da93c1e753f0b956f4ca62edbe99741a97e780443319a6543ddf8415caa4"
+  }
+ },
+ {
+  "label": "scored-98304-retrieval-50-9",
+  "command": [
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/unbiased-strata",
+   "--engine",
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/strata-hy4",
+   "-m",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "33315",
+   "--alias",
+   "hy4",
+   "--jinja",
+   "--min-p",
+   "0",
+   "--repeat-penalty",
+   "1",
+   "--",
+   "--engram",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+   "--ctx",
+   "98304",
+   "--chunk",
+   "4096",
+   "--draft",
+   "off",
+   "--session-reuse",
+   "0"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T03:23:24Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 25769803776,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 3540,
+   "candidate_authorized": 26843545600,
+   "device_authorized": 30064771072,
+   "host_model_tiers": 64424509440,
+   "available_start_floor": 80530636800,
+   "deadline": 1798358468
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "OMP_NUM_THREADS": "8",
+   "HY4_CPU_THREADS": "8",
+   "HY4_CPU_EXPERTS": "1",
+   "HY4_RAM_BUDGET_GB": "52",
+   "HY4_KV_HOST": "0",
+   "HY4_KV_NO_GROW": "1",
+   "HY4_ENGRAM_ODIRECT": "1",
+   "HY4_EXPERT_VRAM_GB": "9",
+   "LD_LIBRARY_PATH": "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 98304,
+  "session_reuse": false,
+  "fixture_only": false,
+  "runner_sha256": "3e080909648db359be002b8639f9af2065f2ca88f57e533d277b51fab91a68aa",
+  "shared_runner_sha256": "9a37c770effad80baaa9ba46fdd8ee352812f6eaf12c044b23c42d7bafb47c5c",
+  "identity_sha256": "9ee7970fd3dc0924b7f57255f7fefa0baef9ed1fee3d7696dc9addadbaeba910",
+  "verified_inputs": [
+   {
+    "file": "Hy4-Flash-SQ-64.strata",
+    "bytes": 62030467072,
+    "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+    "verified_at": "2026-12-27T00:06:13+01:00",
+    "device": 66305,
+    "inode": 71565314,
+    "mode": "0o400",
+    "mtime_ns": 1798326339314940294,
+    "ctime_ns": 1798326373330046022
+   },
+   {
+    "file": "Hy4-Flash-Engram-Q8.strata",
+    "bytes": 67584905216,
+    "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+    "verified_at": "2026-12-27T00:17:27+01:00",
+    "device": 66305,
+    "inode": 71565315,
+    "mode": "0o400",
+    "mtime_ns": 1798327011152058213,
+    "ctime_ns": 1798327047821174194
+   }
+  ],
+  "storage": "uncontrolled OS cache; native Engram direct I/O",
+  "host_load_at_start": 2.9013671875,
+  "freeze_sha256": "4ea810f89cf0bde69b8a5f8275f065aeb32c50619f9ca859c46580b632d8c4f4",
+  "occupancy": 0.9112548828125,
+  "prefix_record_count": 2201,
+  "longest_prompt_tokens": 89580,
+  "startup_seconds": 8.923,
+  "device_vram_ready": 20360011776,
+  "chat_template_sha256": "0a712d404c35a867804f0bdd7d0b346ed3d54e9590b633750812131db5f02318",
+  "build_info": "b11072-db1f382bb",
+  "mapped_libraries": {
+   "unbiased-strata": {
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   },
+   "strata-hy4": {
+    "/usr/lib64/libamd_comgr.so.3.0": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
+    "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib/libhsa-runtime64.so.1.18.0": "63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   }
+  },
+  "scored": [
+   {
+    "test": "retrieval-50",
+    "context": 98304,
+    "seed": 9,
+    "expected": "308b320308",
+    "passed": true,
+    "prompt_sha256": "731459c1945f0a0c7729673b854fca3e0dff79e91f578325504183cc7cfa59b4",
+    "prompt_ids_sha256": "1380149e4a9321ea9d864c1326fdb6fc3281b9385bc9680c804ee60f7f9610fd",
+    "prompt_tokens": 89555,
+    "message_sha256": "27fabf964b27ac8ec7889ef5f6896b0c4f18940c56f17c4cf09a50eb5dc4f8bc",
+    "message": {
+     "role": "assistant",
+     "content": "308b320308",
+     "reasoning_content": "We need answer user asks manifest seal of ledger entry 1100. Need parse. Need find entry 01100. In provided ledger around 01100: \"Ledger entry 01100: shipment received at depot 49, quantity 831 crates, manifest seal 308b320308, clerk note...\" Need reply seal only. Need ensure entry 1100 means 01100. Yes. Need final only \"308b320308\". Need not include explanation."
+    },
+    "finish_reason": "stop",
+    "usage": {
+     "completion_tokens": 102,
+     "prompt_tokens": 89555,
+     "total_tokens": 89657,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     }
+    },
+    "engine_timings": {
+     "cache_n": 0,
+     "prompt_n": 89555,
+     "prompt_ms": 100334.244,
+     "prompt_per_token_ms": 1.1203645134275027,
+     "prompt_per_second": 892.5666495279517,
+     "predicted_n": 102,
+     "predicted_ms": 4509.059,
+     "predicted_per_token_ms": 44.64414851485149,
+     "predicted_per_second": 22.399352059930905
+    },
+    "http_timings": {
+     "first_token_seconds": 100.4576,
+     "total_seconds": 104.9678,
+     "decode_tokens_per_second": 22.6
+    }
+   }
+  ],
+  "engine_requests": [
+   {
+    "produced": 102,
+    "prompt": 89555,
+    "prompt_ms": 100331.3,
+    "decode_ms": 4509.2,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   }
+  ],
+  "exit_code_after_sigterm": 0,
+  "shutdown_seconds": 0.514,
+  "host_load_at_end": 4.0791015625,
+  "seconds": 114.623,
+  "process_started": true,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 20512096256,
+   "device_gtt": 27332608,
+   "cgroup_memory": 54786650112,
+   "process_rss": 54753931264,
+   "process_rss_anon": 53280227328,
+   "disk_read": 61623537664,
+   "swap": 0,
+   "host_model_proxy": 54754045952,
+   "device_vram_before": 59916288,
+   "device_vram_after": 59916288,
+   "available_at_start": 92380422144,
+   "available_lowest": 37314023424
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card, desktop included; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "evidence_sha256": {
+   "scored-98304-retrieval-50-9.log": "5490b4830bfa0453347c81c8665eb32ee26031f58ff4eaa46551192a81528773",
+   "scored-98304-retrieval-50-9.stream-1.sse": "93c472fbb776d38ec568ea837e71dae3262e20204607ed26b45ccc3dd496c2b3",
+   "scored-98304-retrieval-50-9.samples.tsv": "ba758ec598bd30e41d7fa0dc1cee01ae55e78311eb25fc346ac009e3e9e9f0fc"
+  }
+ },
+ {
+  "label": "scored-98304-retrieval-90-9",
+  "command": [
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/unbiased-strata",
+   "--engine",
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/strata-hy4",
+   "-m",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "43621",
+   "--alias",
+   "hy4",
+   "--jinja",
+   "--min-p",
+   "0",
+   "--repeat-penalty",
+   "1",
+   "--",
+   "--engram",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+   "--ctx",
+   "98304",
+   "--chunk",
+   "4096",
+   "--draft",
+   "off",
+   "--session-reuse",
+   "0"
+  ],
+  "outcome": "refused",
+  "started": "2026-12-27T03:25:22Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 25769803776,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 3540,
+   "candidate_authorized": 26843545600,
+   "device_authorized": 30064771072,
+   "host_model_tiers": 64424509440,
+   "available_start_floor": 80530636800,
+   "deadline": 1798358468
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "OMP_NUM_THREADS": "8",
+   "HY4_CPU_THREADS": "8",
+   "HY4_CPU_EXPERTS": "1",
+   "HY4_RAM_BUDGET_GB": "52",
+   "HY4_KV_HOST": "0",
+   "HY4_KV_NO_GROW": "1",
+   "HY4_ENGRAM_ODIRECT": "1",
+   "HY4_EXPERT_VRAM_GB": "9",
+   "LD_LIBRARY_PATH": "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 98304,
+  "session_reuse": false,
+  "fixture_only": false,
+  "runner_sha256": "3e080909648db359be002b8639f9af2065f2ca88f57e533d277b51fab91a68aa",
+  "shared_runner_sha256": "9a37c770effad80baaa9ba46fdd8ee352812f6eaf12c044b23c42d7bafb47c5c",
+  "identity_sha256": "9ee7970fd3dc0924b7f57255f7fefa0baef9ed1fee3d7696dc9addadbaeba910",
+  "verified_inputs": [
+   {
+    "file": "Hy4-Flash-SQ-64.strata",
+    "bytes": 62030467072,
+    "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+    "verified_at": "2026-12-27T00:06:13+01:00",
+    "device": 66305,
+    "inode": 71565314,
+    "mode": "0o400",
+    "mtime_ns": 1798326339314940294,
+    "ctime_ns": 1798326373330046022
+   },
+   {
+    "file": "Hy4-Flash-Engram-Q8.strata",
+    "bytes": 67584905216,
+    "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+    "verified_at": "2026-12-27T00:17:27+01:00",
+    "device": 66305,
+    "inode": 71565315,
+    "mode": "0o400",
+    "mtime_ns": 1798327011152058213,
+    "ctime_ns": 1798327047821174194
+   }
+  ],
+  "failure_stage": "admission",
+  "failure": "R9700 is busy",
+  "process_started": false,
+  "evidence_sha256": {
+   "scored-98304-retrieval-90-9.log": "85f7fda830fee771e2c0ad6669eef636da461645f325ec9bfe07c88a6434e927"
+  }
+ },
+ {
+  "label": "scored-98304-retrieval-use-9",
+  "command": [
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/unbiased-strata",
+   "--engine",
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/strata-hy4",
+   "-m",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "56941",
+   "--alias",
+   "hy4",
+   "--jinja",
+   "--min-p",
+   "0",
+   "--repeat-penalty",
+   "1",
+   "--",
+   "--engram",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+   "--ctx",
+   "98304",
+   "--chunk",
+   "4096",
+   "--draft",
+   "off",
+   "--session-reuse",
+   "0"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T03:25:25Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 25769803776,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 3540,
+   "candidate_authorized": 26843545600,
+   "device_authorized": 30064771072,
+   "host_model_tiers": 64424509440,
+   "available_start_floor": 80530636800,
+   "deadline": 1798358468
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "OMP_NUM_THREADS": "8",
+   "HY4_CPU_THREADS": "8",
+   "HY4_CPU_EXPERTS": "1",
+   "HY4_RAM_BUDGET_GB": "52",
+   "HY4_KV_HOST": "0",
+   "HY4_KV_NO_GROW": "1",
+   "HY4_ENGRAM_ODIRECT": "1",
+   "HY4_EXPERT_VRAM_GB": "9",
+   "LD_LIBRARY_PATH": "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 98304,
+  "session_reuse": false,
+  "fixture_only": false,
+  "runner_sha256": "3e080909648db359be002b8639f9af2065f2ca88f57e533d277b51fab91a68aa",
+  "shared_runner_sha256": "9a37c770effad80baaa9ba46fdd8ee352812f6eaf12c044b23c42d7bafb47c5c",
+  "identity_sha256": "9ee7970fd3dc0924b7f57255f7fefa0baef9ed1fee3d7696dc9addadbaeba910",
+  "verified_inputs": [
+   {
+    "file": "Hy4-Flash-SQ-64.strata",
+    "bytes": 62030467072,
+    "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+    "verified_at": "2026-12-27T00:06:13+01:00",
+    "device": 66305,
+    "inode": 71565314,
+    "mode": "0o400",
+    "mtime_ns": 1798326339314940294,
+    "ctime_ns": 1798326373330046022
+   },
+   {
+    "file": "Hy4-Flash-Engram-Q8.strata",
+    "bytes": 67584905216,
+    "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+    "verified_at": "2026-12-27T00:17:27+01:00",
+    "device": 66305,
+    "inode": 71565315,
+    "mode": "0o400",
+    "mtime_ns": 1798327011152058213,
+    "ctime_ns": 1798327047821174194
+   }
+  ],
+  "storage": "uncontrolled OS cache; native Engram direct I/O",
+  "host_load_at_start": 3.75244140625,
+  "freeze_sha256": "4ea810f89cf0bde69b8a5f8275f065aeb32c50619f9ca859c46580b632d8c4f4",
+  "occupancy": 0.9112548828125,
+  "prefix_record_count": 2201,
+  "longest_prompt_tokens": 89580,
+  "startup_seconds": 8.919,
+  "device_vram_ready": 20360007680,
+  "chat_template_sha256": "0a712d404c35a867804f0bdd7d0b346ed3d54e9590b633750812131db5f02318",
+  "build_info": "b11072-db1f382bb",
+  "mapped_libraries": {
+   "unbiased-strata": {
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   },
+   "strata-hy4": {
+    "/usr/lib64/libamd_comgr.so.3.0": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
+    "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib/libhsa-runtime64.so.1.18.0": "63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   }
+  },
+  "scored": [
+   {
+    "test": "retrieval-use",
+    "context": 98304,
+    "seed": 9,
+    "expected": "c16201bb72-308b320308-ea1af805e3:1496",
+    "passed": true,
+    "prompt_sha256": "a91a232770db1198270797bd92a2242a4b4cd2fef4797a95a786a4f44978b349",
+    "prompt_ids_sha256": "71cb0d910d38e12cd21130f8e0a40c6fc4177b4713b59cda717516f62438afd5",
+    "prompt_tokens": 89580,
+    "message_sha256": "4e4dfca15d307bbc6979490e3bd104f7de0c45d5ec481a6c1cc27ae568e0c995",
+    "message": {
+     "role": "assistant",
+     "content": "c16201bb72-308b320308-ea1af805e3:1496",
+     "reasoning_content": "We need answer exact string. Need parse requested entries: 220, 1100, 1980. Need concatenate seals in order with hyphens, colon, sum quantities. Need be careful with leading zeros in entry numbers and quantities. Need find entries.\n\nNeed output final exactly string.\n\nLet's locate entries in huge text.\n\nEntry 00220: \"Ledger entry 00220: shipment received at depot 35, quantity 175 crates, manifest seal c16201bb72, clerk note checked...\" Need seal c16201bb72, quantity 175.\n\nEntry 01100: \"Ledger entry 01100: shipment received at depot 49, quantity 831 crates, manifest seal 308b320308, clerk note...\" Need seal 308b320308, quantity 831.\n\nEntry 01980: \"Ledger entry 01980: shipment received at depot 10, quantity 490 crates, manifest seal ea1af805e3, clerk note...\" Need seal ea1af805e3, quantity 490.\n\nSum 175 + 831 + 490 = 1006? 175+831=1006, +490=1496. Wait 175+831=1006 yes, +490=1496.\n\nNeed concatenate \"c16201bb72-308b320308-ea1af805e3:1496\". Need exactly string. Ensure no extra spaces. Need final.\n\nDouble-check entry 1980: In text around 01980: \"Ledger entry 01980: shipment received at depot 10, quantity 490 crates, manifest seal ea1af805e3...\" yes. Entry 1100: \"Ledger entry 01100: shipment received at depot 49, quantity 831 crates, manifest seal 308b320308...\" yes. Entry 220: \"00220 ... quantity 175 ... c16201bb72\". Good.\n\nNeed final exactly string."
+    },
+    "finish_reason": "stop",
+    "usage": {
+     "completion_tokens": 430,
+     "prompt_tokens": 89580,
+     "total_tokens": 90010,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     }
+    },
+    "engine_timings": {
+     "cache_n": 0,
+     "prompt_n": 89580,
+     "prompt_ms": 98013.684,
+     "prompt_per_token_ms": 1.094146952444742,
+     "prompt_per_second": 913.9540148291946,
+     "predicted_n": 430,
+     "predicted_ms": 18872.733,
+     "predicted_per_token_ms": 43.992384615384616,
+     "predicted_per_second": 22.73120697463372
+    },
+    "http_timings": {
+     "first_token_seconds": 98.1376,
+     "total_seconds": 117.0115,
+     "decode_tokens_per_second": 22.78
+    }
+   }
+  ],
+  "engine_requests": [
+   {
+    "produced": 430,
+    "prompt": 89580,
+    "prompt_ms": 98010.8,
+    "decode_ms": 18872.9,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   }
+  ],
+  "exit_code_after_sigterm": 0,
+  "shutdown_seconds": 0.464,
+  "host_load_at_end": 6.70556640625,
+  "seconds": 126.612,
+  "process_started": true,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 20512088064,
+   "device_gtt": 27332608,
+   "cgroup_memory": 54786846720,
+   "process_rss": 54763651072,
+   "process_rss_anon": 53290115072,
+   "disk_read": 61656096768,
+   "swap": 0,
+   "host_model_proxy": 54763765760,
+   "device_vram_before": 59916288,
+   "device_vram_after": 59916288,
+   "available_at_start": 92335325184,
+   "available_lowest": 37352943616
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card, desktop included; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "evidence_sha256": {
+   "scored-98304-retrieval-use-9.log": "1d21a2790232a817fb1cd0cba31fafa54a7f41b4dcbe2f47dc1412972777364e",
+   "scored-98304-retrieval-use-9.stream-1.sse": "4bd78e647232c4a9e0851682350ebc2c9312d9699412238e67df092c2e16bbff",
+   "scored-98304-retrieval-use-9.samples.tsv": "65f4078033147cb2ce0a1256e98f96204f33843c6b5c701ca171c050e8eaa3ac"
+  }
+ },
+ {
+  "label": "scored-98304-retrieval-90-9-start-retry-1",
+  "command": [
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/unbiased-strata",
+   "--engine",
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/strata-hy4",
+   "-m",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "40295",
+   "--alias",
+   "hy4",
+   "--jinja",
+   "--min-p",
+   "0",
+   "--repeat-penalty",
+   "1",
+   "--",
+   "--engram",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+   "--ctx",
+   "98304",
+   "--chunk",
+   "4096",
+   "--draft",
+   "off",
+   "--session-reuse",
+   "0"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T03:27:45Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 25769803776,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 3540,
+   "candidate_authorized": 26843545600,
+   "device_authorized": 30064771072,
+   "host_model_tiers": 64424509440,
+   "available_start_floor": 80530636800,
+   "deadline": 1798358468
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "OMP_NUM_THREADS": "8",
+   "HY4_CPU_THREADS": "8",
+   "HY4_CPU_EXPERTS": "1",
+   "HY4_RAM_BUDGET_GB": "52",
+   "HY4_KV_HOST": "0",
+   "HY4_KV_NO_GROW": "1",
+   "HY4_ENGRAM_ODIRECT": "1",
+   "HY4_EXPERT_VRAM_GB": "9",
+   "LD_LIBRARY_PATH": "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 98304,
+  "session_reuse": false,
+  "fixture_only": false,
+  "runner_sha256": "3e080909648db359be002b8639f9af2065f2ca88f57e533d277b51fab91a68aa",
+  "shared_runner_sha256": "9a37c770effad80baaa9ba46fdd8ee352812f6eaf12c044b23c42d7bafb47c5c",
+  "identity_sha256": "9ee7970fd3dc0924b7f57255f7fefa0baef9ed1fee3d7696dc9addadbaeba910",
+  "verified_inputs": [
+   {
+    "file": "Hy4-Flash-SQ-64.strata",
+    "bytes": 62030467072,
+    "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+    "verified_at": "2026-12-27T00:06:13+01:00",
+    "device": 66305,
+    "inode": 71565314,
+    "mode": "0o400",
+    "mtime_ns": 1798326339314940294,
+    "ctime_ns": 1798326373330046022
+   },
+   {
+    "file": "Hy4-Flash-Engram-Q8.strata",
+    "bytes": 67584905216,
+    "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+    "verified_at": "2026-12-27T00:17:27+01:00",
+    "device": 66305,
+    "inode": 71565315,
+    "mode": "0o400",
+    "mtime_ns": 1798327011152058213,
+    "ctime_ns": 1798327047821174194
+   }
+  ],
+  "storage": "uncontrolled OS cache; native Engram direct I/O",
+  "host_load_at_start": 5.28759765625,
+  "freeze_sha256": "4ea810f89cf0bde69b8a5f8275f065aeb32c50619f9ca859c46580b632d8c4f4",
+  "occupancy": 0.9112548828125,
+  "prefix_record_count": 2201,
+  "longest_prompt_tokens": 89580,
+  "startup_seconds": 8.97,
+  "device_vram_ready": 20360007680,
+  "chat_template_sha256": "0a712d404c35a867804f0bdd7d0b346ed3d54e9590b633750812131db5f02318",
+  "build_info": "b11072-db1f382bb",
+  "mapped_libraries": {
+   "unbiased-strata": {
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   },
+   "strata-hy4": {
+    "/usr/lib64/libamd_comgr.so.3.0": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
+    "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib/libhsa-runtime64.so.1.18.0": "63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   }
+  },
+  "scored": [
+   {
+    "test": "retrieval-90",
+    "context": 98304,
+    "seed": 9,
+    "expected": "ea1af805e3",
+    "passed": true,
+    "prompt_sha256": "5637594fa5f014322f53e2669e516a20caa7f4b1d1ed2f7b621d6ca87d3d0aee",
+    "prompt_ids_sha256": "6e0f26f508d705cff7e0aeb26613e7861d2ac862dc63a4d827f50c26cc604d6d",
+    "prompt_tokens": 89555,
+    "message_sha256": "220a55fc88471282942bd498cc4cc0341f13f1d83ffa392b12297c046d442e13",
+    "message": {
+     "role": "assistant",
+     "content": "ea1af805e3",
+     "reasoning_content": "We need answer user asks manifest seal of ledger entry 1980. Need parse huge text. Need find entry 01980. Need reply seal only. Need ensure exact. Let's locate in prompt near entry 01980: I saw:\n\nLedger entry 01980: shipment received at depot 10, quantity 490 crates, manifest seal ea1af805e3, clerk note checked against warehouse receipt and archived after audit.\n\nNeed verify. Let's search mentally around 01979-01981: \n01979: depot 46, quantity 453, manifest seal 4b7bc345ad\n01980: depot 10, quantity 490, manifest seal ea1af805e3\n01981: depot 27, quantity 527, manifest seal a50b2d65ca\nYes. Need final seal only. No extra. Ensure \"ea1af805e3\" (10 chars? e a 1 a f 8 0 5 e 3). Need answer."
+    },
+    "finish_reason": "stop",
+    "usage": {
+     "completion_tokens": 219,
+     "prompt_tokens": 89555,
+     "total_tokens": 89774,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     }
+    },
+    "engine_timings": {
+     "cache_n": 0,
+     "prompt_n": 89555,
+     "prompt_ms": 98232.363,
+     "prompt_per_token_ms": 1.096894232594495,
+     "prompt_per_second": 911.6649265578596,
+     "predicted_n": 219,
+     "predicted_ms": 9575.88,
+     "predicted_per_token_ms": 43.92605504587156,
+     "predicted_per_second": 22.765531731809507
+    },
+    "http_timings": {
+     "first_token_seconds": 98.3565,
+     "total_seconds": 107.9337,
+     "decode_tokens_per_second": 22.86
+    }
+   }
+  ],
+  "engine_requests": [
+   {
+    "produced": 219,
+    "prompt": 89555,
+    "prompt_ms": 98229.5,
+    "decode_ms": 9576.0,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   }
+  ],
+  "exit_code_after_sigterm": 0,
+  "shutdown_seconds": 0.514,
+  "host_load_at_end": 4.00244140625,
+  "seconds": 117.637,
+  "process_started": true,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 20512083968,
+   "device_gtt": 27332608,
+   "cgroup_memory": 54786494464,
+   "process_rss": 54760235008,
+   "process_rss_anon": 53286342656,
+   "disk_read": 61634527232,
+   "swap": 0,
+   "host_model_proxy": 54760349696,
+   "device_vram_before": 59916288,
+   "device_vram_after": 59916288,
+   "available_at_start": 92394532864,
+   "available_lowest": 37541097472
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card, desktop included; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "evidence_sha256": {
+   "scored-98304-retrieval-90-9-start-retry-1.log": "c77f49945d5b5c44bafadbbe8a43885220e3ceebf0a9de9f6268149252c4eb90",
+   "scored-98304-retrieval-90-9-start-retry-1.stream-1.sse": "6cd4fc9bc105a01a51fa3dc68eea18bfc56f4a4d4e5afe2c90ea01bda6fb71c7",
+   "scored-98304-retrieval-90-9-start-retry-1.samples.tsv": "132b9f432a6c0e1146d70ace971d0ad19faa84258e46a16ce9ef0426a787d615"
+  }
+ },
+ {
+  "label": "coding-bugfix-9",
+  "command": [
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/unbiased-strata",
+   "--engine",
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/strata-hy4",
+   "-m",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "32931",
+   "--alias",
+   "hy4",
+   "--jinja",
+   "--min-p",
+   "0",
+   "--repeat-penalty",
+   "1",
+   "--",
+   "--engram",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+   "--ctx",
+   "98304",
+   "--chunk",
+   "4096",
+   "--draft",
+   "off",
+   "--session-reuse",
+   "1"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T03:29:46Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 25769803776,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 5340,
+   "candidate_authorized": 26843545600,
+   "device_authorized": 30064771072,
+   "host_model_tiers": 64424509440,
+   "available_start_floor": 80530636800,
+   "deadline": 1798358468
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "OMP_NUM_THREADS": "8",
+   "HY4_CPU_THREADS": "8",
+   "HY4_CPU_EXPERTS": "1",
+   "HY4_RAM_BUDGET_GB": "52",
+   "HY4_KV_HOST": "0",
+   "HY4_KV_NO_GROW": "1",
+   "HY4_ENGRAM_ODIRECT": "1",
+   "HY4_EXPERT_VRAM_GB": "9",
+   "LD_LIBRARY_PATH": "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 98304,
+  "session_reuse": true,
+  "fixture_only": false,
+  "runner_sha256": "3e080909648db359be002b8639f9af2065f2ca88f57e533d277b51fab91a68aa",
+  "shared_runner_sha256": "9a37c770effad80baaa9ba46fdd8ee352812f6eaf12c044b23c42d7bafb47c5c",
+  "identity_sha256": "9ee7970fd3dc0924b7f57255f7fefa0baef9ed1fee3d7696dc9addadbaeba910",
+  "verified_inputs": [
+   {
+    "file": "Hy4-Flash-SQ-64.strata",
+    "bytes": 62030467072,
+    "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+    "verified_at": "2026-12-27T00:06:13+01:00",
+    "device": 66305,
+    "inode": 71565314,
+    "mode": "0o400",
+    "mtime_ns": 1798326339314940294,
+    "ctime_ns": 1798326373330046022
+   },
+   {
+    "file": "Hy4-Flash-Engram-Q8.strata",
+    "bytes": 67584905216,
+    "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+    "verified_at": "2026-12-27T00:17:27+01:00",
+    "device": 66305,
+    "inode": 71565315,
+    "mode": "0o400",
+    "mtime_ns": 1798327011152058213,
+    "ctime_ns": 1798327047821174194
+   }
+  ],
+  "storage": "uncontrolled OS cache; native Engram direct I/O",
+  "coding_slice": "redrock421076032codingbugfix9.slice",
+  "host_load_at_start": 4.00244140625,
+  "task": "bugfix",
+  "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "scored": [
+   {
+    "test": "bugfix",
+    "context": 98304,
+    "seed": 9,
+    "passed": true
+   }
+  ],
+  "startup_seconds": 8.92,
+  "device_vram_ready": 20360015872,
+  "chat_template_sha256": "0a712d404c35a867804f0bdd7d0b346ed3d54e9590b633750812131db5f02318",
+  "build_info": "b11072-db1f382bb",
+  "mapped_libraries": {
+   "unbiased-strata": {
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   },
+   "strata-hy4": {
+    "/usr/lib64/libamd_comgr.so.3.0": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
+    "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib/libhsa-runtime64.so.1.18.0": "63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   }
+  },
+  "containers": [
+   "2026-12-27T03:29:55Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--cgroup-parent' 'redrock421076032codingbugfix9.slice' '--read-only' '--read-only-tmpfs=false' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/container.H3Mhoq/tmp:/tmp' '--log-opt' 'path=/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/container.H3Mhoq/container.log' '--cap-drop' 'ALL' '--security-opt' 'no-new-privileges' '-e' 'HY4_CODING_PORT=32931' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runner-a85f821/docs/qualification/hy4-http/docker-shim/bridge.py:/hy4-bridge.py:ro' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/.coding-bugfix-9.sock:/hy4.sock:ro' '--memory-swap' '2g' '-d' '--name' 'us2-hy4-bugfix-1076176' '--add-host=host.docker.internal:127.0.0.1' '--network' 'none' '-e' 'PI_CODING_AGENT_DIR=/pi-config/agent' '-e' 'PI_OFFLINE=1' '-e' 'TOKEN_BUDGET=' '-e' 'MAX_TOKENS=24576' '-e' 'HOME=/home/node' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix/pi-config:/pi-config' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix/work:/work' '-w' '/work' '--memory' '2g' '--cpus' '2' '--entrypoint' '/bin/bash' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-c' $'python3 /hy4-bridge.py \"$HY4_CODING_PORT\" & relay=$!; echo \"$relay\" >/tmp/hy4-relay.pid;\\n           ready=; for i in {1..20}; do if (: >/dev/tcp/127.0.0.1/\"$HY4_CODING_PORT\") 2>/dev/null; then ready=1; break; fi; sleep .1; done;\\n           [ \"$ready\" ] || exit 125; exec pi -p --mode json --no-extensions  --no-skills --no-context-files --no-session --provider \\'UnbiasedStrata 2\\' --model \\'hy4\\' --thinking high \"$(cat /pi-config/prompt.md)\"'",
+   "2026-12-27T03:32:12Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--cgroup-parent' 'redrock421076032codingbugfix9.slice' '--read-only' '--read-only-tmpfs=false' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/container.teI8PF/tmp:/tmp' '--log-opt' 'path=/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/container.teI8PF/container.log' '--network' 'none' '--cap-drop' 'ALL' '--security-opt' 'no-new-privileges' '--rm' '--entrypoint' 'python3' '-e' 'WORK=/work' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix/work:/work' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/tasks/bugfix:/task:ro' '-w' '/work' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-m' 'pytest' '-q' '-p' 'no:cacheprovider' 'tests' '/task/hidden/test_hidden.py'"
+  ],
+  "harness_output": "run dir /mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix\nmodel hy4 on 127.0.0.1:32931, container us2-hy4-bugfix-1076176, temp 0.6 seed 9 thinking high\n{\"model\": \"hy4\", \"task\": \"bugfix\", \"pi_exit\": 0, \"wall_s\": 137, \"assistant_turns\": 7, \"tool_calls\": 14, \"input_tokens\": 15793, \"output_tokens\": 2487} judge: {\"pass\": true, \"tests_untouched\": true, \"pytest\": \"6 passed in 0.00s\"}\n",
+  "harness": {
+   "finished": true,
+   "last_stop": "stop",
+   "model": "hy4",
+   "served_id": "hy4",
+   "task": "bugfix",
+   "port": 32931,
+   "pi_exit": 0,
+   "wall_s": 137,
+   "assistant_turns": 7,
+   "tool_calls": 14,
+   "input_tokens": 15793,
+   "output_tokens": 2487,
+   "peak_context_tokens": 5370,
+   "context_window": 98304,
+   "errors": [],
+   "temperature": 0.6,
+   "seed": 9,
+   "thinking": "high",
+   "judge": {
+    "pass": true,
+    "tests_untouched": true,
+    "pytest": "6 passed in 0.00s"
+   },
+   "judge_exit": 0
+  },
+  "harness_run": "coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix",
+  "engine_requests": [
+   {
+    "produced": 73,
+    "prompt": 1501,
+    "prompt_ms": 4268.7,
+    "decode_ms": 3156.9,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 93,
+    "prompt": 2038,
+    "prompt_ms": 3480.7,
+    "decode_ms": 3942.0,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 1573
+   },
+   {
+    "produced": 875,
+    "prompt": 2833,
+    "prompt_ms": 3866.3,
+    "decode_ms": 37142.5,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 2130
+   },
+   {
+    "produced": 305,
+    "prompt": 3766,
+    "prompt_ms": 5980.6,
+    "decode_ms": 12377.3,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 943,
+    "prompt": 4185,
+    "prompt_ms": 4725.3,
+    "decode_ms": 40256.9,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 37,
+    "prompt": 5142,
+    "prompt_ms": 8109.7,
+    "decode_ms": 1563.4,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 161,
+    "prompt": 5209,
+    "prompt_ms": 381.1,
+    "decode_ms": 6754.8,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 5178
+   }
+  ],
+  "exit_code_after_sigterm": 0,
+  "shutdown_seconds": 0.514,
+  "host_load_at_end": 6.44970703125,
+  "seconds": 160.256,
+  "process_started": true,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 20526784512,
+   "device_gtt": 27332608,
+   "cgroup_memory": 54860070912,
+   "process_rss": 54699610112,
+   "process_rss_anon": 53225971712,
+   "disk_read": 58345578496,
+   "swap": 0,
+   "host_model_proxy": 54699724800,
+   "device_vram_before": 59916288,
+   "device_vram_after": 59916288,
+   "available_at_start": 92416520192,
+   "available_lowest": 37415378944
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card, desktop included; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "evidence_sha256": {
+   "coding-bugfix-9.log": "51a9570dc086cc4eed20328ae26ef72813fe263882c18d4044153661e1ec7611",
+   "coding-bugfix-9.samples.tsv": "2cd5d30d5c88ff2609a9c3989c5cc0e5fe059c3378e73739f7fb797a48b8f56c",
+   "coding-bugfix-9.bridge.log": "8432d6c6194a7e1da7436996535d2bb4d7a8707ed6abfd60a7ed8952f6cb07cf",
+   "coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix/pi.jsonl": "97c5f3d47988e6f62ffaac56855839793bc47cf3283eba7b5dbdb8a11c1dd72a",
+   "coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix/judge.json": "fb7adffa967bd698b4c836aafc2fdf08d686cc7f1eaa069ecb4de372398f6bb9",
+   "coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "coding/coding-bugfix-9/runs/20261227T0329Z-hy4-bugfix/meta.json": "4f219bdf9c71861944f0de1cae93e8bf9492292bcea64dee410628803847f70f"
+  }
+ },
+ {
+  "label": "coding-md-toc-9",
+  "command": [
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/unbiased-strata",
+   "--engine",
+   "/mnt/storage/ai/redrock-hy4/build42-21/bin-v1/strata-hy4",
+   "-m",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+   "--host",
+   "127.0.0.1",
+   "--port",
+   "60089",
+   "--alias",
+   "hy4",
+   "--jinja",
+   "--min-p",
+   "0",
+   "--repeat-penalty",
+   "1",
+   "--",
+   "--engram",
+   "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+   "--ctx",
+   "98304",
+   "--chunk",
+   "4096",
+   "--draft",
+   "off",
+   "--session-reuse",
+   "1"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T03:32:29Z",
+  "kernel": "7.3.9-200.fc44.x86_64",
+  "limits": {
+   "device_vram": 25769803776,
+   "cgroup_memory": 77309411328,
+   "swap": 0,
+   "available_floor": 17179869184,
+   "seconds": 5340,
+   "candidate_authorized": 26843545600,
+   "device_authorized": 30064771072,
+   "host_model_tiers": 64424509440,
+   "available_start_floor": 80530636800,
+   "deadline": 1798358468
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "ROCR_VISIBLE_DEVICES": "GPU-26508202313fa2ac",
+   "HIP_VISIBLE_DEVICES": "0",
+   "OMP_NUM_THREADS": "8",
+   "HY4_CPU_THREADS": "8",
+   "HY4_CPU_EXPERTS": "1",
+   "HY4_RAM_BUDGET_GB": "52",
+   "HY4_KV_HOST": "0",
+   "HY4_KV_NO_GROW": "1",
+   "HY4_ENGRAM_ODIRECT": "1",
+   "HY4_EXPERT_VRAM_GB": "9",
+   "LD_LIBRARY_PATH": "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib"
+  },
+  "devices": [
+   "/dev/kfd",
+   "/dev/dri/renderD128",
+   "/dev/dri/renderD129"
+  ],
+  "context": 98304,
+  "session_reuse": true,
+  "fixture_only": false,
+  "runner_sha256": "3e080909648db359be002b8639f9af2065f2ca88f57e533d277b51fab91a68aa",
+  "shared_runner_sha256": "9a37c770effad80baaa9ba46fdd8ee352812f6eaf12c044b23c42d7bafb47c5c",
+  "identity_sha256": "9ee7970fd3dc0924b7f57255f7fefa0baef9ed1fee3d7696dc9addadbaeba910",
+  "verified_inputs": [
+   {
+    "file": "Hy4-Flash-SQ-64.strata",
+    "bytes": 62030467072,
+    "sha256_verified_on_acquisition": "b2cc38fe4bded35df82a701f9e868ea09c6fcd9be52c8446289e394f804417b2",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-SQ-64.strata",
+    "verified_at": "2026-12-27T00:06:13+01:00",
+    "device": 66305,
+    "inode": 71565314,
+    "mode": "0o400",
+    "mtime_ns": 1798326339314940294,
+    "ctime_ns": 1798326373330046022
+   },
+   {
+    "file": "Hy4-Flash-Engram-Q8.strata",
+    "bytes": 67584905216,
+    "sha256_verified_on_acquisition": "ab0cf9b3f9c64bd25f6212d4508e7443ab8b9bc133fbccc7bdfb83510a20c2c1",
+    "path": "/mnt/storage/ai/redrock-hy4/native-995bac2/Hy4-Flash-Engram-Q8.strata",
+    "verified_at": "2026-12-27T00:17:27+01:00",
+    "device": 66305,
+    "inode": 71565315,
+    "mode": "0o400",
+    "mtime_ns": 1798327011152058213,
+    "ctime_ns": 1798327047821174194
+   }
+  ],
+  "storage": "uncontrolled OS cache; native Engram direct I/O",
+  "coding_slice": "redrock421083216codingmdtoc9.slice",
+  "host_load_at_start": 5.93310546875,
+  "task": "md-toc",
+  "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "scored": [
+   {
+    "test": "md-toc",
+    "context": 98304,
+    "seed": 9,
+    "passed": true
+   }
+  ],
+  "startup_seconds": 8.919,
+  "device_vram_ready": 20360007680,
+  "chat_template_sha256": "0a712d404c35a867804f0bdd7d0b346ed3d54e9590b633750812131db5f02318",
+  "build_info": "b11072-db1f382bb",
+  "mapped_libraries": {
+   "unbiased-strata": {
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   },
+   "strata-hy4": {
+    "/usr/lib64/libamd_comgr.so.3.0": "94b67e30a0f1a6010d69d1284c29201ec07eff13e471b4f6fa41ce4862d5df3c",
+    "/mnt/storage/ai/redrock-499/runtime-repair/build-002/rocr/lib/libhsa-runtime64.so.1.18.0": "63fa08fa9461d6f5e652fa50d232116b317091dbf0bbe2204799dfd705b564ca",
+    "/usr/lib64/libc.so.6": "cf79a2cead26c5941dfa60d57693c15e5a8106fc609ccd38d7c79fbe95996009",
+    "/usr/lib64/libstdc++.so.6.0.36": "49811507d8fc0283d8f8023546613774c673f876fe823b1b99d0c8d46039deda",
+    "/usr/lib64/libamdhip64.so.7.1.52802": "ca52b4a46787650e7b1e900041cd96c28802eabf5b663a8b94e874a7cba9413d",
+    "/usr/lib64/libz.so.1.3.1.zlib-ng": "bbde8faec092a7c67b8bd76bbba4a826e61b05c171b97004ce6b308c5a090351",
+    "/usr/lib64/libdrm_amdgpu.so.1.134.0": "a28f07a5f69cd85d5a55b18f436cff5e0e33087181bdc3b8061ac2dec99d1322",
+    "/usr/lib64/libdrm.so.2.134.0": "e2a416f7b7c9e9e46b5f96bf20be71f146426daa6e1e8438adce2ab8e4c0fc0e",
+    "/usr/lib64/libelf-0.197.so": "f707f064e0f055366cb5b99ab4e4b6e4fa7ba586bab890b059eddde1dc5a4129",
+    "/usr/lib64/libnuma.so.1.0.0": "6e2d8bbb7b5a35f45540a9bc38647ef43310818d36dcc99a1ac54aec8befb128",
+    "/usr/lib64/libgcc_s-16-20261029.so.1": "5a52ae4a6f1b119aa092aa1483c967e19d9ba036b1b0c2133236a8a2ce826ebf",
+    "/usr/lib64/libm.so.6": "227dce3a2fd182209a0b42c4a9c351db54b3a2e6fe968471ecd644aa2503022e",
+    "/usr/lib64/libzstd.so.1.6.0": "b7fd8fbde7517b7d0326ae690134b1adfa2c9456c073a01c9691eb8d0be2c9d3",
+    "/usr/lib64/ld-linux-x86-64.so.2": "3e67ea365818b39b96c4492d93ba8e18435add3274d7c64cbc28357c01bc5ffd"
+   }
+  },
+  "containers": [
+   "2026-12-27T03:32:38Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--cgroup-parent' 'redrock421083216codingmdtoc9.slice' '--read-only' '--read-only-tmpfs=false' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/container.7BeKjj/tmp:/tmp' '--log-opt' 'path=/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/container.7BeKjj/container.log' '--cap-drop' 'ALL' '--security-opt' 'no-new-privileges' '-e' 'HY4_CODING_PORT=60089' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runner-a85f821/docs/qualification/hy4-http/docker-shim/bridge.py:/hy4-bridge.py:ro' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/.coding-md-toc-9.sock:/hy4.sock:ro' '--memory-swap' '2g' '-d' '--name' 'us2-hy4-md-toc-1083337' '--add-host=host.docker.internal:127.0.0.1' '--network' 'none' '-e' 'PI_CODING_AGENT_DIR=/pi-config/agent' '-e' 'PI_OFFLINE=1' '-e' 'TOKEN_BUDGET=' '-e' 'MAX_TOKENS=24576' '-e' 'HOME=/home/node' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/pi-config:/pi-config' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/work:/work' '-w' '/work' '--memory' '2g' '--cpus' '2' '--entrypoint' '/bin/bash' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-c' $'python3 /hy4-bridge.py \"$HY4_CODING_PORT\" & relay=$!; echo \"$relay\" >/tmp/hy4-relay.pid;\\n           ready=; for i in {1..20}; do if (: >/dev/tcp/127.0.0.1/\"$HY4_CODING_PORT\") 2>/dev/null; then ready=1; break; fi; sleep .1; done;\\n           [ \"$ready\" ] || exit 125; exec pi -p --mode json --no-extensions  --no-skills --no-context-files --no-session --provider \\'UnbiasedStrata 2\\' --model \\'hy4\\' --thinking high \"$(cat /pi-config/prompt.md)\"'",
+   "2026-12-27T03:44:24Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--cgroup-parent' 'redrock421083216codingmdtoc9.slice' '--read-only' '--read-only-tmpfs=false' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/container.SVDuxa/tmp:/tmp' '--log-opt' 'path=/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/container.SVDuxa/container.log' '--network' 'none' '--cap-drop' 'ALL' '--security-opt' 'no-new-privileges' '--rm' '--entrypoint' 'python3' '-e' 'WORK=/work' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/work:/work' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/tasks/md-toc:/task:ro' '-w' '/work' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-m' 'pytest' '-q' '-p' 'no:cacheprovider' '/task/hidden/test_hidden.py'",
+   "2026-12-27T03:44:25Z b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340 '--cgroup-parent' 'redrock421083216codingmdtoc9.slice' '--read-only' '--read-only-tmpfs=false' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/container.yaAN8t/tmp:/tmp' '--log-opt' 'path=/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/container.yaAN8t/container.log' '--network' 'none' '--cap-drop' 'ALL' '--security-opt' 'no-new-privileges' '--rm' '--entrypoint' 'python3' '-e' 'WORK=/work' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/work:/work' '-v' '/mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/tasks/md-toc:/task:ro' '-w' '/work' 'b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340' '-m' 'pytest' '-q' '-p' 'no:cacheprovider' 'test_mdtoc.py'"
+  ],
+  "harness_output": "run dir /mnt/storage/ai/redrock-hy4/build42-21/runs/coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc\nmodel hy4 on 127.0.0.1:60089, container us2-hy4-md-toc-1083337, temp 0.6 seed 9 thinking high\n{\"model\": \"hy4\", \"task\": \"md-toc\", \"pi_exit\": 0, \"wall_s\": 706, \"assistant_turns\": 14, \"tool_calls\": 13, \"input_tokens\": 71020, \"output_tokens\": 15025} judge: {\"pass\": true, \"hidden\": \"4 passed in 0.06s\", \"own_tests\": \"9 passed in 0.10s\"}\n",
+  "harness": {
+   "finished": true,
+   "last_stop": "stop",
+   "model": "hy4",
+   "served_id": "hy4",
+   "task": "md-toc",
+   "port": 60089,
+   "pi_exit": 0,
+   "wall_s": 706,
+   "assistant_turns": 14,
+   "tool_calls": 13,
+   "input_tokens": 71020,
+   "output_tokens": 15025,
+   "peak_context_tokens": 17013,
+   "context_window": 98304,
+   "errors": [],
+   "temperature": 0.6,
+   "seed": 9,
+   "thinking": "high",
+   "judge": {
+    "pass": true,
+    "hidden": "4 passed in 0.06s",
+    "own_tests": "9 passed in 0.10s"
+   },
+   "judge_exit": 0
+  },
+  "harness_run": "coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc",
+  "engine_requests": [
+   {
+    "produced": 53,
+    "prompt": 1710,
+    "prompt_ms": 4483.9,
+    "decode_ms": 2284.4,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 7668,
+    "prompt": 1834,
+    "prompt_ms": 637.8,
+    "decode_ms": 312463.0,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 1762
+   },
+   {
+    "produced": 246,
+    "prompt": 9464,
+    "prompt_ms": 12484.8,
+    "decode_ms": 9937.3,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 2615,
+    "prompt": 9737,
+    "prompt_ms": 419.5,
+    "decode_ms": 109068.2,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 9709
+   },
+   {
+    "produced": 33,
+    "prompt": 12334,
+    "prompt_ms": 12776.3,
+    "decode_ms": 1458.9,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 2811,
+    "prompt": 12398,
+    "prompt_ms": 409.3,
+    "decode_ms": 116607.0,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 12366
+   },
+   {
+    "produced": 34,
+    "prompt": 15207,
+    "prompt_ms": 17661.4,
+    "decode_ms": 1493.2,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 251,
+    "prompt": 15272,
+    "prompt_ms": 405.5,
+    "decode_ms": 10434.0,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 15240
+   },
+   {
+    "produced": 131,
+    "prompt": 15550,
+    "prompt_ms": 17914.9,
+    "decode_ms": 5631.8,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 56,
+    "prompt": 15709,
+    "prompt_ms": 428.8,
+    "decode_ms": 2291.4,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 15680
+   },
+   {
+    "produced": 642,
+    "prompt": 15796,
+    "prompt_ms": 415.1,
+    "decode_ms": 26566.1,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 15764
+   },
+   {
+    "produced": 297,
+    "prompt": 16450,
+    "prompt_ms": 17001.9,
+    "decode_ms": 12245.5,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 0
+   },
+   {
+    "produced": 50,
+    "prompt": 16774,
+    "prompt_ms": 404.5,
+    "decode_ms": 2015.3,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 16746
+   },
+   {
+    "produced": 138,
+    "prompt": 16875,
+    "prompt_ms": 535.6,
+    "decode_ms": 5575.0,
+    "finish": "stop",
+    "drafts_accepted": 0,
+    "drafts_offered": 0,
+    "reused": 16823
+   }
+  ],
+  "exit_code_after_sigterm": 0,
+  "shutdown_seconds": 0.464,
+  "host_load_at_end": 4.53564453125,
+  "seconds": 732.596,
+  "process_started": true,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 20528873472,
+   "device_gtt": 27332608,
+   "cgroup_memory": 54904483840,
+   "process_rss": 54692642816,
+   "process_rss_anon": 53218918400,
+   "disk_read": 59839696896,
+   "swap": 0,
+   "host_model_proxy": 54692757504,
+   "device_vram_before": 59916288,
+   "device_vram_after": 59916288,
+   "available_at_start": 92380680192,
+   "available_lowest": 37294432256
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card, desktop included; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "evidence_sha256": {
+   "coding-md-toc-9.log": "971460f59a75ae799a9488b0355e7ee0fa733c098b50a125c11e377e11894a75",
+   "coding-md-toc-9.samples.tsv": "53582125ca46320811064fa5f6265db7641a6762b856654b86dff8ab01982021",
+   "coding-md-toc-9.bridge.log": "bd4cf0268be61a2bc69b5e2a59318dfa208b399cbc3e49c4ad1332f2a4ec829f",
+   "coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/pi.jsonl": "0dc205b0002558396a149d2201ed50cf04ec78cf10d42cc715ee19e956ac3099",
+   "coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/judge.json": "f7b17e565a08f457b446bc3df5383b40c5aedf5cabc8fd161f57181c6e446199",
+   "coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "coding/coding-md-toc-9/runs/20261227T0332Z-hy4-md-toc/meta.json": "6d3c20592b2d1748fc12e5fa9c3d9d7e4e0fd81046934fe45d7b818b0a13650f"
+  }
  }
 ]

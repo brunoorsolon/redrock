@@ -1,6 +1,6 @@
 # Report card: Hy4-Flash SQ-64/Engram-Q8 with Redrock on the R9700
 
-**No grade yet: 10 of 36 scored runs are missing.** Points so far: 60.0 of 100.
+**No grade yet: 4 of 36 scored runs are missing.** Points so far: 76.7 of 100.
 
 - **Largest context with every long-context answer right:** 262,144 tokens, runs per question: 1
 - **Meets the 96K coding minimum:** yes (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
@@ -13,23 +13,23 @@ All at 98,304 tokens of context, with reasoning on.
 
 | Area | Test | Passed | Points |
 | --- | --- | ---: | ---: |
-| Coding | Fix three bugs (`bugfix`) | 2 of 2, 1 missing | 6.7 of 10 |
-| Coding | Write a command-line tool (`md-toc`) | 1 of 2, 1 missing | 3.3 of 10 |
+| Coding | Fix three bugs (`bugfix`) | 3 of 3 | 10.0 of 10 |
+| Coding | Write a command-line tool (`md-toc`) | 2 of 3 | 6.7 of 10 |
 | Coding | Write an HTTP store that survives a restart (`kvstore`) | 0 of 2, 1 missing | 0.0 of 10 |
 | Coding | Find a cause that only the data shows (`investigate`) | 2 of 2, 1 missing | 6.7 of 10 |
 | Coding | Avoid the obvious fix that breaks another caller (`trap`) | 2 of 2, 1 missing | 6.7 of 10 |
 | Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 2 of 2, 1 missing | 6.7 of 10 |
-| **Coding** | | | **30.0 of 60** |
-| Long context | Find a record near the start (`retrieval-10`) | 2 of 2, 1 missing | 4.0 of 6 |
-| Long context | Find a record in the middle (`retrieval-50`) | 2 of 2, 1 missing | 4.0 of 6 |
-| Long context | Find a record near the end (`retrieval-90`) | 2 of 2, 1 missing | 4.0 of 6 |
-| Long context | Find three records and add three numbers (`retrieval-use`) | 2 of 2, 1 missing | 8.0 of 12 |
-| **Long context** | | | **20.0 of 30** |
+| **Coding** | | | **36.7 of 60** |
+| Long context | Find a record near the start (`retrieval-10`) | 3 of 3 | 6.0 of 6 |
+| Long context | Find a record in the middle (`retrieval-50`) | 3 of 3 | 6.0 of 6 |
+| Long context | Find a record near the end (`retrieval-90`) | 3 of 3 | 6.0 of 6 |
+| Long context | Find three records and add three numbers (`retrieval-use`) | 3 of 3 | 12.0 of 12 |
+| **Long context** | | | **30.0 of 30** |
 | Tools and recovery | Call a tool and use its result (`tool`) | 3 of 3 | 5.0 of 5 |
 | Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 3 of 3 | 5.0 of 5 |
 | **Tools and recovery** | | | **10.0 of 10** |
 
-Mean time and tokens of a coding run: 6 min, 5,150 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
+Mean time and tokens of a coding run: 6 min, 5,665 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
 
 ## Hard tasks
 
@@ -53,7 +53,7 @@ Only the scored size earns points. Cells show answers right out of runs.
 | 262,144 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 826 | 307 s | 19.5 | 22.7 | 32.7 |
 | 196,608 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 862 | 218 s | 17.4 | 21.2 | 33.1 |
 | 131,072 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 902 | 136 s | 21.9 | 19.7 | 33.9 |
-| 98,304 | 2 of 2, 1 missing | 2 of 2, 1 missing | 2 of 2, 1 missing | 2 of 2, 1 missing | 915 | 98 s | 22.1 | 19.1 | 34.0 |
+| 98,304 | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 913 | 98 s | 22.2 | 19.1 | 34.0 |
 
 ## Startup and short prompts
 
@@ -65,8 +65,10 @@ Only the scored size earns points. Cells show answers right out of runs.
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
 | `bugfix` | 98,304 | 7 | passed | 97 s | 6 / 12 | 1,659 | 4,421 |
 | `bugfix` | 98,304 | 8 | passed | 88 s | 6 / 12 | 1,516 | 4,281 |
+| `bugfix` | 98,304 | 9 | passed | 137 s | 7 / 14 | 2,487 | 5,370 |
 | `md-toc` | 98,304 | 7 | failed | 301 s | 3 / 2 | 5,742 | 7,507 |
 | `md-toc` | 98,304 | 8 | passed | 767 s | 12 / 11 | 14,968 | 17,351 |
+| `md-toc` | 98,304 | 9 | passed | 706 s | 14 / 13 | 15,025 | 17,013 |
 | `kvstore` | 98,304 | 7 | failed | 302 s | 3 / 2 | 1,117 | 2,855 |
 | `kvstore` | 98,304 | 8 | failed | 455 s | 7 / 6 | 9,207 | 10,966 |
 | `investigate` | 98,304 | 7 | passed | 600 s | 15 / 19 | 7,433 | 28,208 |
@@ -94,6 +96,7 @@ Only the scored size earns points. Cells show answers right out of runs.
 - `scored-131072-retrieval-use-7-start-retry-1` failed as a whole: RuntimeError: mapped library changed on disk: /usr/lib64/libc.so.6
 - `coding-md-toc-7` failed as a whole: RuntimeError: the agent did not finish: exit 137, last reply error, errors ['terminated']
 - `coding-kvstore-7` failed as a whole: RuntimeError: the agent did not finish: exit 137, last reply error, errors ['terminated']
+- `scored-98304-retrieval-90-9` failed as a whole: R9700 is busy
 
 ## Engine correctness
 
