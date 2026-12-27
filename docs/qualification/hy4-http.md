@@ -1,0 +1,66 @@
+# Hy4-Flash on the R9700 through Redrock HTTP (#42)
+
+**Status: qualification in progress.** The standalone HIP engine of [#40](hy4-native-candidate.md) is serving the released SQ-64/Engram-Q8 pair through `unbiased-strata`. All four occupied high-reasoning questions passed once at 262,144 tokens (seed 7). This is not a grade, a support decision, or the feasibility gate's no-go route. See the [run freeze](hy4-http/frozen-plan.md), [exact identity](hy4-http/identity.json), and [report card](report-cards/hy4-redrock-hip.md).
+
+## Setup and controls
+
+One request at a time, text only and drafting off. A real Fedora 44/R9700 `gfx1201` on kernel `7.3.9-200.fc44.x86_64` uses the selected repaired ROCr library, not a system/runtime change. The released `.strata` files and the #40 native build are byte-pinned. The HTTP adapter is a separate offline CPU build, using llama.cpp only for tokenization, chat rendering/parsing and HTTP support. One fresh server per long-context scored request. The exposed ROCr device mask selects only the R9700; AMD requires the second enumerated render node at discovery. The coding harness and grader use the unchanged pinned image and scripts; [the isolation test](hy4-http/test-coding-isolation.sh) proves the networkless grading path can only reach the bound local server socket and that the parent cgroup caps memory and disables swap.
+
+The first 262,144-token startup used 12 GiB expert VRAM and was stopped at 25.59 GiB of whole-card VRAM, from a 59,916,288-byte baseline. This is a potential candidate-cap overrun; the candidate-only peak is unknown. The sampled whole card remained below 28 GiB. Adapter READY and the scored request were never reached; retain the failed startup, without scoring it or calling it a void. Do not repeat that configuration. At 9 GiB expert VRAM, keeping the 52 decimal GB CPU tier and 4,096-token chunks, the first occupied pass peaked at 22.71 GiB whole card. Subsequent attempts leave headroom using a 24 GiB whole-card monitoring trip point below the 25 GiB candidate cap. The maximums are sampled lower bounds; cumulative cgroup memory uses the kernel's own peak.
+
+| Context rung | Ledger records | Longest high-reasoning prompt | Occupancy |
+| ---: | ---: | ---: | ---: |
+| 262,144 | 6,229 | 253,418 | 96.67% |
+| 196,608 | 4,618 | 187,886 | 95.56% |
+| 131,072 | 3,007 | 122,366 | 93.36% |
+| 98,304 | 2,201 | 89,580 | 91.13% |
+
+These are the actual adapter-rendered prompt counts; the per-probe message, rendered-prompt and token-ID hashes were frozen before their runs. Allocating a rung is not proof of passing at its occupied size. The four standard rungs are evaluated descending. The model's absolute 1M limit is outside the demonstrated placement envelope.
+
+## Observed upper-rung results
+
+For the 262,144-token configuration, the four scored prompts generated 212, 238, 312 and 467 tokens through SSE. They all returned the exact requested answer, including `6acac35244-a35e80ecef-4ab3c2008d:688` for retrieve-and-add. All four had zero reused tokens, no draft tokens, no group swap, and clean adapter shutdown with memory returning to baseline.
+
+| At 262,144, high reasoning | Redrock SQ-64/Engram-Q8 | #32 llama.cpp Q2_K_XL |
+| --- | ---: | ---: |
+| Seed 7 answers correct | 4/4 | 4/4 |
+| First question, prompt tokens | 253,392 | 253,392 |
+| First question, native prefill | 302.50 s (838 tokens/s) | 824.61 s (307 tokens/s) |
+| First question, streamed TTFT | 302.82 s | 824.73 s |
+| First question, HTTP decode | 18.57 tokens/s | 7.58 tokens/s |
+
+Only the first question at this rung is a fresh-prefill timing comparison: llama.cpp reused the ledger on later questions (not on the first), while Redrock started each probe from a new server. Report cache timings separately. The first generated token comes from the last prefill position; the engine's decode time and client sustained decode are different clocks.
+
+## Comparison boundaries
+
+The [#32 v2 report card](report-cards/hy4-llama-hip.md) grades the 127,163,830,848-byte Q2_K_XL GGUF from `Serveurperso/Hy4-flash-GGUF` on unmodified llama.cpp `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9`. It earned A (96.7/100) and met the 96K minimum. Its older [v1 control](hy4-hip-control.md) ran the retrieval questions without reasoning and did not qualify; keep these two outcomes separate. The v2 card and this run use equivalent high-reasoning ledger messages at the same four prefix sizes. The GGUF differs in weights, expert quantization, Engram layout, tokenizer/template metadata, CPU/GPU expert placement, prefill chunk size and cache/reuse behavior. Differences in timing or accuracy therefore compare whole setups, not the engines alone.
+
+The [#40 exact-weight diagnostics](hy4-native-candidate.md#exact-weight-hip-diagnostic-results) found 414/416 top-token matches against independent CPU FP32 and zero differences at 380 positions where the margin was at least 0.5 nats. The V8 engine preserved those five logit dumps byte for byte. The #32 GGUF's CPU/HIP noise floor is not applicable; no formal T1 or T2 grade. This does not substitute for coding task success or establish numerical parity at the new long-context settings.
+
+## Repeat
+
+Use the [native recipe](../HY4.md#r9700hip-native-candidate) to build the engine offline or reuse its exact preserved package, using the locally prepared pinned dependency. Build the matching adapter from the source commit in [identity.json](hy4-http/identity.json), not from an active install:
+
+```sh
+cmake -S . -B "$scratch/adapter" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DSTRATA_FRONTEND=ON -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_ENABLE_HIP=OFF \
+  -DSTRATA_GGML_DIR="$prepared_llama_cpp"
+cmake --build "$scratch/adapter" -j 12 --target unbiased-strata
+```
+
+Place the two pinned binaries (or links) in one directory and the two verified model files in another; do not activate them. The deadline is a future authorized epoch, not the historical mission deadline. Example of one first-result request, with a fresh evidence directory and sufficient approved headroom:
+
+```sh
+python3 -B docs/qualification/hy4-http/run.py retrieval \
+  --label scored-262144-retrieval-10-7 --test retrieval-10 --seed 7 --ctx 262144 \
+  --freeze docs/qualification/hy4-http/high-262144.json \
+  --gpu GPU-26508202313fa2ac --bin "$bin" --out "$scratch/runs" --scratch "$scratch" \
+  --model "$models/Hy4-Flash-SQ-64.strata" --rocr "$repaired_rocr" --deadline "$approved_epoch"
+```
+
+[Queue](hy4-http/queue.sh) lists the required core with `q` bound to the same pinned inputs. The raw logs, replies, resource samples, coding outputs and judges remain in the private NVMe evidence root; the [attempt ledger](report-cards/hy4-redrock-hip/attempts.json) records results and attachment hashes. Regenerate the report with:
+
+```sh
+python3 -B docs/qualification/hy4-http/run.py collect "$scratch/runs" "$scratch/attempts.json"
+python3 -B tools/report_card.py docs/qualification/report-cards/hy4-redrock-hip/card.json "$scratch/attempts.json"
+```

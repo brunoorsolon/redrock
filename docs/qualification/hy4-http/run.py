@@ -134,11 +134,10 @@ class Server(http.Server):
             require(group.name == self.slice, "coding processes lack their shared resource slice")
             data["cgroup_memory"] = int((group / "memory.peak").read_text())
         require(int((group / "memory.max").read_text()) == run.MEMORY_CAP, "cgroup memory cap missing")
+        require(int((group / "memory.swap.max").read_text()) == 0, "cgroup swap not disabled")
         data["swap"] = int((group / "memory.swap.current").read_text())
-        require(int((group / "memory.swap.max").read_text()) == 0 and not data["swap"], "cgroup swap detected or not disabled")
         if not self.fixture:
             data["host_model_proxy"] = data["process_rss"] + max(0, self.gpu.used("gtt") - self.gtt_baseline)
-            require(data["host_model_proxy"] <= 60 * run.GIB, "host model-tier RSS+GTT bound exceeded")
         self.samples = data
         return data
 
@@ -189,6 +188,8 @@ class Server(http.Server):
                 log.write(f"{elapsed:.3f}\t" + "\t".join(str(values.get(k, "")) for k in columns) + "\n")
                 require(values["device_vram"] <= run.VRAM_CAP, "device memory above 24 GiB trip point")
                 require(values["available"] >= run.AVAILABLE_FLOOR, "available system memory below 16 GiB")
+                require(not values.get("swap"), "cgroup swap detected")
+                require(values.get("host_model_proxy", 0) <= 60 * run.GIB, "host model-tier RSS+GTT bound exceeded")
                 require(elapsed < self.seconds and time.time() < self.args.deadline - 45, "attempt deadline reached")
                 if elapsed - previous >= 15:
                     self.check_scratch()

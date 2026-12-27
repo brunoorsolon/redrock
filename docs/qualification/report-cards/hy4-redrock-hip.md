@@ -1,0 +1,87 @@
+# Report card: Hy4-Flash SQ-64/Engram-Q8 with Redrock on the R9700
+
+**No grade yet: 36 of 36 scored runs are missing.** Points so far: 0.0 of 100.
+
+- **Largest context with every long-context answer right:** 262,144 tokens, runs per question: 1
+- **Meets the 96K coding minimum:** not shown, runs are missing (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
+- **Sample size:** 3 runs per test. That shows large differences, not small ones: a single unlucky run moves a coding task by 3.3 points.
+- **What this grade belongs to:** exactly the file, engine and hardware below. Speed is published but earns no points.
+
+## Scores
+
+All at 98,304 tokens of context, with reasoning on.
+
+| Area | Test | Passed | Points |
+| --- | --- | ---: | ---: |
+| Coding | Fix three bugs (`bugfix`) | 0 of 0, 3 missing | 0.0 of 10 |
+| Coding | Write a command-line tool (`md-toc`) | 0 of 0, 3 missing | 0.0 of 10 |
+| Coding | Write an HTTP store that survives a restart (`kvstore`) | 0 of 0, 3 missing | 0.0 of 10 |
+| Coding | Find a cause that only the data shows (`investigate`) | 0 of 0, 3 missing | 0.0 of 10 |
+| Coding | Avoid the obvious fix that breaks another caller (`trap`) | 0 of 0, 3 missing | 0.0 of 10 |
+| Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 0 of 0, 3 missing | 0.0 of 10 |
+| **Coding** | | | **0.0 of 60** |
+| Long context | Find a record near the start (`retrieval-10`) | 0 of 0, 3 missing | 0.0 of 6 |
+| Long context | Find a record in the middle (`retrieval-50`) | 0 of 0, 3 missing | 0.0 of 6 |
+| Long context | Find a record near the end (`retrieval-90`) | 0 of 0, 3 missing | 0.0 of 6 |
+| Long context | Find three records and add three numbers (`retrieval-use`) | 0 of 0, 3 missing | 0.0 of 12 |
+| **Long context** | | | **0.0 of 30** |
+| Tools and recovery | Call a tool and use its result (`tool`) | 0 of 0, 3 missing | 0.0 of 5 |
+| Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 0 of 0, 3 missing | 0.0 of 5 |
+| **Tools and recovery** | | | **0.0 of 10** |
+
+Mean time and tokens of a coding run: –, – tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
+
+## Hard tasks
+
+Not run.
+
+## Open-ended jobs
+
+No best answer exists for these, so they have no score. One run each. A file that does not come back counts with its full size, and a wrong or late plan with the cost of a simple one.
+
+| Job | Result | Time | Tokens |
+| --- | --- | ---: | ---: |
+| Write a compressor for log files (`hard-pack`) | not run | – | – |
+| Write a planner for delivery tours (`hard-route`) | not run | – | – |
+
+## Context sizes
+
+Only the scored size earns points. Cells show answers right out of runs.
+
+| Context | Start | Middle | End | Three and add | Prompt tokens/s | First token, new prompt | Decode tokens/s | Peak GPU GiB | Least free RAM GiB |
+| ---: | :---: | :---: | :---: | :---: | ---: | ---: | ---: | ---: | ---: |
+| 262,144 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 826 | 307 s | 19.5 | 22.7 | 32.7 |
+
+## Startup and short prompts
+
+- **Other starts:** 0.4 to 0.4 s in 4 attempts. The page cache was not controlled.
+
+## Everything that did not pass
+
+- `fit-high-262144` failed as a whole: monitoring failed: KeyError: 'swap'
+- `scored-262144-retrieval-10-7` failed as a whole: device memory above the 25 GiB limit
+- `fit-off-98304` failed as a whole: Refused: 22.70 GiB of device memory already in use
+
+## Engine correctness
+
+No formal T1 or T2 grade. The [#40 exact-weight diagnostics](../hy4-native-candidate.md#exact-weight-hip-diagnostic-results) compare this native build with independent CPU FP32 on 416 teacher-forced positions: 414 top tokens agree and none of the 380 positions at margin ≥0.5 nats disagree. The #32 GGUF quantizes different weights and has different tokenizer/template metadata, so its measured CPU/HIP floor proves nothing about this candidate. This coding report card is not a numerical grade.
+
+## What was tested
+
+| Item | Value |
+| --- | --- |
+| Rules | [Protocol 2.1](../comparison-protocol.md), commit `8868d81ca8179014614a1f839ebf776b32ed15c9`; [pre-run freeze](../hy4-http/frozen-plan.md) |
+| Model | Released `Hy4-Flash-SQ-64.strata` and `Hy4-Flash-Engram-Q8.strata`, exact sizes, hashes, tokenizer and template in [identity.json](../hy4-http/identity.json); Tencent Hy License v1.0 |
+| Engine and HTTP adapter | Recipe-v8 `strata-hy4` (`fb0d2fe4…19d1`) from `e923e7066983da58885acb48dae25a36236f7195`; `unbiased-strata` (`32d254d1…4048e`) from integration `ded232d9141bbfbdea9f32bc2ea623da20a9c60a` with pinned llama.cpp `db1f382bb25f9cc481893105dbead09c86a52f01` (vocabulary, template and HTTP only) |
+| Host and GPU | Fedora 44, running kernel `7.3.9-200.fc44.x86_64`, Ryzen 7 9800X3D, Radeon AI PRO R9700 `gfx1201` on PCI `0000:03:00.0`, ROCr UUID `GPU-26508202313fa2ac`, NVMe |
+| Placement | 52 GB decimal host CPU expert tier, 9 GiB GPU expert arena, 4,096-token chunks, device FP16 KV/IndexPool, on-demand direct Engram I/O, one text request at a time; drafting off |
+| Settings | Reasoning `high`, temperature 0.6, top-k 20, top-p 0.95, min-p 0, no repeat penalty. Seeds 7/8/9 at 98,304; seed 7 at larger rungs. Retrievals start fresh |
+| Limits | 25 GiB candidate/28 GiB whole card, conservative 24 GiB whole-card trip after initial attempt, 60 GiB host model tier, 72 GiB group including file cache, no group swap, at least 16 GiB MemAvailable, ≤60 min ordinary/≤90 min standard coding; separate hard jobs bound by the protocol and mission deadline |
+| Grading image | `b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340` (matches #32; verified at every invocation) |
+| Date | 2026-12-27 |
+
+## Notes
+
+- The [llama.cpp card](hy4-llama-hip.md) is a whole-configuration control, not an engine-only comparison. Inputs, placement and template differ, despite equivalent long-context messages and equal token counts in the high-reasoning probes.
+- The 12 GiB startup exceeded the conservative candidate bound before any scored request started; the candidate-only peak is unknown. That failure stays in the ledger. The 9 GiB configuration is the one evaluated here.
+- The [qualification record](../hy4-http.md) separately covers interface, startup, limits and numerical evidence. Unrun tasks and scores are never inferred from diagnostics.
