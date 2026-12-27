@@ -423,7 +423,7 @@ def scored(args):
         server.finish()
 
 
-def long_context(args):
+def long_context(args, frozen=None):
     """The frozen retrieval fixture at one context size, graded without prompt cache, then timed with it."""
     fixture = fixtures.load_long_context_fixture()
     request = {k: v for k, v in fixture["request"].items() if k not in ("method", "stream", "cache_prompt")}
@@ -439,7 +439,10 @@ def long_context(args):
                 return count * 40
             return max(len(server.render(body(text))[1]) for text in fixtures.rendered_prompts(fixture, count).values())
 
-        count, longest = fixtures.fit_record_count(fixture, args.ctx, tokens)
+        if frozen is None:
+            count, longest = fixtures.fit_record_count(fixture, args.ctx, tokens)
+        else:
+            count, longest = frozen["prefix_record_count"], frozen["longest_prompt_tokens"]
         texts = fixtures.rendered_prompts(fixture, count)
         server.record.update(prefix_record_count=count, longest_prompt_tokens=longest, occupancy=longest / args.ctx,
                              fixture_fit_seconds=round(time.monotonic() - server.start - server.record["startup_seconds"], 1))
@@ -454,9 +457,11 @@ def long_context(args):
                 if args.replay and not cached and results:
                     break
                 prompt, ids = server.render(body(texts[query["name"]]))
+                identity = {"prompt_sha256": digest(prompt), "prompt_ids_sha256": digest(",".join(map(str, ids))), "prompt_tokens": len(ids)}
+                if frozen is not None and any(identity[key] != frozen["requests"][query["name"]][key] for key in identity):
+                    raise RuntimeError("long timing prompt differs from freeze")
                 result = server.chat({**body(texts[query["name"]]), "cache_prompt": cached})
-                result.update(name=query["name"], expected=query["answer"], prompt_sha256=digest(prompt),
-                              prompt_ids_sha256=digest(",".join(map(str, ids))), prompt_tokens=len(ids),
+                result.update(name=query["name"], expected=query["answer"], **identity,
                               correct=result["message"]["content"].strip() == query["answer"])
                 results.append(result)
                 if not result["correct"]:

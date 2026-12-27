@@ -1,0 +1,20 @@
+{
+ "title": "Report card: Hy4-Flash SQ-64/Engram-Q8 with Redrock on the R9700",
+ "identity": {
+  "Rules": "[Protocol 2.1](../comparison-protocol.md), commit `8868d81ca8179014614a1f839ebf776b32ed15c9`; [pre-run freeze](../hy4-http/frozen-plan.md)",
+  "Model": "Released `Hy4-Flash-SQ-64.strata` and `Hy4-Flash-Engram-Q8.strata`, exact sizes, hashes, tokenizer and template in [identity.json](../hy4-http/identity.json); Tencent Hy License v1.0",
+  "Engine and HTTP adapter": "Recipe-v8 `strata-hy4` (`fb0d2fe4…19d1`) from `e923e7066983da58885acb48dae25a36236f7195`; `unbiased-strata` (`32d254d1…4048e`) from integration `ded232d9141bbfbdea9f32bc2ea623da20a9c60a` with pinned llama.cpp `db1f382bb25f9cc481893105dbead09c86a52f01` (vocabulary, template and HTTP only)",
+  "Host and GPU": "Fedora 44, running kernel `7.3.9-200.fc44.x86_64`, Ryzen 7 9800X3D, Radeon AI PRO R9700 `gfx1201` on PCI `0000:03:00.0`, ROCr UUID `GPU-26508202313fa2ac`, NVMe",
+  "Placement": "52 GB decimal host CPU expert tier, 9 GiB GPU expert arena, 4,096-token chunks, device FP16 KV/IndexPool, on-demand direct Engram I/O, one text request at a time; drafting off",
+  "Settings": "Reasoning `high`, temperature 0.6, top-k 20, top-p 0.95, min-p 0, no repeat penalty. Seeds 7/8/9 at 98,304; seed 7 at larger rungs. Retrievals start fresh",
+  "Limits": "25 GiB candidate/28 GiB whole card, conservative 24 GiB whole-card trip after initial attempt, 60 GiB host model tier, 72 GiB group including file cache, no group swap, at least 16 GiB MemAvailable, ≤60 min ordinary/≤90 min standard coding; separate hard jobs bound by the protocol and mission deadline",
+  "Grading image": "`b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340` (matches #32; verified at every invocation)",
+  "Date": "2026-12-27"
+ },
+ "engine_correctness": "No formal T1 or T2 grade. The [#40 exact-weight diagnostics](../hy4-native-candidate.md#exact-weight-hip-diagnostic-results) compare this native build with independent CPU FP32 on 416 teacher-forced positions: 414 top tokens agree and none of the 380 positions at margin ≥0.5 nats disagree. The #32 GGUF quantizes different weights and has different tokenizer/template metadata, so its measured CPU/HIP floor proves nothing about this candidate. This coding report card is not a numerical grade.",
+ "notes": [
+  "The [llama.cpp card](hy4-llama-hip.md) is a whole-configuration control, not an engine-only comparison. Inputs, placement and template differ, despite equivalent long-context messages and equal token counts in the high-reasoning probes.",
+  "The 12 GiB startup exceeded the conservative candidate bound before any scored request started; the candidate-only peak is unknown. That failure stays in the ledger. The 9 GiB configuration is the one evaluated here.",
+  "The [qualification record](../hy4-http.md) separately covers interface, startup, limits and numerical evidence. Unrun tasks and scores are never inferred from diagnostics."
+ ]
+}

@@ -2,6 +2,7 @@
 """Run Hy4 through Redrock's real HTTP adapter, reusing the #43 proof workflow."""
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -49,7 +50,7 @@ class Server(http.Server):
         self.requests = 0
         self.slice = None
         self.slice_started = False
-        cache = int(not (self.fixture or args.mode in ("cold", "retrieval") or args.no_reuse))
+        cache = int(not (self.fixture or args.mode in ("cold", "retrieval") or args.no_reuse or args.graded_only))
         engine = args.fit_engine if self.fixture else args.bin / "strata-hy4"
         run.Attempt.__init__(self, args, label, [
             args.bin / "unbiased-strata", "--engine", engine, "-m", args.model,
@@ -80,7 +81,8 @@ class Server(http.Server):
                         "insufficient time before mission deadline")
                 require(run.fixtures.sha256_file(self.args.bin / "strata-hy4") == identity["engine"]["sha256"], "engine binary differs from freeze")
                 rocr = self.args.rocr / "libhsa-runtime64.so.1"
-                require(run.fixtures.sha256_file(rocr) == identity["libraries"].get(str(rocr.resolve())), "selected ROCr differs from freeze")
+                repaired = next(value for path, value in identity["libraries"].items() if Path(path).name.startswith("libhsa-runtime64.so"))
+                require(run.fixtures.sha256_file(rocr) == repaired, "selected ROCr differs from freeze")
                 require(self.args.model.stat().st_size == 62030467072 and self.engram.stat().st_size == 67584905216,
                         "not the verified native input pair")
                 self.check_scratch()
@@ -210,17 +212,30 @@ class Server(http.Server):
         super().save()
 
 
+def file_digest(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
 def collect(args):
     records = []
     for path in sorted(args.out.glob("*.json")):
         record = json.loads(path.read_text())
-        attachments = [path.with_suffix(".log"), *args.out.glob(f"{path.stem}.stream-*.sse"), *args.out.glob(f"{path.stem}.samples.tsv")]
+        attachments = [path.with_suffix(".log"), *args.out.glob(f"{path.stem}.stream-*.sse"), *args.out.glob(f"{path.stem}.samples.tsv"),
+                       args.out / f"{path.stem}.bridge.log"]
         if "harness_run" in record:
-            attachments.extend(args.out / record["harness_run"] / name for name in ("pi.jsonl", "judge.json", "meta.json"))
-        record["evidence_sha256"] = {str(p.relative_to(args.out)): run.fixtures.sha256_file(p) for p in attachments if p.is_file()}
+            attachments.extend(args.out / record["harness_run"] / name for name in ("pi.jsonl", "pi.log", "judge.json", "judge.err", "meta.json"))
+        record["evidence_sha256"] = {str(p.relative_to(args.out)): file_digest(p) for p in attachments if p.is_file()}
         records.append(record)
     records.sort(key=lambda r: r["started"])
     args.dest.write_text(json.dumps(records, indent=1).replace(str(Path.home()), "~") + "\n")
+
+
+def long_timing(args):
+    frozen = json.loads(args.freeze.read_text())
+    require(frozen["context"] == args.ctx and frozen["sampling"] == {"temperature": 0, "reasoning_effort": "none"},
+            "long timing requires the same rung's greedy prompt freeze")
+    run.long_context(args, frozen=frozen)
 
 
 def settings():
@@ -353,8 +368,8 @@ def main():
         parser.error("use a simple attempt label and an evidence directory inside the bounded scratch root")
     if args.mode == "scored" and (not args.only or any(test not in ("tool", "recovery") for test in args.only)):
         parser.error("use retrieval with a frozen prompt for retrieval tests")
-    if args.mode in ("fit", "retrieval") and not args.freeze:
-        parser.error("fit and retrieval require --freeze")
+    if args.mode in ("fit", "retrieval", "long") and not args.freeze:
+        parser.error("fit, retrieval and long timing require --freeze")
     if args.mode == "retrieval" and (args.test is None or args.seed is None):
         parser.error("retrieval requires --test and --seed")
     if args.mode == "coding" and (not args.task or not args.image or args.seed is None):
@@ -365,7 +380,7 @@ def main():
         parser.error("an estimate is only for a larger task and cannot exceed its frozen time limit")
     actions = {"fit": fit, "retrieval": retrieval, "interface": http.interface, "tool": run.tool,
                "scored": run.scored, "coding": coding, "cold": storage, "warm": storage, "generate": run.generate,
-               "long": run.long_context}
+               "long": long_timing}
     actions[args.mode](args)
     return bool(run.Attempt.unsuccessful)
 

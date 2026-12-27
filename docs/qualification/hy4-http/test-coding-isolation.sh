@@ -26,7 +26,8 @@ done
 id=$(docker run -d --name "$name" --add-host=host.docker.internal:host-gateway --network bridge --memory 2g --cpus 2 \
     --entrypoint /bin/bash us2-acceptance:0.85.1 -c 'set -e; test "$(wc -l </proc/net/route)" = 1;
     test "$(curl -fsS --max-time 8 "http://host.docker.internal:$HY4_CODING_PORT/sentinel")" = redrock-local-only;
-    grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/self/status; echo agent-isolated; sleep 2')
+    grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/self/status;
+    grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/self/status; echo agent-isolated; sleep 2')
 pid=$(podman inspect -f '{{.State.Pid}}' "$id")
 grep -F "$HY4_CODING_SLICE/" "/proc/$pid/cgroup"
 group=$(systemctl --user show -P ControlGroup "$HY4_CODING_SLICE")
@@ -35,5 +36,7 @@ test "$(cat "/sys/fs/cgroup$group/memory.swap.max")" = 0
 test "$(timeout 15 docker wait "$id")" = 0
 docker logs "$id"
 # shellcheck disable=SC2016 # Expanded inside the container.
-docker run --rm --entrypoint /bin/bash us2-acceptance:0.85.1 -c 'test "$(wc -l </proc/net/route)" = 1 && echo judge-isolated'
+docker run --rm --entrypoint /bin/bash us2-acceptance:0.85.1 -c 'set -e; test "$(wc -l </proc/net/route)" = 1;
+    test ! -S /hy4.sock; grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/self/status;
+    grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/self/status; echo judge-isolated'
 printf 'Evidence: %s\n' "$work"
