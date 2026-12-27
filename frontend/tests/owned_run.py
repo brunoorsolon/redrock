@@ -294,8 +294,10 @@ def _teardown(adapter, adapter_identity, limits, graceful, directory, group):
     owner = os.getpid()
     grace = time.monotonic() + (limits.grace_seconds if graceful else 0)
     deadline = grace + limits.kill_seconds
-    actions, survivors = [], []
+    actions, leaked = [], []
     attempted = set()
+    guard_failure = None
+    last_host = last_scope = None
 
     def send(ident, sig):
         key = ident["pid"], ident["start_ticks"], sig
@@ -309,55 +311,76 @@ def _teardown(adapter, adapter_identity, limits, graceful, directory, group):
             record.update(sent=False, error=str(exc))
         actions.append(record)
 
+    def check_resources(family, empty):
+        nonlocal last_host, last_scope, guard_failure
+        try:
+            last_host = {"at_ns": time.monotonic_ns(), **_headroom(directory), "scratch_bytes": _scratch(directory)}
+            if (last_host["scratch_bytes"] >= limits.scratch_bytes or last_host["free_bytes"] < limits.free_bytes
+                    or last_host["available_bytes"] < limits.available_bytes):
+                raise RunFailed("host headroom or scratch limit reached during teardown")
+        except (OSError, KeyError, ValueError, RunFailed) as exc:
+            guard_failure = guard_failure or str(exc)
+        if empty:
+            return
+        try:
+            samples = []
+            for ident in family:
+                try:
+                    if group is not None:
+                        if _cgroup(ident["pid"]) != group:
+                            raise RunFailed("owned process left its guarded scope during teardown")
+                    else:
+                        samples.append(_usage(ident))
+                except (OSError, RunFailed):
+                    with suppress(ProcessLookupError, FileNotFoundError):
+                        actual, state = _identity(ident["pid"])
+                        if actual["start_ticks"] == ident["start_ticks"] and state != "Z":
+                            raise
+            if group is not None:
+                try:
+                    controls = _controls(group, group.name, limits)
+                    usage = _group_usage(group)
+                except FileNotFoundError:
+                    if _reap(adapter):
+                        return
+                    raise
+                last_scope = {"at_ns": time.monotonic_ns(), "controls": controls, **usage}
+                rss, swap = usage["cgroup_current_bytes"], usage["cgroup_swap_bytes"]
+            else:
+                rss = sum(sample["rss_bytes"] for sample in samples)
+                swap = sum(sample["swap_bytes"] for sample in samples)
+                last_scope = {"at_ns": time.monotonic_ns(), "scope_rss_bytes": rss, "scope_swap_bytes": swap}
+            if rss >= limits.rss_bytes or swap:
+                raise RunFailed("memory or no-swap limit violated during teardown")
+        except (OSError, KeyError, ValueError, RunFailed) as exc:
+            guard_failure = guard_failure or str(exc)
+
     if graceful and adapter_identity is not None:
         send(adapter_identity, signal.SIGTERM)
-    leaked = []
-    guard_failure = None
     while True:
-        # ECHILD from the dedicated subreaper also proves no orphaned descendants.
-        if _reap(adapter):
-            populated = _group_populated(group) if group is not None else None
-            return dict(cleaned=not populated, actions=actions, survivors=[], leaked=leaked, start_ns=start,
-                        adapter_returncode=adapter.returncode, guard_failure=guard_failure, cgroup_populated=populated,
-                        **({"reason": "transient scope still populated after owned descendants exited"} if populated else {}))
-        if graceful and not guard_failure:
-            try:
-                headroom = _headroom(directory)
-                if (_scratch(directory) >= limits.scratch_bytes or headroom["free_bytes"] < limits.free_bytes
-                        or headroom["available_bytes"] < limits.available_bytes):
-                    raise RunFailed("host headroom or scratch limit reached during teardown")
-                if group is not None:
-                    _controls(group, group.name, limits)
-                    usage = _group_usage(group)
-                    if usage["cgroup_swap_bytes"] or usage["cgroup_current_bytes"] >= limits.rss_bytes:
-                        raise RunFailed("cgroup memory or no-swap limit violated during teardown")
-                else:
-                    samples = []
-                    for ident in _scope(owner):
-                        try:
-                            samples.append(_usage(ident))
-                        except (OSError, RunFailed):
-                            with suppress(ProcessLookupError, FileNotFoundError):
-                                actual, state = _identity(ident["pid"])
-                                if actual == ident and state != "Z":
-                                    raise
-                    if (sum(sample["rss_bytes"] for sample in samples) >= limits.rss_bytes
-                            or any(sample["swap_bytes"] for sample in samples)):
-                        raise RunFailed("memory or no-swap limit violated during teardown")
-            except (OSError, KeyError, ValueError, RunFailed) as exc:
-                if not _reap(adapter):
-                    guard_failure = str(exc)
-        if guard_failure or time.monotonic() >= grace:
-            survivors = _scope(owner)
-            for ident in survivors:
+        empty = _reap(adapter)  # ECHILD from the dedicated subreaper includes adopted orphans.
+        snapshot_at = time.monotonic_ns()
+        family = [] if empty else _scope(owner)
+        if graceful or empty:
+            check_resources(family, empty)
+        if not empty and (guard_failure or time.monotonic() >= grace):
+            for ident in family:
                 if graceful and not guard_failure and ident not in leaked:
                     leaked.append(ident)
                 if ident["ppid"] == owner:
                     send(ident, signal.SIGKILL)
-        if time.monotonic() >= deadline:
-            return dict(cleaned=False, actions=actions, survivors=survivors, leaked=leaked, start_ns=start,
+        if empty or time.monotonic() >= deadline:
+            if not empty and _reap(adapter):
+                empty = True
+                check_resources([], True)
+            populated = _group_populated(group) if group is not None else None
+            cleaned = empty and not populated
+            reason = None if cleaned else ("transient scope still populated" if empty else
+                                           "cleanup unconfirmed: owned children not all reaped by deadline")
+            return dict(cleaned=cleaned, actions=actions, survivors=[] if empty else family,
+                        survivors_sampled_at_ns=None if empty else snapshot_at, leaked=leaked, start_ns=start,
                         adapter_returncode=adapter.returncode, guard_failure=guard_failure,
-                        reason="owned children not reaped by deadline")
+                        last_host_sample=last_host, last_scope_sample=last_scope, cgroup_populated=populated, reason=reason)
         time.sleep(0.01)
 
 

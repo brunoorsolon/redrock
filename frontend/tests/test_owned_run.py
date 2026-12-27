@@ -38,7 +38,6 @@ def finish(*_):
         for i in range(3):
             with open(f'teardown-{i}', 'wb') as f:
                 f.write(b'x' * (400 * 1024))
-        time.sleep(.2)
     if sys.argv[1] != 'leak':
         child.terminate()
         child.wait(timeout=.5)
@@ -169,13 +168,25 @@ class OwnedRunTests(unittest.TestCase):
                          {p["pid"] for p in pair.values()})
         self.assertIsNone(sentinel.poll())
 
-    def test_scratch_guard_stays_active_during_graceful_teardown(self):
-        with self.assertRaises(RunFailed), self.run_fixture(mode="write-on-term") as run:
-            pass
+    def test_scratch_guard_checks_final_snapshot_after_fast_clean_exit(self):
+        run = self.run_fixture(mode="write-on-term")
+        with fault_worker("real_signal = owned_run._signal\n"
+                          "def delay_after_term(owner, ident, sig):\n"
+                          "    sent = real_signal(owner, ident, sig)\n"
+                          "    if sig == owned_run.signal.SIGTERM:\n"
+                          "        with owned_run.suppress(ProcessLookupError):\n"
+                          "            fd = owned_run.os.pidfd_open(ident['pid'])\n"
+                          "            try: owned_run.select.select([fd], [], [], .6)\n"
+                          "            finally: owned_run.os.close(fd)\n"
+                          "    return sent\n"
+                          "owned_run._signal = delay_after_term"):
+            with self.assertRaises(RunFailed), run:
+                pass
         stop = wait_event(run, "teardown")
         self.assertTrue(stop["cleaned"])
+        self.assertEqual(stop["adapter_returncode"], 0)
         self.assertIn("scratch limit reached during teardown", stop["guard_failure"])
-        self.assertTrue(any(action["signal"] == "SIGKILL" and action["sent"] for action in stop["actions"]))
+        self.assertGreaterEqual(stop["last_host_sample"]["scratch_bytes"], run.limits.scratch_bytes)
 
     def test_pre_ready_exit_records_failure_and_reaps(self):
         run = OwnedRun(self.path / "exit", [sys.executable, "-c", "raise SystemExit(4)"],
@@ -230,6 +241,8 @@ class OwnedRunTests(unittest.TestCase):
         self.assertEqual([(p["pid"], p["start_ticks"]) for p in stop["survivors"]],
                          [(engine["pid"], engine["start_ticks"])])
         self.assertLess((stop["recorded_at_ns"] - stop["start_ns"]) / 1e9, 2)
+        self.assertLessEqual(stop["start_ns"], stop["survivors_sampled_at_ns"])
+        self.assertLessEqual(stop["survivors_sampled_at_ns"], stop["recorded_at_ns"])
         self.assertTrue(any("signal denial" in a.get("error", "") for a in stop["actions"]))
 
     @unittest.skipUnless(os.environ.get("REDROCK_TEST_SYSTEMD_GUARDS") == "1", "requires opt-in user cgroup scope")
