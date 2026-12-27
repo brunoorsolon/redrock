@@ -151,6 +151,33 @@ else:
         self.assertEqual(set(record["sha256"]), {"strata-ik2"})
         self.assertEqual(record["hardware_qualification"], "unqualified")
 
+    def test_hy4_builds_only_standalone_gfx1201_runner(self):
+        self.args.engine = "strata-hy4"
+        for backend, arch in [("hip", "gfx1101"), ("cuda", "86")]:
+            self.args.backend, self.args.arch = backend, arch
+            with self.assertRaisesRegex(RuntimeError, "require HIP and gfx1201"):
+                redrock.build_candidate(self.args)
+            self.assertFalse(self.args.candidate.exists())
+        self.args.backend, self.args.arch = "hip", "gfx1201"
+        source = self.root / "src/hy4flash"
+        source.mkdir(parents=True)
+        (source / "LICENSE").write_text("Hy4 engine license\n")
+        docs = self.root / "docs"
+        docs.mkdir()
+        for name in ("HY4.md", "HY4_HIP_FEASIBILITY.md", "KERNEL_POLICY.md"):
+            (docs / name).write_text(name + "\n")
+        self.commit(self.root)
+        redrock.build_candidate(self.args)
+        flags = json.loads((self.args.candidate / "build/flags.json").read_text())
+        self.assertEqual(flags[:2], ["-S", str(source)])
+        self.assertIn("-DHY4_HIP=ON", flags)
+        self.assertIn("-DCMAKE_HIP_ARCHITECTURES=gfx1201", flags)
+        runtime = self.args.candidate / "runtime"
+        self.assertEqual([p.name for p in (runtime / "bin").iterdir()], ["strata-hy4"])
+        metadata = runtime / "share/redrock"
+        self.assertEqual((metadata / "licenses/src/hy4flash/LICENSE").read_text(), "Hy4 engine license\n")
+        self.assertEqual((metadata / "docs/HY4_HIP_FEASIBILITY.md").read_text(), "HY4_HIP_FEASIBILITY.md\n")
+
     def import_qwen4_engine(self):
         tree = self.root / "third_party/polystrata-qwen4"
         ggml = tree / "third_party/strata-ggml"

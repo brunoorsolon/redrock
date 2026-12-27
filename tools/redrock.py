@@ -195,8 +195,16 @@ def strata_poly_qwen4_recipe(args):
                   ggml=ROOT / entry["bundled_ggml"]["path"], imported=IMPORTED_ENGINE)
 
 
+def strata_hy4_recipe(args):
+    require((args.backend, args.arch) == ("hip", "gfx1201"),
+            "strata-hy4 candidates require HIP and gfx1201 (one R9700).")
+    return Recipe(source=ROOT / "src/hy4flash", targets=(args.engine,), outputs=(args.engine,),
+                  defines=(("HY4_HIP", "ON"),),
+                  documents=("docs/HY4.md", "docs/HY4_HIP_FEASIBILITY.md", "docs/KERNEL_POLICY.md"))
+
+
 RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe,
-           "strata-poly-qwen4": strata_poly_qwen4_recipe}
+           "strata-poly-qwen4": strata_poly_qwen4_recipe, "strata-hy4": strata_hy4_recipe}
 
 
 def configure_args(args, build, compilers):

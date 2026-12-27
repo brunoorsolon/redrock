@@ -101,7 +101,7 @@ inline bool parse_gen(const std::string& line, GenReq& r, std::string& err) {
     }
     char* e = nullptr;
     long mn = strtol(w[1].c_str(), &e, 10);
-    if (*e || mn < 0) {
+    if (*e || mn < 0 || mn > INT32_MAX) {
         err = "bad max_new";
         return false;
     }
@@ -136,7 +136,7 @@ inline bool parse_gen(const std::string& line, GenReq& r, std::string& err) {
     while (p < ids.size()) {
         char* ee = nullptr;
         long v = strtol(ids.c_str() + p, &ee, 10);
-        if (ee == ids.c_str() + p) {
+        if (ee == ids.c_str() + p || v < 0 || v > INT32_MAX || (*ee && *ee != ',')) {
             err = "bad token id list";
             return false;
         }
@@ -223,7 +223,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
     g.has_vision = !o.vision.empty();
     g.peer_devs = o.peer_devs;
     double t_load0 = now_s();
-    if (!load_gpu_model(g, o.model, true)) {
+    if (!load_gpu_model(g, o.model, true, o.engram)) {
         proto("ERR cannot load %s", o.model.c_str());
         return 1;
     }
@@ -336,6 +336,10 @@ inline int hy4_serve_main(const ServeOpts& o) {
             proto("ERR prompt exceeds context (%d of %d)", T0, max_ctx);
             continue;
         }
+        if (std::any_of(q.ids.begin(), q.ids.end(), [V](int32_t id) { return id < 0 || id >= V; })) {
+            proto("ERR token id outside model vocabulary");
+            continue;
+        }
         if (q.prefill_only) {
             proto("ERR prefill=1 is not supported");
             continue;
@@ -396,13 +400,14 @@ inline int hy4_serve_main(const ServeOpts& o) {
         }
         if (failed) {
             proto("ERR forward: %s", err.c_str());
-            return 1;
+            return LineInput::exit_if_reading(1);
         }
         const double prompt_ms = (now_s() - t0) * 1000.0;
         int made = 0;
         const char* finish = "length";
         const double t1 = now_s();
         if (cancelled) {
+            r.discard_engram_prefetch();
             proto("DONE 0 %d %.1f 0.0 cancel", T0, prompt_ms);
             fwd = 0;
             continue;
@@ -420,7 +425,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
             fwd = spec->run(tok, limit, max_ctx, EOS, EOT, [&](int t) { proto("T %d", t); return !in->stop.load(); }, fin, e2, made, &q.s, &rng);
             if (fin == "error") {
                 proto("ERR spec: %s", e2.c_str());
-                return 1;
+                return LineInput::exit_if_reading(1);
             }
             finish = fin == "stop" ? "stop" : fin == "cancel" ? "cancel" : "length";
             spec->report(stderr, (now_s() - t1) * 1000.0);
@@ -466,7 +471,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
         }
         if (failed) {
             proto("ERR forward: %s", err.c_str());
-            return 1;
+            return LineInput::exit_if_reading(1);
         }
         if (nonfinite) finish = "nonfinite";
         if (!o.session_reuse || has_images) fwd = 0;

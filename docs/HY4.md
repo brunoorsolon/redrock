@@ -2,7 +2,7 @@
 
 `unbiased-strata` can launch a native `strata-hy4` child on NVIDIA CUDA or Apple Silicon Metal. Both read the same checkpoint. The child executes the graph and the front end loads the embedded BPE vocabulary, special-token IDs, merges and Jinja template into its vocabulary-only llama.cpp model. This path serves text, including streaming chat and parsed tool calls.
 
-For the separate source-only R9700/HIP adaptation decision, see [Hy4 HIP feasibility](HY4_HIP_FEASIBILITY.md), and for the measured llama.cpp control its [record](qualification/hy4-hip-control.md). Neither is a supported HIP configuration yet.
+The [Hy4 HIP feasibility decision](HY4_HIP_FEASIBILITY.md) and [native R9700 candidate](#r9700hip-native-candidate) are separate from the [llama.cpp control](qualification/hy4-hip-control.md), which uses different weights. None establishes HIP coding qualification.
 
 ## Build and serve
 
@@ -117,9 +117,32 @@ CUDA 12.4 with GCC 13 built the runner for `sm_75`, `sm_86` and `sm_89`. On an R
 
 The M3 Ultra passed the upstream attention and routing test and all 24 matrix checks on eight real SQ-64 trunk tensors. `make test` passed the existing adapter, literal handling, picture cache and HTTP regression tests. A controlled Hy4 tool-call reply also produced separate reasoning and a parsed OpenAI function call with the expected argument.
 
+### R9700/HIP native candidate
+
+Select the standalone runner explicitly, with ROCm Clang and system zstd development headers already available. Prepare the locked llama.cpp checkout for its `stb_image.h` header and license; the recipe does not build ggml, llama.cpp or the adapter. It packages only `strata-hy4` and its build provenance and notices; it neither downloads weights nor installs anything.
+
+```sh
+python3 tools/redrock.py build --engine strata-hy4 --backend hip --arch gfx1201 \
+    --candidate /path/outside/checkout/hy4-candidate --gpu-compiler /path/to/rocm/clang++
+```
+
+This recipe selects one discrete `gfx1201` device, native SQ-64 plus its matching Engram-Q8 shard, text only and drafting off. Use the exact files and whole-file SHA-256 values in [`redrock.lock.json`](../redrock.lock.json) and the [feasibility decision](HY4_HIP_FEASIBILITY.md). Verify both before running; the runner checks the embedded shard linkage, not the whole-file digests. The weights derive from Tencent Hy4-Flash and remain under the [Tencent Hy License v1.0](https://huggingface.co/tencent/Hy4-flash/blob/d88c9dfd96ba4f2e6b92adba0b8e8f1c8696f959/LICENSE), separate from the code's MIT terms.
+
+Use the [repaired ROCr](../releases/1.0.0.md#repaired-rocr) for this host and the intended device UUID; do not make a host-wide runtime change. Under a supervising client and resource limits, a native diagnostic launches the packaged binary with the following placement controls (the two expert-budget environment variables use GiB and decimal GB, respectively):
+
+```sh
+ROCR_VISIBLE_DEVICES="$R9700_UUID" HIP_VISIBLE_DEVICES=0 LD_LIBRARY_PATH="$REPAIRED_ROCR_LIB" \
+HY4_EXPERT_VRAM_GB=12 HY4_CPU_EXPERTS=1 HY4_RAM_BUDGET_GB=52 HY4_KV_HOST=0 HY4_ENGRAM_ODIRECT=1 \
+    /path/outside/checkout/hy4-candidate/runtime/bin/strata-hy4 --serve \
+    --model /models/hy4/Hy4-Flash-SQ-64.strata --engram /models/hy4/Hy4-Flash-Engram-Q8.strata \
+    --ctx 4096 --chunk 128 --draft off --session-reuse 1
+```
+
+The retained Engram cache holds six million rows (about 0.65 GiB with indexing); the runner refuses the ignored expert/cache CLI options on HIP. The placement controls do not bound total runtime or system usage: monitor GPU and process memory, file cache, host reserve and cleanup independently. Use the [native protocol](PROTOCOL.md) with one request at a time; an extension of the resident prompt emits `RESUME n`. A fatal inference error ends the child even if its stdin stays open. See the [native diagnostic record](qualification/hy4-native-candidate.md) for measured results. This example is below 96K and cannot qualify Hy4 for coding.
+
 ### R9700/HIP matrix and expert check
 
-The retained HIP kernels for dense S-quant matrices and routed experts build for `gfx1201` with ROCm Clang, without source changes. The HIP runner itself is not assembled yet, so `HY4_HIP_MATRIX_CHECK=ON` builds only a parity check instead of `strata-hy4`:
+The retained HIP kernels for dense S-quant matrices and routed experts build for `gfx1201` with ROCm Clang. `HY4_HIP_MATRIX_CHECK=ON` builds only their parity check instead of `strata-hy4`:
 
 ```sh
 cmake -S src/hy4flash -B /path/outside/checkout -DHY4_HIP_MATRIX_CHECK=ON -DCMAKE_BUILD_TYPE=Release
