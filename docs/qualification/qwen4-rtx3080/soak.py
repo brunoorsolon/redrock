@@ -9,11 +9,13 @@ import hashlib
 import json
 import mmap
 import os
+import re
 from pathlib import Path
 import resource
 import shutil
 import signal
 import socket
+import stat
 import subprocess as sp
 import sys
 import threading
@@ -68,13 +70,45 @@ def inputs():
     return {role: dict(e.file_record(path), sha256=sha) for role, (path, sha) in pins.items()}
 
 
+@contextmanager
+def char_node(path, expected):
+    fd = os.open(path, os.O_PATH | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        st = os.fstat(fd)
+        e.need(stat.S_ISCHR(st.st_mode), f'not an exact character device: {path}')
+        identity = {'major': os.major(st.st_rdev), 'minor': os.minor(st.st_rdev),
+                    'device': st.st_dev, 'inode': st.st_ino}
+        e.need(all(identity.get(k) == v for k, v in expected.items()), f'device identity changed: {path}')
+        yield fd, identity
+    finally:
+        os.close(fd)
+
+
+def cuda_nodes():
+    minors = []
+    for path in Path('/proc/driver/nvidia/gpus').glob('*/information'):
+        info = path.read_text()
+        if re.findall(r'^GPU UUID:[ \t]*(\S+)$', info, re.M) == [e.GPU]:
+            minors.extend(re.findall(r'^Device Minor:[ \t]*(\d+)$', info, re.M))
+    e.need(len(minors) == 1, 'cannot resolve selected CUDA device minor')
+    minor = int(minors[0])
+    uvm, = [int(line.split()[0]) for line in Path('/proc/devices').read_text().splitlines()
+            if line.split()[1:] == ['nvidia-uvm']]
+    result = {}
+    for path, major, number in ((f'/dev/nvidia{minor}', 195, minor), ('/dev/nvidiactl', 195, 255),
+                                ('/dev/nvidia-uvm', uvm, 0)):
+        with char_node(path, {'major': major, 'minor': number}) as (_, identity):
+            result[path] = identity
+    return result
+
+
 def freeze():
     e.need(not git('status', '--porcelain', '--untracked-files=normal'), 'freeze needs a clean executable head')
     git('merge-base', '--is-ancestor', CHECKOUT_BASE, 'HEAD')
     pins = inputs()
     plan = {'schema': 1, 'mode': 'live', 'head': git('rev-parse', 'HEAD'), 'source': sources(), 'host': host(),
             'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
-            'command': e.command(pins), 'ram_command': e.ram_command(pins)}
+            'command': e.command(pins), 'ram_command': e.ram_command(pins), 'cuda_nodes': cuda_nodes()}
     e.validate_plan(plan)
     return plan
 
@@ -193,7 +227,7 @@ def safe_signal(proc, sig):
     return False
 
 
-def sandbox_exec(argv, check=lambda: None):
+def sandbox_exec(argv, check=lambda: None, *, writable_nodes=None):
     """The trusted adapter and ram.c can write inherited logs/pipes, not create scratch files."""
     # x86_64 Landlock ABI >= 3, including truncate; verify before any heavy command.
     e.need(os.uname().machine == 'x86_64', 'Landlock syscall ABI unverified')
@@ -203,7 +237,17 @@ def sandbox_exec(argv, check=lambda: None):
     attr = ctypes.c_uint64(bits)
     fd = libc.syscall(444, ctypes.byref(attr), ctypes.sizeof(attr), 0)
     e.need(fd >= 0, f'Landlock create failed: {ctypes.get_errno()}')
+    class PathBeneath(ctypes.Structure):
+        _pack_ = 1
+        _fields_ = [('allowed_access', ctypes.c_uint64), ('parent_fd', ctypes.c_int32)]
+
     try:
+        for path, expected in (writable_nodes or {}).items():
+            with char_node(path, expected) as (node, _):
+                # WRITE_FILE only; IOCTL_DEV is not handled by this ruleset.
+                rule = PathBeneath(1 << 1, node)
+                e.need(libc.syscall(445, fd, 1, ctypes.byref(rule), 0) == 0,
+                       f'Landlock exact device rule failed for {path}: {ctypes.get_errno()}')
         e.need(libc.prctl(38, 1, 0, 0, 0) == 0 and libc.syscall(446, fd, 0) == 0,
                f'Landlock write restriction failed: {ctypes.get_errno()}')
     finally:
@@ -300,7 +344,8 @@ class Job:
                     if failure := e.vram_trip(measured):
                         raise Stop(failure)
                     phase, sample = self.get_sample(device_details(index, measured, activity), began)
-                    if time.monotonic_ns() - (self.last_sample or self.start) > e.GAP * e.NS:
+                    observed = measured['observed_ns']
+                    if not e.fresh_observation(self.last_sample or self.start, observed, time.monotonic_ns()):
                         raise Stop('telemetry-gap')
                     if abs(sample['boottime_delta_ns'] - self.boottime_delta) >= .1*e.NS:
                         raise Stop('host-suspended')
@@ -310,8 +355,10 @@ class Job:
                     if failure:
                         raise Stop(failure)
                     self.emit('sample', sample=sample)
+                    if not e.fresh_observation(self.last_sample or self.start, observed, time.monotonic_ns()):
+                        raise Stop('telemetry-gap')
                     watchdog_ready()
-                    self.last_sample = sample['begin_ns']
+                    self.last_sample = observed
                     self.sample = sample
                 except Exception as error:
                     self.trip(error, sample, measured)
@@ -327,6 +374,7 @@ class Job:
     def observe_trip_teardown(self):
         deadline = min(time.monotonic_ns() + e.CLEAN*e.NS, self.deadline)
         known = {p['pid'] for p in self.targets}
+        previous = self.last_sample or self.start
         while time.monotonic_ns() < deadline:
             began = time.monotonic()
             measured = None
@@ -337,7 +385,7 @@ class Job:
                     self.proc.poll()
                 scope = self.scope_pids()
                 clients = sorted(known.intersection(p['pid'] for p in details['clients']))
-                fresh = time.monotonic_ns() - measured['observed_ns'] < e.GAP*e.NS
+                fresh = e.fresh_observation(previous, measured['observed_ns'], time.monotonic_ns())
                 complete = (time.monotonic_ns() < deadline and fresh and not scope and not clients
                             and not e.vram_trip(measured))
                 self.emit('trip-teardown', device=details, scope_pids=scope, device_owned=clients, complete=complete)
@@ -346,6 +394,8 @@ class Job:
                 watchdog_ready()  # bounded teardown only; no payload can resume after the trip
             except Exception as error:
                 self.emit('trip-teardown', device=measured, complete=False, detail=str(error))
+            if measured is not None:
+                previous = measured['observed_ns']
             time.sleep(max(0, e.INTERVAL - (time.monotonic() - began)))
         self.emit('trip-teardown-incomplete')
 
@@ -579,7 +629,8 @@ class Job:
             self.pair = None
         deadline = begin + e.CLEAN * e.NS
         while time.monotonic_ns() < deadline:
-            left = self.scope_pids()
+            with self.lock:
+                left = self.scope_pids()
             if not left:
                 # A monitor's short nvidia-smi helpers may share the cgroup; see a new full sample as well.
                 sample = self.witness(time.monotonic_ns(), ignore_stop=True)
@@ -882,7 +933,10 @@ def pre_exec(path, offset, chain):
         e.need(phase == 'closing' or not (path / 'stop').exists(), 'payload stopped before exec')
 
     check()
-    sandbox_exec(plan[role], check)
+    nodes = plan['cuda_nodes'] if role == 'command' else None
+    if nodes is not None:
+        e.need(nodes == cuda_nodes(), 'CUDA device identities changed since freeze')
+    sandbox_exec(plan[role], check, writable_nodes=nodes)
 
 
 def main():

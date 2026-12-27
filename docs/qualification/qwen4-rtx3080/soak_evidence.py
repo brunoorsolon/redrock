@@ -285,6 +285,10 @@ def pair_ok(pair):
                     for key in ('pid', 'ppid', 'start_ticks')))
 
 
+def fresh_observation(previous, observed, now):
+    return 0 < observed - previous <= GAP*NS and 0 <= now - observed <= GAP*NS
+
+
 def vram_trip(dev):
     need(dev['identity'] == DEVICE and dev['uuid'] == GPU and type(dev['used_bytes']) is int
          and 0 <= dev['used_bytes'] <= 20480*MIB, 'invalid whole-card VRAM observation')
@@ -435,12 +439,12 @@ def _replay(directory, report):
             stop = guard(s, owned, quiet=row['phase'] in ('quiet', 'verify'))
             need(not stop, f'guard trip in trace: {stop}')
             need(all(p['identity']['pid'] in owned for p in s['processes']), 'unowned process sample')
-            need(start['ns'] <= s['begin_ns'] <= s['device']['observed_ns'] <= s['end_ns'] <= row['ns']
-                 and row['ns'] - s['begin_ns'] <= GAP*NS, 'sample chronology or freshness')
+            observed = s['device']['observed_ns']
+            need(start['ns'] <= s['begin_ns'] <= observed <= s['end_ns'] <= row['ns'], 'sample chronology')
+            need(fresh_observation(last_sample or start['ns'], observed, row['ns']), 'telemetry gap or stale reading')
             if last_sample is not None:
-                need(0 < s['begin_ns'] - last_sample <= GAP * NS, 'telemetry gap')
                 need(abs(s['boottime_delta_ns'] - last_boottime_delta) < .1*NS, 'host suspended during batch')
-            last_sample, last_boottime_delta = s['begin_ns'], s['boottime_delta_ns']
+            last_sample, last_boottime_delta = observed, s['boottime_delta_ns']
             if pair and row['phase'] in ('warmup', 'window', 'first-reply'):
                 need([p['identity'] for p in s['processes']] == [pair['adapter'], pair['engine']], 'sample not from pair')
             for proc in s['processes']:
@@ -607,7 +611,7 @@ def _replay(directory, report):
     final = take('device-final', 'finish')
     sample = sample_by_stamp.get(final['sample_ns'])
     need(sample is not None and finish < sample['begin_ns'] <= final['ns']
-         and final['ns'] - sample['begin_ns'] <= GAP*NS and final['scope_pids'] == []
+         and final['ns'] - sample['device']['observed_ns'] <= GAP*NS and final['scope_pids'] == []
          and not sample['owned'] and not {p['pid'] for p in replacement.values()}.intersection(
              p['pid'] for p in sample['device']['clients'])
          and match_baseline(baseline, sample), 'final teardown witness missing or unsafe')
@@ -620,7 +624,7 @@ def _replay(directory, report):
          == {'hash': end['hash'], 'seq': end['seq']}, 'receipt does not seal this attempt')
     need(set(end['logs']) == set(LOG_NAMES.values()) and log_digests(directory) == end['logs'],
          'raw adapter log damaged')
-    times = [s['begin_ns'] for _, s in all_samples]
+    times = [s['device']['observed_ns'] for _, s in all_samples]
     report.update(trusted=True, sampled_device_peak=max(s['device']['used_bytes'] for _, s in all_samples),
                   cgroup_peak=max(s['group']['cgroup_peak_bytes'] for _, s in all_samples),
                   min_available=min(s['available_bytes'] for _, s in all_samples),
@@ -668,6 +672,19 @@ def validate_plan(plan):
     need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits()
          and plan.get('vram_policy') == VRAM_POLICY and plan['grant'] == GRANT and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
          'plan is not the authorized live envelope')
+    nodes = plan.get('cuda_nodes', {})
+    card = set(nodes) - {'/dev/nvidiactl', '/dev/nvidia-uvm'}
+    need(len(nodes) == 3 and len(card) == 1, 'invalid CUDA character-node set')
+    path, = card
+    for name, major, minor in ((path, 195, nodes[path]['minor']), ('/dev/nvidiactl', 195, 255),
+                               ('/dev/nvidia-uvm', nodes['/dev/nvidia-uvm']['major'], 0)):
+        item = nodes[name]
+        need(set(item) == {'major', 'minor', 'device', 'inode'}
+             and all(type(v) is int and v >= 0 for v in item.values())
+             and item['major'] == major and item['minor'] == minor and item['inode'] > 0,
+             'invalid CUDA character-node identity')
+    need(path == f"/dev/nvidia{nodes[path]['minor']}" and nodes[path]['minor'] < 254
+         and nodes['/dev/nvidia-uvm']['major'] > 0, 'invalid CUDA device path')
     for role, (_, sha) in PIN.items():
         need(plan['inputs'][role]['sha256'] == sha, f'wrong {role} pin')
     inputs = plan['inputs']

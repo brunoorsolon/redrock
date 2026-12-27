@@ -320,7 +320,7 @@ class TestSoak(unittest.TestCase):
                 job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
             job.phase = 'launch'
             now = time.monotonic_ns()
-            devices = [dict(sample(now)['device'], used_bytes=n) for n in (e.VRAM_TRIP, e.VRAM_LIMIT, e.MIB)]
+            devices = [dict(sample(now+i)['device'], used_bytes=n) for i, n in enumerate((e.VRAM_TRIP, e.VRAM_LIMIT, e.MIB))]
             readings = [('0', dev, []) for dev in devices]
             with patch.object(soak, 'device_memory', side_effect=readings), \
                     patch.object(soak, 'device_details', side_effect=[OSError('pmon missing'), devices[-1]]) as details, \
@@ -342,10 +342,22 @@ class TestSoak(unittest.TestCase):
         plan = dict(schema=1, mode='live', grant=e.GRANT, limits=e.limits(), vram_policy=e.VRAM_POLICY,
                     host={'name': 'z20'}, gpu=e.GPU, device=e.DEVICE, inputs=inputs,
                     command=e.command(inputs), ram_command=e.ram_command(inputs))
+        plan['cuda_nodes'] = {path: dict(major=major, minor=minor, inode=i, device=1)
+                              for i, (path, major, minor) in enumerate((('/dev/nvidia0', 195, 0),
+                                  ('/dev/nvidiactl', 195, 255), ('/dev/nvidia-uvm', 234, 0)), 1)}
         e.validate_plan(plan)
+        with self.assertRaisesRegex(ValueError, 'device path'):
+            e.validate_plan(dict(plan, cuda_nodes={('/dev/null' if p == '/dev/nvidia0' else p): v
+                                                   for p, v in plan['cuda_nodes'].items()}))
         for altered in (dict(plan, vram_policy='unbound'), dict(plan, limits=dict(e.limits(), VRAM_LIMIT=20*e.GIB))):
             with self.assertRaisesRegex(ValueError, 'authorized live envelope'):
                 e.validate_plan(altered)
+
+    def test_observation_gap_and_staleness(self):
+        self.assertTrue(e.fresh_observation(e.NS, 3*e.NS, 4*e.NS))
+        self.assertFalse(e.fresh_observation(e.NS, 3*e.NS+1, 4*e.NS))
+        self.assertFalse(e.fresh_observation(e.NS, 2*e.NS, 4*e.NS+1))
+        self.assertFalse(e.fresh_observation(e.NS, e.NS, e.NS))
 
     def test_actions_recheck_under_lock_and_trace_failure_cannot_skip_kill(self):
         with tempfile.TemporaryDirectory() as name:
@@ -591,6 +603,40 @@ class TestSoak(unittest.TestCase):
         self.assertEqual(len(data['lines']), 1)
 
     @unittest.skipUnless(os.environ.get('REDROCK_TEST_108_KERNEL') == '1', 'opt-in: x86-64 Landlock ABI >= 3')
+    def test_sandbox_allows_only_exact_character_node(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            regular = path/'regular'
+            regular.write_text('unchanged')
+            link = path/'link'
+            link.symlink_to(regular)
+            node_link = path/'node-link'
+            node_link.symlink_to('/dev/null')
+            for invalid in (regular, node_link):
+                with self.assertRaisesRegex(ValueError, 'not an exact character device'):
+                    with soak.char_node(invalid, {'major': 1, 'minor': 3}):
+                        self.fail('invalid rule target')
+            with self.assertRaisesRegex(ValueError, 'device identity changed'):
+                with soak.char_node('/dev/null', {'major': 1, 'minor': 5}):
+                    self.fail('incorrect device number')
+            child = '''import errno, os, sys
+os.close(os.open('/dev/null', os.O_RDWR))
+for path in ('/dev/zero', *sys.argv[1:]):
+    try:
+        os.close(os.open(path, os.O_RDWR))
+    except OSError as error:
+        assert error.errno == errno.EACCES, error
+    else:
+        raise AssertionError(path)
+'''
+            result = subprocess.run([sys.executable, '-B', '-c',
+                'import sys; from soak import sandbox_exec; sandbox_exec([sys.executable, "-c", *sys.argv[1:]], '
+                'writable_nodes={"/dev/null": {"major": 1, "minor": 3}})', child, str(regular), str(link)],
+                cwd=Path(__file__).parent, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            self.assertEqual(regular.read_text(), 'unchanged')
+
+    @unittest.skipUnless(os.environ.get('REDROCK_TEST_108_KERNEL') == '1', 'opt-in: kernel Landlock')
     def test_sandbox_cannot_create_or_truncate(self):
         with tempfile.TemporaryDirectory() as name:
             directory = Path(name)
