@@ -5,15 +5,15 @@ CLI owns one throwaway adapter. For a managed fixture, start the real adapter
 with fake-engine.py, FAKE_PLAN_FILE and a fresh FAKE_WIRE_FILE, then construct
 Fixture(port, adapter_pid, plan, wire) and call run_cycle repeatedly. Exclusive
 loopback endpoint only: neither the native protocol nor the plan multiplexes.
-The emit callback receives ordered JSON-serializable request/result records
-(including actual payloads and native lines), not a soak verdict. Keep one
-Fixture per attempt and use distinct cycle numbers. Records cover generation calls;
-/apply-template and /tokenize derive reference tokens without dispatching native work. Negative
+The emit callback receives ordered JSON-serializable HTTP and native evidence,
+not a soak verdict. Keep one Fixture per attempt and use distinct cycle numbers.
+/apply-template and /tokenize derive reference tokens without native work. Negative
 controls withhold the normal terminal until the disconnect, then release the
 request with ERR so recovery is tested on the same pair.
 """
 
 import argparse
+from contextlib import contextmanager, suppress
 import http.client
 import json
 import os
@@ -21,6 +21,7 @@ from pathlib import Path
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -51,6 +52,35 @@ def identity(pid):
     fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
     require(fields[0] != "Z", f"PID {pid} is a zombie")
     return {"pid": pid, "ppid": int(fields[1]), "start_ticks": int(fields[19])}
+
+
+@contextmanager
+def bounded_connection(port, timeout):
+    deadline = time.monotonic_ns() + int(timeout * 1e9)
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    timer = None
+    try:
+        conn.connect()
+        sock = conn.sock  # keep it even if HTTPConnection hands ownership to the response
+
+        def expire():
+            with suppress(OSError):
+                sock.shutdown(socket.SHUT_RDWR)
+
+        timer = threading.Timer(max(0, (deadline - time.monotonic_ns()) / 1e9), expire)
+        timer.start()
+        yield conn
+        if time.monotonic_ns() >= deadline:
+            raise TimeoutError("HTTP request deadline expired")
+    except (OSError, EOFError, http.client.HTTPException) as error:
+        if isinstance(error, TimeoutError) or time.monotonic_ns() >= deadline:
+            raise TimeoutError("HTTP request deadline expired", deadline) from error
+        raise
+    finally:
+        if timer is not None:
+            timer.cancel()
+            timer.join()
+        conn.close()
 
 
 class Fixture:
@@ -86,9 +116,11 @@ class Fixture:
     def turn(self, emit, cycle, name, path, body, expected, *, mode="reply", reply=None):
         # The fixture that injects a stale reply still expects the *current* reply.
         text = reply if reply is not None else expected.get("content", "")
-        ids = self.tokenize(text) if text else []
-        prompt = (self.tokenize(self.prepare("/apply-template", body)["prompt"], add_special=True)
-                  if path == CHAT else body["prompt"])
+        ids = self.tokenize(emit, cycle, name, text) if text else []
+        prompt = body.get("prompt")
+        if path == CHAT:
+            rendered = self.prepare(emit, cycle, name, "/apply-template", body, "prompt", str)
+            prompt = self.tokenize(emit, cycle, name, rendered, add_special=True)
         request = {"cycle": cycle, "turn": name, "path": path, "body": body, "expected": expected,
                    "control": mode, "planned_tokens": ids, "expected_prompt": prompt}
         before = self.current_pair()
@@ -98,27 +130,30 @@ class Fixture:
         started = time.monotonic_ns()
         emit({"event": "request", "at_ns": started, "identity": before, "method": "POST", **request})
         result = {"event": "result", "cycle": cycle, "turn": name, "sse": []}
-        conn = http.client.HTTPConnection("127.0.0.1", self.port,
-                                         timeout=FAULT_BOUND if mode in ("stall", "missing-terminal") else BOUND)
+        timeout = FAULT_BOUND if mode in ("stall", "missing-terminal") else BOUND
         try:
-            conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
-            with conn.getresponse() as response:
-                result["status"] = response.status
-                result["content_type"] = response.getheader("Content-Type")
-                if body.get("stream") and response.status == 200:
-                    while line := response.readline():
-                        result["sse"].append(line.decode())
-                        chunk = sse_json(line)
-                        if (mode == "prefill" and chunk.get("prompt_progress")
-                                or mode == "decode" and streamed_text(chunk)):
-                            result["disconnect_at_ns"] = time.monotonic_ns()
-                            break
-                else:
-                    result["body"] = json.load(response)
-        except TimeoutError:
+            with bounded_connection(self.port, timeout) as conn:
+                conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
+                with conn.getresponse() as response:
+                    result["status"] = response.status
+                    result["content_type"] = response.getheader("Content-Type")
+                    if body.get("stream") and response.status == 200:
+                        while line := response.readline():
+                            result["sse"].append(line.decode())
+                            chunk = sse_json(line)
+                            if (mode == "prefill" and chunk.get("prompt_progress")
+                                    or mode == "decode" and streamed_text(chunk)):
+                                result["disconnect_at_ns"] = time.monotonic_ns()
+                                break
+                    else:
+                        raw = response.read()
+        except TimeoutError as error:
             result["timeout_at_ns"] = time.monotonic_ns()
+            result["deadline_at_ns"] = error.args[1]
+        else:
+            if not (body.get("stream") and result["status"] == 200):
+                result["body"] = json.loads(raw)
         finally:
-            conn.close()
             try:
                 if mode != "refusal":
                     wait_for(lambda: any(is_terminal(e) for e in self.native_since_request()),
@@ -138,18 +173,36 @@ class Fixture:
                 emit({"at_ns": time.monotonic_ns(), **result})
         return result
 
-    def prepare(self, path, body):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=BOUND)
+    def prepare(self, emit, cycle, name, path, body, key, value_type):
+        request = {"cycle": cycle, "turn": name, "method": "POST", "path": path, "body": body}
+        before = self.current_pair()
+        require(before == self.pair and not self.native_since_request(), "fixture changed before preparation")
+        emit({"event": "prepare-request", "at_ns": time.monotonic_ns(), "identity": before, **request})
+        result = {"event": "prepare-result", "cycle": cycle, "turn": name, "path": path}
         try:
-            conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
-            with conn.getresponse() as response:
-                require(response.status == 200, f"fixture preparation failed: {path} -> {response.status}")
-                return json.load(response)
+            with bounded_connection(self.port, BOUND) as conn:
+                conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
+                with conn.getresponse() as response:
+                    result["status"] = response.status
+                    raw = response.read()
+            result["body"] = json.loads(raw)
+            value = result["body"].get(key)
+            require(result["status"] == 200 and isinstance(value, value_type), f"invalid preparation: {path}")
+            result["identity"] = self.current_pair()
+            result["native"] = self.native_since_request()
+            require(result["identity"] == self.pair and not result["native"], "preparation dispatched native work")
+            return value
+        except Exception as error:
+            result["failure"] = str(error)
+            raise
         finally:
-            conn.close()
+            if "native" not in result:
+                result["native"] = self.native_since_request()
+            emit({"at_ns": time.monotonic_ns(), **result})
 
-    def tokenize(self, text, *, add_special=False):
-        return self.prepare("/tokenize", {"content": text, "add_special": add_special})["tokens"]
+    def tokenize(self, emit, cycle, name, text, *, add_special=False):
+        return self.prepare(emit, cycle, name, "/tokenize", {"content": text, "add_special": add_special},
+                            "tokens", list)
 
 
 def sse_json(line):
@@ -196,7 +249,7 @@ def verify(request, result):
                 and response["error"]["message"] == "engine: fixture error", "engine error not correlated")
         return "engine-error"
     if interrupted:
-        closed = result.get("timeout_at_ns", result.get("disconnect_at_ns"))
+        closed = result.get("deadline_at_ns", result.get("disconnect_at_ns"))
         require(closed is not None and closed <= native[-2]["at_ns"] <= terminal[0]["at_ns"]
                 and native[-2]["line"] == "STOP" and status == 200, "STOP did not follow client disconnect")
         chunks = [sse_json(line.encode()) for line in result["sse"]]
@@ -266,10 +319,10 @@ def run_cycle(fixture, cycle, emit, *, controls=False):
 
     chat("short", stream=True)
     # Token arrays make the *native* extension and edit exact, independent of chat-template suffixes.
-    prefix = fixture.tokenize(f"Review report {cycle}.\n" + "Check the source tree.\n" * 100)
-    tail = fixture.tokenize("Summarize failures.")
-    for name, prompt in [("long", prefix), ("extension", prefix + tail),
-                         ("edited-tail", prefix + fixture.tokenize("Summarize warnings."))]:
+    prefix = fixture.tokenize(emit, cycle, "long", f"Review report {cycle}.\n" + "Check the source tree.\n" * 100)
+    tail = fixture.tokenize(emit, cycle, "extension", "Summarize failures.")
+    edit = fixture.tokenize(emit, cycle, "edited-tail", "Summarize warnings.")
+    for name, prompt in [("long", prefix), ("extension", prefix + tail), ("edited-tail", prefix + edit)]:
         fixture.turn(emit, cycle, name, "/completion", {"prompt": prompt, "n_predict": 64, "temperature": 0},
                      {"content": answer(name)})
 
