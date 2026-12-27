@@ -31,8 +31,15 @@ def native(log):
 
 
 def dispatch(log):
-    # Detect even a truncated/unrecognized GEN line in preparation/refusal evidence.
     return [line for line in log.splitlines() if re.search(r'\btask \d+: GEN', line)]
+
+
+def terminal_lines(log):
+    return [line for line in log.splitlines() if re.search(r'\btask \d+: DONE', line)]
+
+
+def no_native(log):
+    need(not dispatch(log) and not terminal_lines(log), 'unowned native GEN/DONE evidence')
 
 
 def chat(text, **options):
@@ -71,6 +78,7 @@ def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, 
     raw_log = result['native']
     log = native(raw_log)
     launches = dispatch(raw_log)
+    need(len(terminal_lines(raw_log)) == len(log), 'malformed native terminal')
     payload = result['response']
     if mode == 'refusal':
         error = payload['error']

@@ -68,12 +68,12 @@ class Fixture:
         return s
 
     def ready(self, pid, filename):
-        self.emit('payload', role='command')
+        self.server_payload = self.emit('payload', role='command')
         self.pair = {'adapter': {'pid': pid, 'ppid': 42, 'start_ticks': pid, 'exe': '/fake/adapter'},
                      'engine': {'pid': pid+1, 'ppid': pid, 'start_ticks': pid+1, 'exe': '/fake/engine'}}
         self.log = self.path / filename
         self.log.touch()
-        self.emit('ready', pair=self.pair, command=self.plan['command'], startup='', props={'chat_template': 'fixture',
+        self.emit('ready', pair=self.pair, command=self.plan['command'], startup='', startup_bytes=0, props={'chat_template': 'fixture',
                   'default_generation_settings': {'n_ctx': w.CONTEXT}})
 
     def respond(self, generator, *, wrong=False):
@@ -152,12 +152,13 @@ class Fixture:
                 raise
 
     def cleanup(self, *, bad=False):
-        self.emit('cleanup', owned_left=[self.pair['engine']['pid']] if bad else [],
+        self.cleanup_ns = self.emit('cleanup', server_payload=self.server_payload,
+                  owned_left=[self.pair['engine']['pid']] if bad else [],
                   device_owned_left=[], known=[p['pid'] for p in self.pair.values()],
                   seconds=1, returncode=0, sample=self.tick())
         self.pair = None
 
-    def record(self, *, wrong=False, early_fault=False, memory_difference=False, orphan=False, gap=False):
+    def record(self, *, wrong=False, early_fault=False, memory_difference=False, orphan=False, gap=False, extra_tail=False):
         reservation = self.emit('reservation', plan=w.digest(self.plan), attempt=self.path.name)
         start = self.emit('start', boot='cpu-only')
         self.stage('quiet')
@@ -195,10 +196,13 @@ class Fixture:
         self.stage('restart-cleanup')
         self.cleanup()
         self.stage('closing')
-        self.emit('payload', role='ram_command')
+        self.emit('payload', role='ram_command', cleanup_ns=self.cleanup_ns)
         output = RAM_OK.replace('0 wrong', '7 wrong') if memory_difference else RAM_OK
         self.emit('ram', command=self.plan['ram_command'], output=output, returncode=int(memory_difference))
         self.stage('finish')
+        if extra_tail:
+            with (self.path/'restart.log').open('a') as raw:
+                raw.write('task 999: GEN 32 prompt=66 n_predict=32\n')
         self.emit('end', started_ns=start, reservation_ns=reservation, failure=None, clean=True,
                   logs={name:e.sha_file(self.path / name) for name in ('soak.log', 'restart.log')})
         e.atomic(self.path / 'receipt.json', {'hash': self.trace.tail, 'seq': self.trace.index-1})
@@ -208,7 +212,8 @@ class TestSoak(unittest.TestCase):
     def test_synthetic_replay_and_cpu_never_live(self):
         cases = [({}, True, 'passed'), ({'wrong': True}, False, 'passed'),
                  ({'early_fault': True}, False, 'unmeasured'), ({'memory_difference': True}, False, 'passed'),
-                 ({'orphan': True}, False, 'passed'), ({'gap': True}, False, 'unmeasured')]
+                 ({'orphan': True}, False, 'passed'), ({'gap': True}, False, 'unmeasured'),
+                 ({'extra_tail': True}, False, 'passed')]
         for options, trusted, window in cases:
             with self.subTest(options=options), tempfile.TemporaryDirectory() as name:
                 path = Path(name)
@@ -238,7 +243,14 @@ class TestSoak(unittest.TestCase):
         self.assertIsNone(e.guard(s, []))
         s['device']['pcie_mb_s'] = [9, 0]
         self.assertEqual(e.guard(s, []), 'contended')
+        self.assertIsNone(e.guard(s, [27]))  # verified passive foreign handle; the owned job can transfer
+        s['device']['clients'][0]['activity'] = [None]*6
+        self.assertEqual(e.guard(s, [27]), 'activity-unattributed')
         s['device']['pcie_mb_s'] = [0, 0]
+        s['device']['activity'][0] = 75
+        self.assertEqual(e.guard(s, [27]), 'activity-unattributed')
+        s['device']['activity'][0] = 0
+        s['device']['clients'][0]['activity'] = [0]*6
         s['device']['clients'][0]['activity'][3] = 1
         self.assertEqual(e.guard(s, []), 'contended')
         self.assertIsNone(e.guard(s, [15]))
@@ -313,6 +325,45 @@ class TestSoak(unittest.TestCase):
                     job.cleanup(sample(1), fault=True)
                 sig.assert_not_called()
 
+    def test_stop_during_payload_append_and_pre_exec(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            path = root/'001'
+            path.mkdir()
+            plan = {'command': ['/fake'], 'ram_command': ['/fake-ram']}
+            e.atomic(path/'plan.json', plan)
+            trace = e.Trace(path/'trace.jsonl')
+            boot = e.EPOCH.read_text().strip()
+            trace.emit('reservation', attempt=path.name, plan=w.digest(plan), boot=boot)
+            start = trace.emit('start', boot=boot)
+            with patch.object(soak, 'CAMPAIGN', root), patch.object(soak, '_cgroup', return_value=Path('/sys/fs/cgroup')/soak.unit(path)), \
+                    patch.object(e, 'validate_plan'), patch.object(e, 'VRAM_BOUND_ESTABLISHED', True):
+                job = soak.Job(path, plan, trace, start)
+                job.phase = 'launch'
+                job.sample = {'begin_ns': time.monotonic_ns()}
+                offset = trace.size
+                emit = job.emit
+
+                def late_stop(*args, **kwargs):
+                    stamp = emit(*args, **kwargs)
+                    (path/'stop').touch()
+                    return stamp
+
+                with patch.object(job, 'emit', side_effect=late_stop), patch.object(soak.sp, 'Popen') as launch:
+                    with self.assertRaisesRegex(soak.Stop, 'stopped'):
+                        job.launch('command', subprocess.DEVNULL)
+                    launch.assert_not_called()
+                with patch.object(soak, 'sandbox_exec') as execute:
+                    with self.assertRaisesRegex(ValueError, 'stopped before exec'):
+                        soak.pre_exec(path, offset, trace.tail)
+                    execute.assert_not_called()
+                    cleanup = emit('cleanup')
+                    offset = trace.size
+                    trace.emit('payload', phase='closing', role='ram_command', cleanup_ns=cleanup,
+                               witness_ns=time.monotonic_ns())
+                    soak.pre_exec(path, offset, trace.tail)
+                    self.assertEqual(execute.call_args.args[0], plan['ram_command'])
+
     def test_refusal_preparation_and_cross_cycle_stale_reply(self):
         body = {'messages': [], 'max_tokens': 32}
         err = {'error': {'type': 'exceed_context_size_error', 'n_prompt_tokens': w.CONTEXT+100, 'n_ctx': w.CONTEXT}}
@@ -375,7 +426,7 @@ class TestSoak(unittest.TestCase):
                 e.atomic(path/'plan.json', {'fake': True})
                 trace = e.Trace(path/'trace.jsonl')
                 with patch.object(e.time, 'monotonic_ns', return_value=10*e.NS):
-                    reserved = trace.emit('reservation', attempt='001', boot='fake')
+                    reserved = trace.emit('reservation', attempt='001', boot='fake', plan=w.digest({'fake': True}))
             self.assertEqual([x[0] for x in seen], ['plan.json', '001', 'trace.jsonl', '001', Path(name).name])
             self.assertGreater(seen[0][1], 0)
             self.assertGreater(seen[2][1], 0)
@@ -390,23 +441,38 @@ class TestSoak(unittest.TestCase):
                     e.check_budget(e.account(path), 1, 0)
 
     def test_recoverable_payload_requires_confirmed_cleanup_and_both_ram_checks(self):
-        for mode in ('sealed', 'no-close', 'different', 'late-end'):
+        for mode in ('sealed', 'no-close', 'different', 'late-end', 'missing-log', 'changed-log', 'stale-cleanup'):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as name:
                 fixture = Fixture(Path(name))
-                r = fixture.emit('reservation', attempt=fixture.path.name, boot='cpu')
+                r = fixture.emit('reservation', attempt=fixture.path.name, boot='cpu', plan=w.digest(fixture.plan))
                 start = fixture.emit('start', boot='cpu')
                 fixture.stage('opening')
                 fixture.emit('payload', role='ram_command')
-                fixture.emit('ram', output=RAM_OK, returncode=0)
+                command = fixture.plan['ram_command']
+                fixture.emit('ram', command=command, output=RAM_OK, returncode=0)
+                fixture.stage('launch')
+                server = fixture.emit('payload', role='command')
+                log = fixture.path/'soak.log'
+                log.write_text('adapter output\n')
                 fixture.stage('abort')
-                fixture.emit('cleanup', owned_left=[], device_owned_left=[])
+                cleanup = fixture.emit('cleanup', server_payload=server, owned_left=[], device_owned_left=[])
+                if mode == 'stale-cleanup':
+                    fixture.stage('restart')
+                    fixture.emit('payload', role='command')
+                    (fixture.path/'restart.log').touch()
                 fixture.stage('closing')
+                fixture.emit('payload', role='ram_command', cleanup_ns=cleanup)
                 if mode != 'no-close':
-                    fixture.emit('ram', output=RAM_OK, returncode=int(mode == 'different'))
+                    fixture.emit('ram', command=command, output=RAM_OK, returncode=int(mode == 'different'))
                 if mode == 'late-end':
                     fixture.ns = r + e.BATCH*e.NS
-                fixture.emit('end', started_ns=start, reservation_ns=r, clean=True, failure='stopped')
+                fixture.emit('end', started_ns=start, reservation_ns=r, clean=True, failure='stopped',
+                             logs=e.log_digests(fixture.path, persist=True))
                 e.atomic(fixture.path/'receipt.json', {'hash': fixture.trace.tail, 'seq': fixture.trace.index-1})
+                if mode == 'missing-log':
+                    log.unlink()
+                if mode == 'changed-log':
+                    log.write_text('different bytes')
                 if mode == 'sealed':
                     self.assertEqual(e.account(fixture.path), 1)
                 else:

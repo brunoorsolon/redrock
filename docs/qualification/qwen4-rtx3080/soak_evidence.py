@@ -8,7 +8,7 @@ import re
 import stat
 import time
 
-from soak_workload import CONTEXT, TEMPLATE, cycle, deadline, digest, first_reply, native, need, text
+from soak_workload import CONTEXT, TEMPLATE, cycle, deadline, digest, first_reply, native, need, no_native, text
 
 GIB = 1024**3
 MIB = 1024**2
@@ -184,15 +184,35 @@ def rows(path):
             yield dict(row, hash=chain)
 
 
+LOG_NAMES = {'launch': 'soak.log', 'restart': 'restart.log'}
+
+
+def log_digests(directory, *, persist=False):
+    hashes = {}
+    for name in LOG_NAMES.values():
+        path = directory / name
+        if path.exists():
+            if persist:
+                with path.open('rb') as raw:
+                    os.fsync(raw.fileno())
+            hashes[name] = sha_file(path)
+    if persist:
+        sync_dir(directory)
+    return hashes
+
+
 def account(directory):
     """Returns a conservative charge. Unsealed launches never release time or authorize retry."""
     trace = iter(rows(directory / 'trace.jsonl'))
     reserve = next(trace)
     need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name, 'wrong reservation')
     tail = reserve
-    started = None
-    opening = closing = cleanup = False
-    launched = False
+    started = pending_ram = opening = closing = cleanup = latest = None
+    logs = set()
+    plan_path = directory / 'plan.json'
+    plan = read_json(plan_path.read_bytes()) if plan_path.exists() else None
+    if plan is not None:
+        need(reserve['plan'] == digest(plan), 'retained plan mismatch')
     for row in trace:
         event = row['event']
         if event == 'start':
@@ -200,15 +220,32 @@ def account(directory):
                  and row['ns'] - reserve['ns'] < START_SLACK * NS, 'duplicate or late start')
             started = row['ns']
         elif event == 'payload':
-            launched = True
+            need(started and plan is not None and not pending_ram and not closing, 'invalid payload order')
+            phase = row['phase']
+            if row['role'] == 'command':
+                need(opening and ((phase == 'launch' and latest is None) or
+                     (phase == 'restart' and logs == {'soak.log'} and cleanup is not None)),
+                     'server payload lacks opening check or prior cleanup')
+                latest, cleanup = row['ns'], None
+                logs.add(LOG_NAMES[phase])
+            else:
+                need(row['role'] == 'ram_command' and ((phase == 'opening' and not opening and latest is None)
+                     or (phase == 'closing' and opening and cleanup is not None and row['cleanup_ns'] == cleanup)),
+                     'RAM payload out of order')
+                pending_ram = phase
         elif event == 'ram':
-            need(integrity(row['output'], row['returncode']), 'RAM difference or incomplete check; no retry')
-            if row['phase'] == 'opening':
-                opening = True
-            elif row['phase'] == 'closing':
-                closing = True
-        elif event == 'cleanup' and row['owned_left'] == row['device_owned_left'] == []:
-            cleanup = True
+            need(pending_ram == row['phase'] and plan is not None and row['command'] == plan['ram_command']
+                 and integrity(row['output'], row['returncode']), 'RAM order, difference or incomplete check; no retry')
+            if pending_ram == 'opening':
+                opening = row['ns']
+            else:
+                closing = row['ns']
+            pending_ram = None
+        elif event == 'cleanup':
+            need(opening and not pending_ram and not closing and row['server_payload'] == latest
+                 and row['ns'] > (latest or opening) and row['owned_left'] == row['device_owned_left'] == [],
+                 'cleanup does not follow latest payload')
+            cleanup = row['ns']
         tail = row
     receipt = read_json((directory / 'receipt.json').read_bytes())
     need(receipt == {'hash': tail['hash'], 'seq': tail['seq']} and tail['event'] == 'end', 'unsealed ledger')
@@ -216,10 +253,12 @@ def account(directory):
          and reserve['deadline_ns'] == reserve['ns'] + BATCH*NS
          and tail['elapsed_ns'] == (tail['ns'] - reserve['ns'] if started else 0), 'invalid elapsed time')
     need((not started or tail['ns'] <= reserve['deadline_ns']) and tail['clean'] is True
-         and (not launched or (started and cleanup and opening and closing)),
+         and not pending_ram and (not opening or (cleanup and closing)),
          'cleanup/time/integrity accounting not established')
     need(tail['failure'] in RECOVERABLE or (started is None and tail['failure'] == 'refused'),
          'previous attempt is not automatically retryable')
+    retained = log_digests(directory)
+    need(set(retained) == logs and retained == tail.get('logs', {}), 'retry raw adapter log missing or changed')
     # Time from submission is charged too; rounding is upwards.
     return (tail['elapsed_ns'] + NS - 1) // NS
 
@@ -254,22 +293,22 @@ def guard(sample, owned, *, quiet=False):
          and 0 <= dev['used_bytes'] <= 20480 * MIB, 'invalid device telemetry')
     if dev['used_bytes'] >= VRAM_TRIP:
         return 'vram'
-    foreign = False
+    unknown = False
     for p in dev['clients']:
         readings = p['activity']
         need(type(p['pid']) is int and p['pid'] > 0 and p['type'] in ('G', 'C', 'C+G', 'G+C')
              and len(readings) == 6 and all(v is None or 0 <= v <= 100 for v in readings), 'invalid GPU client telemetry')
         if p['pid'] not in owned:
-            foreign = True
+            unknown |= any(v is None for v in readings)
             if any(v is not None and v > 0 for v in readings):
                 return 'contended'
-    # PCIe transfers are whole-card counters. Do not attribute unexplained traffic to us
-    # when foreign contexts are present. Device-wide media is never part of this workload.
-    if any(dev['activity'][2:]) or ((quiet or foreign) and max(dev['pcie_mb_s']) > 8):
+    # Device-wide media is never ours. PCIe/SM may be ours only if foreign activity is measurable.
+    busy = max(dev['activity'][:2]) > 5 or max(dev['pcie_mb_s']) > 8
+    if any(dev['activity'][2:]) or ((quiet or not owned) and busy):
         return 'contended'
-    if quiet and (max(dev['activity'][:2]) > 5 or dev['used_bytes'] > 512*MIB):
-        return 'contended'
-    if foreign and not owned and max(dev['activity'][:2]) > 5:
+    if unknown and busy:
+        return 'activity-unattributed'
+    if quiet and dev['used_bytes'] > 512*MIB:
         return 'contended'
     need(type(sample['host_swap_bytes']) is int and sample['host_swap_bytes'] >= 0, 'missing host swap reading')
     if sample['available_bytes'] < (RAM_CAP + AVAILABLE_TRIP if quiet else AVAILABLE_TRIP):
@@ -347,6 +386,7 @@ def _replay(directory, report):
     sample_by_stamp = {}
     logpos = 0
     logstream = None
+    server_payload = cleanup_ns = None
     pair = None
     tasks = set()
     phases = []
@@ -404,7 +444,9 @@ def _replay(directory, report):
                 a, b = raw['log_byte_range']
                 need(a == logpos and a <= b <= FILE_BYTES and b-a < 2*MIB, 'invalid log offsets')
                 logstream.seek(a)
-                need(logstream.read(b-a).decode('utf-8', 'replace') == raw['native'], 'native trace does not match log')
+                segment = logstream.read(b-a)
+                need(len(segment) == b-a and (not segment or segment.endswith(b'\n'))
+                     and segment.decode('utf-8', 'replace') == raw['native'], 'native trace does not match log')
                 logpos = b
                 matches = native(raw['native'])
                 for match in matches:
@@ -435,16 +477,24 @@ def _replay(directory, report):
     phase('launch')
 
     def ready(name):
-        need(take('payload', name)['role'] == 'command', 'server payload mismatch')
+        nonlocal logpos, server_payload
+        payload = take('payload', name)
+        need(payload['role'] == 'command', 'server payload mismatch')
+        server_payload = payload['ns']
         row = take('ready', name)
         pair = row['pair']
         need(pair_ok(pair) and row['command'] == plan['command'], 'unowned or different server')
         for role, p in pair.items():
             need(p['exe'] == plan['inputs'][role]['path'], 'process executable mismatch')
         startup = row['startup']
+        no_native(startup)
         name_on_disk = 'soak.log' if name == 'launch' else 'restart.log'
+        logpos = row['startup_bytes']
+        need(type(logpos) is int and 0 <= logpos < 2*MIB, 'invalid startup log range')
         with (directory / name_on_disk).open('rb') as raw:
-            need(raw.read(len(startup.encode())).decode('utf-8', 'replace') == startup, 'startup evidence mismatch')
+            prefix = raw.read(logpos)
+            need(len(prefix) == logpos and (not prefix or prefix.endswith(b'\n'))
+                 and prefix.decode('utf-8', 'replace') == startup, 'startup evidence mismatch')
         placement(startup)
         props = row['props']
         need(props['default_generation_settings']['n_ctx'] == CONTEXT
@@ -475,14 +525,16 @@ def _replay(directory, report):
         return checkpoints, number, boundary, seal
 
     def cleanup(name, cleaned):
+        nonlocal cleanup_ns
         result = take('cleanup', name)
         sample = result['sample']
         need(result['owned_left'] == [] and result['device_owned_left'] == [] and 0 <= result['seconds'] <= CLEAN
-             and result['known'] == [p['pid'] for p in cleaned.values()]
+             and result['server_payload'] == server_payload and result['known'] == [p['pid'] for p in cleaned.values()]
              and (name == 'fault' or result['returncode'] == 0)
              and match_baseline(baseline, sample) and sample_by_stamp.get(sample['begin_ns']) == sample
              and not set(result['known']).intersection(p['pid'] for p in sample['device']['clients']),
              f'{name}: baseline/ownership cleanup not verified')
+        cleanup_ns = result['ns']
 
     pair = ready('launch')
     original = pair
@@ -500,20 +552,22 @@ def _replay(directory, report):
     need(action['target'] == pair['engine'] and action['signal'] == 'SIGKILL', 'wrong intentional fault')
     pair = None
     cleanup('fault', original)
+    check_log_tail(directory / 'soak.log', logpos)
     phase('restart')
     pair = ready('restart')
     need(all(pair[role]['start_ticks'] > original[role]['start_ticks'] for role in pair), 'restart pair not new')
     tasks.clear()
-    logpos = 0
     phase('first-reply')
     with (directory / 'restart.log').open('rb') as logstream:
         exchange(first_reply(), 'first-reply')
     phase('restart-cleanup')
     replacement, pair = pair, None
     cleanup('restart-cleanup', replacement)
+    check_log_tail(directory / 'restart.log', logpos)
     report['restart'] = 'passed'
     phase('closing')
-    need(take('payload', 'closing')['role'] == 'ram_command', 'closing payload mismatch')
+    payload = take('payload', 'closing')
+    need(payload['role'] == 'ram_command' and payload['cleanup_ns'] == cleanup_ns, 'closing payload mismatch')
     row = take('ram', 'closing')
     need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'closing RAM failure')
     report['integrity'] = 'opening and closing passed'
@@ -525,8 +579,8 @@ def _replay(directory, report):
          'invalid batch accounting')
     need(next(source, None) is None and read_json((directory / 'receipt.json').read_bytes())
          == {'hash': end['hash'], 'seq': end['seq']}, 'receipt does not seal this attempt')
-    for name in ('soak.log', 'restart.log'):
-        need(sha_file(directory / name) == end['logs'][name], 'raw adapter log damaged')
+    need(set(end['logs']) == set(LOG_NAMES.values()) and log_digests(directory) == end['logs'],
+         'raw adapter log damaged')
     times = [s['begin_ns'] for _, s in all_samples]
     report.update(trusted=True, sampled_device_peak=max(s['device']['used_bytes'] for _, s in all_samples),
                   cgroup_peak=max(s['group']['cgroup_peak_bytes'] for _, s in all_samples),
@@ -535,6 +589,13 @@ def _replay(directory, report):
                   process_trends=trends(all_samples), max_sample_gap_ns=max(b-a for a, b in zip(times, times[1:])), latency=latencies,
                   unmeasured=['unsampled GPU transients', 'exact I/O of already exited processes'] + (
                       ['attributed cgroup I/O'] if any(s['group']['cgroup_io_stat'] is None for _, s in all_samples) else []))
+
+
+def check_log_tail(path, offset):
+    with path.open('rb') as raw:
+        raw.seek(offset)
+        for line in raw:
+            no_native(line.decode('utf-8', 'replace'))
 
 
 def window_growth(checkpoints):

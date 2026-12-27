@@ -189,7 +189,7 @@ def safe_signal(proc, sig):
     return False
 
 
-def sandbox_exec(argv):
+def sandbox_exec(argv, check=lambda: None):
     """The trusted adapter and ram.c can write inherited logs/pipes, not create scratch files."""
     # x86_64 Landlock ABI >= 3, including truncate; verify before any heavy command.
     e.need(os.uname().machine == 'x86_64', 'Landlock syscall ABI unverified')
@@ -205,6 +205,7 @@ def sandbox_exec(argv):
     finally:
         os.close(fd)
     resource.setrlimit(resource.RLIMIT_FSIZE, (e.FILE_BYTES, e.FILE_BYTES))
+    check()
     os.execve(argv[0], argv, ENV)
 
 
@@ -230,6 +231,8 @@ class Job:
         self.targets = []
         self.log = None
         self.log_offset = 0
+        self.server_payload = self.cleaned_payload = None
+        self.cleanup_ns = None
 
     def emit(self, event, **fields):
         with self.lock:
@@ -352,11 +355,23 @@ class Job:
 
     def launch(self, role, output):
         with self.lock:
-            self.check(ignore_stop=self.phase == 'closing')
-            e.need(self.sample and time.monotonic_ns() - self.sample['begin_ns'] < e.GAP*e.NS,
+            closing = self.phase == 'closing' and role == 'ram_command'
+            e.need(not closing or (self.cleanup_ns is not None and self.cleaned_payload == self.server_payload),
+                   'closing check without verified cleanup')
+            self.check(ignore_stop=closing)
+            e.need(self.sample, 'no usable launch-phase witness')
+            witness = self.sample['begin_ns']
+            offset = self.trace.size
+            stamp = self.emit('payload', role=role, witness_ns=witness,
+                              cleanup_ns=self.cleanup_ns if closing else None)
+            self.check(ignore_stop=closing)
+            e.need(not closing or time.monotonic_ns() + (e.RAM_TIME + e.CLEAN)*e.NS < self.deadline,
+                   'closing check does not fit the reservation')
+            e.need(self.sample and self.sample['begin_ns'] == witness and time.monotonic_ns() - witness < e.GAP*e.NS,
                    'no usable launch-phase witness')
-            self.emit('payload', role=role)
-            self.proc = sp.Popen([*PYTHON, '_exec', str(self.path), role],
+            if role == 'command':
+                self.server_payload = stamp
+            self.proc = sp.Popen([*PYTHON, '_exec', str(self.path), str(offset), self.trace.tail],
                                  stdin=sp.DEVNULL, stdout=output, stderr=sp.STDOUT, env=ENV)
             return self.proc
 
@@ -446,12 +461,16 @@ class Job:
                                    'live pair does not match pin or scope')
                         verify_mappings(pair, self.plan['inputs'])
                         with self.log.open('rb') as raw:
-                            startup = raw.read(2*e.MIB).decode('utf-8', 'replace')
+                            startup_bytes = raw.read(2*e.MIB)
+                        e.need(len(startup_bytes) < 2*e.MIB and startup_bytes.endswith(b'\n'), 'incomplete startup log')
+                        startup = startup_bytes.decode('utf-8', 'replace')
+                        w.no_native(startup)
                         e.placement(startup)
+                        self.log_offset = len(startup_bytes)
                         with self.lock:
                             self.pair = pair
                             self.emit('ready', pair=pair, command=self.plan['command'], props=props['response'],
-                                      startup=startup)
+                                      startup=startup, startup_bytes=self.log_offset)
                         return
             else:
                 e.need(not children, 'unexpected extra engine children')
@@ -528,9 +547,12 @@ class Job:
                 sample = self.witness(time.monotonic_ns(), ignore_stop=True)
                 owned_gpu = [p['pid'] for p in sample['device']['clients'] if p['pid'] in known]
                 if not owned_gpu and e.match_baseline(baseline, sample):
-                    self.emit('cleanup', owned_left=left, device_owned_left=owned_gpu, known=known,
-                              returncode=proc.returncode if proc is not None else None, sample=sample,
-                              seconds=(time.monotonic_ns() - begin)/e.NS)
+                    if not abort and self.server_payload is not None:
+                        e.check_log_tail(self.log, self.log_offset)
+                    self.cleanup_ns = self.emit('cleanup', owned_left=left, device_owned_left=owned_gpu, known=known,
+                        server_payload=self.server_payload, returncode=proc.returncode if proc is not None else None,
+                        sample=sample, seconds=(time.monotonic_ns() - begin)/e.NS)
+                    self.cleaned_payload = self.server_payload
                     self.targets = []
                     return
             time.sleep(.025)
@@ -763,27 +785,56 @@ def worker(path, candidate_digest):
     e.need(started - reserve['ns'] < e.START_SLACK*e.NS, 'service missed reservation start horizon')
     job = Job(path, plan, trace, started, reserve['deadline_ns'])
     reason, clean = run_job(job)
-    logs = {name: e.sha_file(path / name) for name in ('soak.log', 'restart.log') if (path / name).exists()}
+    logs = e.log_digests(path, persist=True)
     trace.emit('end', phase=job.phase, started_ns=started, reservation_ns=reserve['ns'],
                clean=clean, failure=reason, logs=logs)
     e.atomic(path / 'receipt.json', {'hash': trace.tail, 'seq': trace.index-1})
     return int(bool(reason) or not clean)
 
 
+def pre_exec(path, offset, chain):
+    e.need(e.VRAM_BOUND_ESTABLISHED and path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path),
+           'refusing non-campaign or unadmitted executable')
+    plan = e.read_json((path / 'plan.json').read_bytes())
+    e.validate_plan(plan)
+    trace = e.rows(path / 'trace.jsonl')
+    try:
+        reserve, start = next(trace), next(trace)
+    finally:
+        trace.close()
+    e.need(reserve['event'] == 'reservation' and reserve['plan'] == w.digest(plan)
+           and reserve['attempt'] == path.name and reserve['boot'] == start['boot'] == e.EPOCH.read_text().strip()
+           and reserve['deadline_ns'] == reserve['ns'] + e.BATCH*e.NS
+           and start['event'] == 'start' and 0 < start['ns'] - reserve['ns'] < e.START_SLACK*e.NS,
+           'missing intact active reservation')
+    # Read the exact launch record without walking an hours-long trace in the child.
+    e.need(0 < offset < e.FILE_BYTES, 'invalid payload record offset')
+    with (path / 'trace.jsonl').open('rb') as raw:
+        raw.seek(offset)
+        payload = e.read_json(raw.readline(e.MIB))
+    role, phase = payload['role'], payload['phase']
+    e.need(payload.pop('hash') == chain == w.digest(payload) and payload['event'] == 'payload'
+           and role == {'opening': 'ram_command', 'closing': 'ram_command', 'launch': 'command',
+                        'restart': 'command'}.get(phase), 'invalid payload record')
+    if phase == 'closing':
+        e.need(start['ns'] < payload['cleanup_ns'] < payload['witness_ns'], 'closing lacks cleanup authorization')
+
+    def check():
+        now = time.monotonic_ns()
+        remaining = e.CLEAN + (e.RAM_TIME if phase == 'closing' else 0)
+        e.need(start['ns'] <= payload['witness_ns'] <= payload['ns'] <= now < reserve['deadline_ns'] - remaining*e.NS
+               and now - payload['witness_ns'] < e.GAP*e.NS and not (path / 'receipt.json').exists(),
+               'expired payload witness or reservation')
+        e.need(phase == 'closing' or not (path / 'stop').exists(), 'payload stopped before exec')
+
+    check()
+    sandbox_exec(plan[role], check)
+
+
 def main():
     args = sys.argv[1:]
     if args[0:1] == ['_exec']:
-        path, role = Path(args[1]), args[2]
-        e.need(path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path)
-               and role in ('command', 'ram_command'), 'refusing non-campaign executable')
-        plan = e.read_json((path / 'plan.json').read_bytes())
-        e.validate_plan(plan)
-        reserve = next(e.rows(path / 'trace.jsonl'))
-        e.need(e.VRAM_BOUND_ESTABLISHED and reserve['event'] == 'reservation' and reserve['plan'] == w.digest(plan)
-               and reserve['boot'] == e.EPOCH.read_text().strip() and not (path / 'receipt.json').exists()
-               and time.monotonic_ns() < reserve['deadline_ns'] - e.CLEAN*e.NS,
-               'missing intact active reservation')
-        sandbox_exec(plan[role])
+        pre_exec(Path(args[1]), int(args[2]), args[3])
     if args[0:1] == ['_job']:
         return worker(Path(args[1]), args[2])
     parser = argparse.ArgumentParser(description=__doc__)
