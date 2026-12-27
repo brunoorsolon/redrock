@@ -62,6 +62,19 @@ def sources():
     return {str(p.relative_to(ROOT)): e.sha_file(p) for p in SOURCES}
 
 
+DIAGNOSTIC_HEAD = 'd07ddec1b835f3b7d73fd1c4d216df6faa38bc39'
+DIAGNOSTIC_SOURCES = {str((HERE / file).relative_to(ROOT)): sha for file, sha in {
+    'soak.py': 'daa5daf6d8572de5c487cc8986fac35eb4c86346b15ed4ab43e3553a62d21e1b',
+    'soak_evidence.py': '545d448b563f3577fdd40fee423169a0c522ffd1df33c2a828cd9a052359f7ad',
+    'soak_workload.py': '0446d12ba47296ace07ba4ce460fa66c3b9f788be47c442babcf49ba2ce2cebb',
+}.items()}
+
+
+def compatible_diagnostic(plan, current):
+    expected = current | DIAGNOSTIC_SOURCES if plan.get('head') == DIAGNOSTIC_HEAD else current
+    return plan.get('workload') == 'diagnostic-002' and plan.get('source') == expected
+
+
 def inputs():
     pins = {k: (Path(p).expanduser(), sha) for k, (p, sha) in e.PIN.items()}
     pins['ngram'] = (pins['model'][0].with_name(pins['model'][0].name.replace(SHARD, '-00002-of-00002.gguf')), e.TABLE)
@@ -109,7 +122,7 @@ def freeze(workload='endurance'):
     git('merge-base', '--is-ancestor', CHECKOUT_BASE, 'HEAD')
     pins = inputs()
     plan = {'schema': 1, 'mode': 'live', 'head': git('rev-parse', 'HEAD'), 'source': sources(), 'host': host(),
-            'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
+            'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(workload), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
             'command': e.command(pins), 'ram_command': e.ram_command(pins), 'cuda_nodes': cuda_nodes()}
     plan['workload'] = workload
     if workload == 'diagnostic-002':
@@ -789,6 +802,7 @@ def run_endurance(job, baseline, checkpoints):
     job.workload(w.cycle(0, graded=True))
     e.need(time.monotonic_ns() - warmup <= e.CYCLE_LIMIT*e.NS, 'warmup limit')
     job.stage('window')
+    cadence = job.plan['limits']['CADENCE']
     boundary = job.emit('window-start')
     n = 0
     while True:
@@ -796,7 +810,7 @@ def run_endurance(job, baseline, checkpoints):
         began = job.emit('cycle-start', cycle=n, pair=job.pair)
         occupancy = job.workload(w.cycle(n, graded=True))
         idle = time.monotonic_ns()
-        sample = job.witness(max(idle, began + e.CADENCE*e.NS), timeout=e.CADENCE+e.GAP)
+        sample = job.witness(max(idle, began + cadence*e.NS), timeout=cadence+e.GAP)
         e.need(time.monotonic_ns() - began <= e.CYCLE_LIMIT*e.NS, 'cycle timeout')
         checkpoints.append((occupancy, sample))
         e.window_growth(checkpoints)
@@ -913,9 +927,14 @@ def submit(root, plan_path, candidate_digest):
                 e.account(old)  # sealed/eligible prerequisite, never a cumulative time limit
             e.check_retention(len(dirs), used)
             if plan['workload'] == 'endurance':
-                reports = (e.replay(old) for old in dirs[2:])
-                e.need(any(r.get('trusted') and r.get('diagnostic') == 'completed' for r in reports),
-                       'complete and replay the guarded 002 diagnostic before endurance')
+                reports = []
+                for old in dirs[2:]:
+                    if (old/'plan.json').is_file():
+                        prior = e.read_json((old/'plan.json').read_bytes())
+                        if compatible_diagnostic(prior, plan['source']):
+                            reports.append(e.replay(old))
+                e.need(e.diagnostic_clears_endurance(reports),
+                       'trusted compatible diagnostic required; investigate any repeated reuse quality drop')
             reservation = trace.emit('reservation', attempt=path.name, plan=candidate_digest,
                                      boot=e.EPOCH.read_text().strip())
             e.need(time.monotonic_ns() - reservation < e.START_SLACK*e.NS, 'reservation expired before submission')
@@ -1048,7 +1067,9 @@ def main():
             plan = e.read_json(plan_path.read_bytes())
             historical = (arg.attempt.name == '001' and e.retained_matches(arg.attempt, e.RECONCILED_001)
                           or arg.attempt.name == '002' and e.retained_matches(arg.attempt, e.RECONCILED_002))
-            e.need(historical or plan.get('source') == sources(), 'use the exact executable evidence revision for replay')
+            current = sources()
+            e.need(historical or plan.get('source') == current or compatible_diagnostic(plan, current),
+                   'use the exact executable evidence revision for replay')
         result = e.replay(arg.attempt)
         print(json.dumps(result, indent=2, sort_keys=True))
         return int(not result['trusted'])

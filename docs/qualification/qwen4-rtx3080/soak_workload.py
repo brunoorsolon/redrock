@@ -72,7 +72,7 @@ def tokens(value):
     return value
 
 
-def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, prompt_count=None, graded=False):
+def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, prompt_count=None, graded=False, match_terminal=False):
     # Full large inputs are derived again from the frozen workload and recorded tokenizer replies.
     spec = {'turn': name, 'path': path, 'body_sha256': digest(body), 'mode': mode}
     if graded:
@@ -130,6 +130,9 @@ def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, 
         need(len(ends) == 1 and frames[-1] == ends[0] and len(ids) == produced
              and ends[0]['tokens_evaluated'] == prompt and ends[0]['tokens_predicted'] == produced
              and (graded or content.strip() == answer), f'{name}: invalid native completion: {content[:100]!r}')
+        if match_terminal:
+            need(ends[0]['stop_type'] == ('limit' if finish == 'length' else 'eos'),
+                 f'{name}: HTTP/native completion terminal mismatch')
         return (ids, content) if graded else ids
     if streamed:
         usages = [frame['usage'] for frame in frames if frame.get('usage')]
@@ -137,13 +140,18 @@ def exchange(name, path, body=None, mode='prepare', *, answer=None, reuse=None, 
              and usages[0]['completion_tokens'] == produced, f'{name}: stream usage does not match native counts')
         finishes = [choice['finish_reason'] for frame in frames for choice in frame['choices']
                     if choice.get('finish_reason')]
-        need(ended and (finishes == ['stop'] or graded and finishes == ['length']) and len({frame['id'] for frame in frames}) == 1,
+        need(ended and (finishes == [finish] if match_terminal else
+                        finishes == ['stop'] or graded and finishes == ['length'])
+             and len({frame['id'] for frame in frames}) == 1,
              f'{name}: invalid chat stream finish')
     else:
         choice, = payload['choices']
         msg = choice['message']
         need(payload['usage']['prompt_tokens'] == prompt and payload['usage']['completion_tokens'] == produced,
              f'{name}: HTTP/native token count mismatch')
+        if match_terminal:
+            compatible = ('stop', 'tool_calls') if finish == 'stop' and mode == 'tool' else (finish,)
+            need(choice['finish_reason'] in compatible, f'{name}: HTTP/native chat terminal mismatch')
         if mode == 'tool' and graded:
             need(choice['finish_reason'] in ('stop', 'length', 'tool_calls'), 'invalid tool terminal')
             return msg if choice['finish_reason'] == 'tool_calls' and tool_ok(msg) else None
@@ -166,7 +174,7 @@ def deadline(mode):
 
 
 def first_reply(*, graded=False):
-    yield from exchange('first-reply', CHAT, chat('Reply with exactly: ready'), 'chat', answer='ready', graded=graded)
+    yield from exchange('first-reply', CHAT, chat('Reply with exactly: ready'), 'chat', answer='ready', graded=graded, match_terminal=graded)
 
 
 def tool_ok(msg):
@@ -235,13 +243,35 @@ def authoritative_tail(rendered, word, close):
     return close + sep + suffix
 
 
+CODING_CASES = (
+    ('format', 'In a Python report writer, implement the escaping contract of csv.writer for a single row. '
+     'The fields are Ada, Inc (one field including the comma) and EU. Return only the CSV row, no newline.',
+     '"Ada, Inc",EU',
+     'The name field becomes Ada "AJ" while region is unchanged. Double interior quotes and return only the CSV row.',
+     '"Ada ""AJ""",EU'),
+    ('boundary', 'This pagination test fails: assert list(page([10,20,30], 2, 1)) == [30]. '
+     'Code: def page(xs, start, size): return xs[start:min(start+size, len(xs)-1)]. '
+     'Return the corrected slice expression only, without spaces.',
+     'xs[start:min(start+size,len(xs))]',
+     'With that fix and the same list, what does page(xs,3,1) return? Return only the Python list literal.', '[]'),
+    ('review', 'A Python change replaces `if retries is None: retries = 3` with `retries = retries or 3`. '
+     'Callers may set retries=0 to disable retrying. Which explicit integer setting proves this is not '
+     'behavior-preserving? Return only the integer.', '0',
+     'Rewrite the new right-hand side as a conditional expression that preserves the old behavior. '
+     'Return only the expression.', '3 if retries is None else retries'),
+)
+
+
 def cycle(number, *, graded=False):
+    def turn(*args, **kwargs):
+        return exchange(*args, match_terminal=graded, **kwargs)
+
     def expected(word):
         return f'{word} {number:03d}'
 
     def request(name, word, **options):
         answer = expected(word)
-        return exchange(name, CHAT, chat(f'Reply with exactly: {answer}', **options), 'chat', answer=answer, graded=graded)
+        return turn(name, CHAT, chat(f'Reply with exactly: {answer}', **options), 'chat', answer=answer, graded=graded)
 
     def tokenize(name, text, *, special=False):
         res = yield from exchange(name, '/tokenize', {'content': text, 'add_special': special,
@@ -254,7 +284,10 @@ def cycle(number, *, graded=False):
     need(28000 <= len(prefix) <= 50000, 'long prompt outside frozen workload range')
 
     def complete(name, ids, answer, reuse):
-        return exchange(name, '/completion', completion_body(ids), 'completion',
+        body = completion_body(ids)
+        if graded:
+            body['response_fields'].append('stop_type')
+        return turn(name, '/completion', body, 'completion',
                         answer=answer, reuse=reuse, prompt_count=len(ids), graded=graded)
 
     generation = yield from complete('long', prefix, expected('ready'), (0, 64))
@@ -290,12 +323,12 @@ def cycle(number, *, graded=False):
                         (len(resident) + common - 2048, len(resident) + common))
 
     original = {**TOOL['request'], 'stream': False}
-    msg = yield from exchange('tool-call', CHAT, original, 'tool', graded=graded)
+    msg = yield from turn('tool-call', CHAT, original, 'tool', graded=graded)
     follow = {k: v for k, v in TOOL['followup'].items() if k != 'expected_content_substring'}
     frozen_code = TOOL['followup']['expected_content_substring']
     code = str(int(frozen_code) + number)
     if msg is None:
-        yield from exchange('tool-fallback', CHAT, chat('Reply with exactly: fallback'), 'chat',
+        yield from turn('tool-fallback', CHAT, chat('Reply with exactly: fallback'), 'chat',
                             answer='fallback', graded=True)
     else:
         if graded:
@@ -306,7 +339,7 @@ def cycle(number, *, graded=False):
         follow.update(tools=original['tools'], messages=[*original['messages'], msg,
                   {'role': 'tool', 'tool_call_id': msg['tool_calls'][0]['id'],
                    'content': TOOL['tool_result_content'].replace(frozen_code, code)}, *follow['messages']])
-        yield from exchange('tool-result', CHAT, follow, 'chat', answer=code, graded=graded)
+        yield from turn('tool-result', CHAT, follow, 'chat', answer=code, graded=graded)
     yield from exchange('oversize', CHAT, chat('word ' * (CONTEXT + 1024)), 'refusal')
     yield from request('after-refusal', 'accepted')
     long_stop = prefill_body(number)
@@ -318,20 +351,16 @@ def cycle(number, *, graded=False):
     yield from exchange('stop-decode', CHAT, chat(COUNT, stream=True, max_tokens=4096), 'decode')
     final = yield from request('after-decode', 'finished')
     if graded:
-        for name, question, answer, followup, expected in (
-                ('format', 'Return the sorted values 9, 2, 5 as compact JSON.', '[2,5,9]',
-                 'Remove the middle value. Return compact JSON.', '[2,9]'),
-                ('boundary', 'For a half-open range [2,5), return its integer count only.', '3',
-                 'What if the range is [5,5)? Return the count only.', '0'),
-                ('review', 'Should a zero-based bounds check reject index == length? Answer yes or no.', 'yes',
-                 'Should it reject index zero when length is one? Answer yes or no.', 'no')):
-            yield from exchange(name, CHAT, chat(question), 'chat', answer=answer, graded=True)
+        for name, question, answer, followup, expected in CODING_CASES:
+            yield from turn(name, CHAT, chat(question), 'chat', answer=answer, graded=True)
             # Gold assistant turn isolates the follow-up from a bad prior answer.
             messages = [{'role': 'user', 'content': question}, {'role': 'assistant', 'content': answer},
                         {'role': 'user', 'content': followup}]
-            yield from exchange(name+'-followup', CHAT, chat('', messages=messages), 'chat', answer=expected, graded=True)
+            yield from turn(name+'-gold-followup', CHAT, chat('', messages=messages), 'chat', answer=expected, graded=True)
         # A fixed one-token output keeps idle comparison independent of answer length.
-        idle = yield from exchange('idle-control', '/completion', dict(completion_body([9707]), n_predict=1),
+        body = completion_body([9707])
+        body['response_fields'].append('stop_type')
+        idle = yield from turn('idle-control', '/completion', dict(body, n_predict=1),
                                   'completion', prompt_count=1, graded=True)
         need(len(idle[0]) == 1, 'idle control did not reach fixed occupancy')
         final = 2

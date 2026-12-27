@@ -115,7 +115,7 @@ class Fixture:
                         reuse = 33000
                     produced = min(produced, body['n_predict'])
                     chunks = [{'content': answer, 'tokens': [14, 3][:produced]}, {'stop': True, 'tokens': [],
-                               'tokens_evaluated': count, 'tokens_predicted': produced}]
+                               'tokens_evaluated': count, 'tokens_predicted': produced, 'stop_type': 'eos'}]
                 elif mode == 'prefill':
                     produced, count, finish, disconnected = 0, 62000, 'cancel', True
                     chunks = [{'choices': [], 'prompt_progress': {'processed': 2048, 'total': count}}]
@@ -245,6 +245,8 @@ class TestSoak(unittest.TestCase):
                 fx = Fixture(path)
                 fx.plan['workload'] = mode
                 if mode == 'diagnostic-002':
+                    fx.plan.update(head=soak.DIAGNOSTIC_HEAD, source=soak.sources() | soak.DIAGNOSTIC_SOURCES,
+                                   limits=e.limits('diagnostic-002'))
                     fx.plan['historical'] = {'edit': [17]*33001, 'extension': [17]*33000+[20], 'historical_lines': []}
                 (path/'plan.json').unlink()
                 e.atomic(path/'plan.json', fx.plan)
@@ -256,10 +258,58 @@ class TestSoak(unittest.TestCase):
                 if mode == 'diagnostic-002':
                     self.assertEqual((report['window'], report['restart']), ('unmeasured', 'unmeasured'))
                     self.assertEqual(report['cache_correctness'], 'matched on repeated probes')
+                    on_disk = e.read_json((path/'plan.json').read_bytes())
+                    self.assertTrue(soak.compatible_diagnostic(on_disk, soak.sources()))
+                    self.assertTrue(e.diagnostic_clears_endurance([report]))
                 else:
                     self.assertEqual((report['window'], report['restart']), ('passed', 'passed'))
                     self.assertEqual(report['model_quality']['early']['tool-result']['incomparable']['skipped_tool_miss'], 1)
                     self.assertEqual(report['model_quality']['first-reply']['first-reply']['fresh']['miss'], 1)
+                    fmt = report['quality_progression']['format-gold-followup/fresh'][0]
+                    self.assertTrue(fmt['elapsed_s'] > 0 and fmt['cycle'] == 1 and fmt['grade'] == 'pass')
+                    self.assertTrue(any(f[:2] == ['format-gold-followup', 'fresh'] for f in report['quality_followup']))
+
+    def test_frozen_cadence_compatibility_and_trace_forecast(self):
+        self.assertEqual(e.limits('diagnostic-002')['CADENCE'], 60)
+        self.assertEqual(e.limits('endurance')['CADENCE'], 90)
+        self.assertEqual({k:v for k,v in e.limits('endurance').items() if k != 'CADENCE'},
+                         {k:v for k,v in e.limits('diagnostic-002').items() if k != 'CADENCE'})
+        current = soak.sources()
+        plan = dict(workload='diagnostic-002', head=soak.DIAGNOSTIC_HEAD, source=current | soak.DIAGNOSTIC_SOURCES)
+        self.assertTrue(soak.compatible_diagnostic(plan, current))
+        self.assertFalse(soak.compatible_diagnostic(dict(plan, head='unknown'), current))
+        self.assertFalse(soak.compatible_diagnostic(dict(plan, source={}), current))
+        cycles = -(-e.WINDOW // e.ENDURANCE_CADENCE)
+        estimate = cycles*(1070913-97266+361000) + 239*e.MIB//10
+        self.assertEqual(cycles, 80)
+        self.assertGreater(e.FILE_BYTES-estimate, 60*e.MIB)
+
+    def test_terminal_mismatch_is_not_a_quality_miss(self):
+        driver = w.exchange('edit', '/completion', w.completion_body([1]), 'completion',
+                            answer='target', graded=True, match_terminal=True)
+        next(driver)
+        log = ('task 3: GEN 32 prompt=1 n_predict=32\ntask 3: DONE produced=1 prompt=1 '
+               'prompt_ms=1.0 decode_ms=1.0 finish=length drafts=0/0 reused=0\n')
+        with self.assertRaisesRegex(ValueError, 'terminal mismatch'):
+            driver.send({'native': log,
+                         'response': None, 'status': 200, 'lines': [[1, 'data: {"content":"off rubric","tokens":[2]}'],
+                         [2, 'data: {"stop":true,"tokens_evaluated":1,"tokens_predicted":1,"stop_type":"eos"}']]})
+        driver = w.exchange('boundary', w.CHAT, w.chat('test'), 'chat', answer='target', graded=True, match_terminal=True)
+        next(driver)
+        with self.assertRaisesRegex(ValueError, 'terminal mismatch'):
+            driver.send({'native': log, 'status': 200, 'response': {
+                'choices': [{'finish_reason': 'stop', 'message': {'content': 'off rubric'}}],
+                'usage': {'prompt_tokens': 1, 'completion_tokens': 1}}})
+
+    def test_repeated_reuse_miss_holds_endurance(self):
+        def report(fresh, reused):
+            probes = [{'turn': f'{lane}-{i}', 'prompt_digest': 'same', 'reused': count, 'finish': 'stop',
+                       'packets': [{'tokens': [1]}], 'quality': q} for lane, count, values in
+                      [('fresh', 0, fresh), ('reused', 33844, reused)] for i, q in enumerate(values)]
+            return {'trusted': True, 'diagnostic': 'completed', 'cache_diagnostic': e.probe_summary(probes)}
+        self.assertFalse(e.diagnostic_clears_endurance([]))
+        self.assertTrue(e.diagnostic_clears_endurance([report(['pass']*2, ['pass','miss'])]))
+        self.assertFalse(e.diagnostic_clears_endurance([report(['pass']*2, ['miss']*2)]))
 
     def test_synthetic_replay_and_cpu_never_live(self):
         cases = [({}, True, 'passed'), ({'wrong': True}, False, 'passed'),
@@ -477,7 +527,7 @@ class TestSoak(unittest.TestCase):
         inputs = {k: {'path': k, 'sha256': sha} for k, (_, sha) in e.PIN.items()}
         inputs['model']['size'] = 15537914144
         inputs['ngram'] = {'path': 'ngram', 'size': 40960917696, 'sha256': e.TABLE}
-        plan = dict(schema=1, mode='live', workload='endurance', grant=e.GRANT, limits=e.limits(), vram_policy=e.VRAM_POLICY,
+        plan = dict(schema=1, mode='live', workload='endurance', grant=e.GRANT, limits=e.limits('endurance'), vram_policy=e.VRAM_POLICY,
                     host={'name': 'z20'}, gpu=e.GPU, device=e.DEVICE, inputs=inputs,
                     command=e.command(inputs), ram_command=e.ram_command(inputs))
         plan['cuda_nodes'] = {path: dict(major=major, minor=minor, inode=i, device=1)

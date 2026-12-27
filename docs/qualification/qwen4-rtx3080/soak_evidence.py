@@ -30,7 +30,8 @@ INTERVAL = .5
 GAP = 2
 QUIET = 10
 REQUEST = 120
-CADENCE = 60
+CADENCE = 60  # frozen diagnostic schema (d07ddec)
+ENDURANCE_CADENCE = 90
 CYCLE_LIMIT = 240
 GROWTH = {'fds': 8, 'threads': 8, 'private_bytes': 512*MIB, 'rss_bytes': GIB,
           'mapped_file_shmem_rss_bytes': GIB}
@@ -71,12 +72,15 @@ RAM_RESULT = re.compile(r'ram: 40 passes of 14\.0 GiB on the CPU, 8 threads, \d+
 RECOVERABLE = {'contended', 'headroom', 'stopped'}
 
 
-def limits():
-    return {key: globals()[key] for key in ('WINDOW', 'CYCLES', 'CYCLE_LIMIT', 'STARTUP', 'RAM_TIME', 'HASH_TIME',
+def limits(workload='diagnostic-002'):
+    result = {key: globals()[key] for key in ('WINDOW', 'CYCLES', 'CYCLE_LIMIT', 'STARTUP', 'RAM_TIME', 'HASH_TIME',
             'INTERVAL', 'GAP', 'QUIET', 'REQUEST', 'CADENCE', 'GROWTH', 'CLEAN', 'RETAIN',
             'SLOTS', 'FILE_BYTES', 'START_SLACK',
             'SLOT_BYTES', 'VRAM_TRIP', 'VRAM_LIMIT', 'RAM_CAP', 'RAM_TRIP', 'AVAILABLE_TRIP',
             'DEVICE_BASELINE', 'HOST_BASELINE', 'PHASE_SECONDS')}
+    if workload == 'endurance':
+        result['CADENCE'] = ENDURANCE_CADENCE
+    return result
 
 
 def strict_dict(pairs):
@@ -481,8 +485,11 @@ def _replay(directory, report):
     tasks = set()
     phases = []
     latencies = {}
-    scores = {}
+    scores, progression = {}, {}
+    window_start = None
     report['model_quality'] = scores
+    if plan.get('workload') == 'endurance':
+        report['quality_progression'] = progression
     probes = []
     number = 0
 
@@ -560,6 +567,11 @@ def _replay(directory, report):
                         lane = 'fresh' if reused < 16 else 'reused' if 2*reused >= prompt else 'incomparable'
                         counts = scores.setdefault(period, {}).setdefault(label, {}).setdefault(lane, {'pass': 0, 'miss': 0})
                         counts[grade] += 1
+                        if stage == 'window':
+                            key = f'{label}/{lane}'
+                            progression.setdefault(key, []).append({'cycle': number,
+                                'elapsed_s': (result['ns'] - window_start)/NS, 'grade': grade,
+                                'prompt_tokens': prompt, 'reused_tokens': reused})
                     if stage == 'diagnostic' and label.startswith(('fresh-', 'reused-')):
                         probes.append({'turn': label, 'prompt_digest': spec['body_sha256'], 'reused': int(matches[0][-1]),
                                        'finish': matches[0][5], 'quality': quality(spec, raw),
@@ -612,9 +624,10 @@ def _replay(directory, report):
         return pair
 
     def window():
-        nonlocal number
+        nonlocal number, window_start
+        cadence = plan.get('limits', {}).get('CADENCE', CADENCE)
         phase('window')
-        boundary = take('window-start', 'window')['ns']
+        boundary = window_start = take('window-start', 'window')['ns']
         number, checkpoints = 0, []
         while True:
             number += 1
@@ -626,7 +639,7 @@ def _replay(directory, report):
             need(end['cycle'] == number and end['pair'] == pair and end['occupancy'] == occupancy
                  and sample_by_stamp.get(sample['begin_ns']) == sample
                  and sample['begin_ns'] >= end['idle_since_ns'] >= begin['ns']
-                 and CADENCE * NS <= end['ns'] - begin['ns'] <= CYCLE_LIMIT * NS, 'cycle or idle sample mismatch')
+                 and cadence * NS <= end['ns'] - begin['ns'] <= CYCLE_LIMIT * NS, 'cycle or idle sample mismatch')
             checkpoints.append((occupancy, sample))
             if end['ns'] - boundary >= WINDOW * NS and number >= CYCLES:
                 break
@@ -727,17 +740,35 @@ def _replay(directory, report):
 
 def quality_followup(scores):
     findings = []
-    for turn, lanes in scores.get('late', {}).items():
-        for lane, late in lanes.items():
-            early = scores.get('early', {}).get(turn, {}).get(lane)
-            if lane == 'incomparable' or early is None:
-                findings.append([turn, lane, 'no matched early/late rubric observations'])
-                continue
-            en, ln = sum(early.values()), sum(late.values())
-            # Report a diagnostic flag, not a significance test or an infrastructure failure.
-            if en >= 3 and ln >= 3 and (late['miss'] == ln or late['miss']/ln - early['miss']/en >= .25):
+    early, late = (scores.get(period, {}) for period in ('early', 'late'))
+    for turn in sorted(early.keys() | late.keys()):
+        a, b = early.get(turn, {}), late.get(turn, {})
+        for lane in sorted(a.keys() | b.keys()):
+            first, last = a.get(lane, {}), b.get(lane, {})
+            en = first.get('pass', 0) + first.get('miss', 0)
+            ln = last.get('pass', 0) + last.get('miss', 0)
+            if lane == 'incomparable' or not en or not ln:
+                findings.append([turn, lane, 'unmatched: missing early, late, or comparable reuse'])
+            elif en < 3 or ln < 3:
+                findings.append([turn, lane, 'insufficient matched observations'])
+            elif last['miss']/ln - first['miss']/en >= .25:
                 findings.append([turn, lane, 'investigate repeated late misses'])
+            if any(n >= 3 and data.get('miss', 0) == n for n, data in ((en, first), (ln, last))):
+                findings.append([turn, lane, 'investigate systematic rubric misses'])
     return findings
+
+
+def diagnostic_clears_endurance(reports):
+    trusted = [r for r in reports if r.get('trusted') and r.get('diagnostic') == 'completed']
+    # A two-for-two fresh success and two comparable reused misses require investigation.
+    # Keep one-off/different greedy sequences inconclusive, not proof of cache corruption.
+    for report in trusted:
+        diagnostic = report['cache_diagnostic']
+        if diagnostic['status'] != 'incomparable native reuse' and all(
+                p['quality'] == ('pass' if p['turn'].startswith('fresh-') else 'miss')
+                for p in diagnostic['observations']):
+            return False
+    return bool(trusted)
 
 
 def probe_summary(probes, historical_reused=33844):
@@ -792,7 +823,7 @@ def validate_plan(plan):
         history = plan['historical']
         need(digest(completion_body(tokens(history['edit']))) == history['edit_digest'] == EDIT_002,
              'invalid historical diagnostic digest')
-    need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits()
+    need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits(plan['workload'])
          and plan.get('vram_policy') == VRAM_POLICY and plan['grant'] == GRANT and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
          'plan is not the authorized live envelope')
     nodes = plan.get('cuda_nodes', {})
