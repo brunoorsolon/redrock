@@ -568,6 +568,34 @@ class TestSoak(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     e.account(root/'002')
 
+    def test_reconciled_001_requires_all_exact_files(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)/'001'
+            path.mkdir()
+            for filename in e.RECONCILED_001:
+                (path/filename).write_text(filename)
+            with patch.object(e, 'RECONCILED_001', {p.name: e.sha_file(p) for p in path.iterdir()}):
+                self.assertEqual(e.account(path), 163)
+                for file in path.iterdir():
+                    original = file.read_bytes()
+                    file.write_bytes(original + b'!')
+                    with self.assertRaises(ValueError):
+                        e.account(path)
+                    file.write_bytes(original)
+                (path/'soak.log').touch()
+                with self.assertRaises(ValueError):
+                    e.account(path)
+
+    @unittest.skipUnless(os.environ.get('REDROCK_TEST_108_KERNEL') == '1', 'opt-in: kernel Landlock')
+    def test_ram_like_sandbox_output_is_clean(self):
+        code = ('import sys; from soak import sandbox_exec; '
+                'sandbox_exec([sys.executable, "-EsB", "-c", "import sys; print(sys.argv[1], end=\'\')", sys.argv[1]])')
+        for output, good in ((RAM_OK, True), (RAM_OK.replace('0 wrong', '1 wrong'), False)):
+            result = subprocess.run([sys.executable, '-EsB', '-Wdefault', '-c', code, output],
+                                    cwd=Path(__file__).parent, capture_output=True, text=True, timeout=5)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, output, ''))
+            self.assertEqual(e.integrity(result.stdout + result.stderr, result.returncode), good)
+
     def test_ram_signatures_and_direct_read(self):
         self.assertTrue(e.integrity(RAM_OK, 0))
         for output, code in ((RAM_OK, 1), ('ram: NOT CHECKED: missing\n', 2), (RAM_OK.replace('40', '4'), 0),

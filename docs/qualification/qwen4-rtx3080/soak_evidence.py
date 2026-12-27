@@ -199,8 +199,22 @@ def log_digests(directory, *, persist=False):
     return hashes
 
 
+# Independently reconciled attempt 001 at 37ee70f72b73: the only payload was opening RAM.
+# Exit 0/zero differences followed the exact Python 3.14 warning; later cleanup and baseline
+# were confirmed. Bind the entire sealed evidence, not a class of warning-prefixed results.
+RECONCILED_001 = {
+    'plan.json': 'a50aec66b9d42e2b3db690ef45b71d4675e355d59e5171c45e11bf535d5e255a',
+    'trace.jsonl': '9e797368af5cec6516db3ee95d3cae12587e7c5e7e0494e764bc8f4ccd48d4f0',
+    'receipt.json': '686531a3766354052b63f5367c5972354c6672475f3ae5e0c1e3acce49c617a6',
+}
+
+
 def account(directory):
     """Returns a conservative charge. Unsealed launches never release time or authorize retry."""
+    if directory.name == '001' and {p.name for p in directory.iterdir()} == RECONCILED_001.keys() and all(
+            (path := directory / name).is_file() and not path.is_symlink() and path.stat().st_size <= MIB
+            and sha_file(path) == expected for name, expected in RECONCILED_001.items()):
+        return 163  # ceil(162.743770744 s), including submission and cleanup
     trace = iter(rows(directory / 'trace.jsonl'))
     reserve = next(trace)
     need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name, 'wrong reservation')

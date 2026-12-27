@@ -16,6 +16,7 @@ import shutil
 import signal
 import socket
 import stat
+import struct
 import subprocess as sp
 import sys
 import threading
@@ -237,16 +238,13 @@ def sandbox_exec(argv, check=lambda: None, *, writable_nodes=None):
     attr = ctypes.c_uint64(bits)
     fd = libc.syscall(444, ctypes.byref(attr), ctypes.sizeof(attr), 0)
     e.need(fd >= 0, f'Landlock create failed: {ctypes.get_errno()}')
-    class PathBeneath(ctypes.Structure):
-        _pack_ = 1
-        _fields_ = [('allowed_access', ctypes.c_uint64), ('parent_fd', ctypes.c_int32)]
-
     try:
         for path, expected in (writable_nodes or {}).items():
             with char_node(path, expected) as (node, _):
                 # WRITE_FILE only; IOCTL_DEV is not handled by this ruleset.
-                rule = PathBeneath(1 << 1, node)
-                e.need(libc.syscall(445, fd, 1, ctypes.byref(rule), 0) == 0,
+                # Linux's packed __u64 + __s32 ABI, without ctypes layout inference.
+                rule = struct.pack('=Qi', 1 << 1, node)
+                e.need(libc.syscall(445, fd, 1, ctypes.c_char_p(rule), 0) == 0,
                        f'Landlock exact device rule failed for {path}: {ctypes.get_errno()}')
         e.need(libc.prctl(38, 1, 0, 0, 0) == 0 and libc.syscall(446, fd, 0) == 0,
                f'Landlock write restriction failed: {ctypes.get_errno()}')
