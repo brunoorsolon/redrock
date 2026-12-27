@@ -63,6 +63,8 @@ These runs use temperature 0 and template `no_think`, with the frozen 2,048-toke
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 262,144 | 260,067 | 828 / 307 | 314.60 / 848.00 s | 312.69 / 0.82 s | 21.88 / 8.13 | 3/4 / 3/4 |
 | 196,608 | 194,518 | 860 / 317 | 226.43 / 613.71 s | 224.41 / 0.67 s | 22.76 / 9.71 | 2/4 / 3/4 |
+| 131,072 | 128,980 | 893 / 330 | 144.60 / 391.12 s | 142.58 / 0.52 s | 23.99 / 12.48 | 1/4 / 1/4 |
+| 98,304 | 96,191 | 899 / 328 | 107.16 / 293.55 s | 104.43 / 0.43 s | 24.30 / 14.60 | 2/4 / 3/4 |
 
 Redrock first, then [#32 v1](hy4-hip-control.md#context). Redrock ledger replays reused zero tokens. The #32 replay reused as many as 260,066 positions. The greedy retrieve-and-add answer was wrong in both arms, unlike the high-reasoning results. None of these timings or answers earns points.
 
@@ -79,6 +81,12 @@ The first `md-toc` and `kvstore` runs (seed 7) failed: the initial transport wra
 The [#32 v2 report card](report-cards/hy4-llama-hip.md) grades the 127,163,830,848-byte Q2_K_XL GGUF from `Serveurperso/Hy4-flash-GGUF` on unmodified llama.cpp `37ef73b56d010c3ea5de411e6bd9b02542ca9cb9`. It earned A (96.7/100) and met the 96K minimum. Its older [v1 control](hy4-hip-control.md) ran the retrieval questions without reasoning and did not qualify; keep these two outcomes separate. The v2 card and this run use equivalent high-reasoning ledger messages at the same four prefix sizes. The GGUF differs in weights, expert quantization, Engram layout, tokenizer/template metadata, CPU/GPU expert placement, prefill chunk size and cache/reuse behavior. Differences in timing or accuracy therefore compare whole setups, not the engines alone.
 
 The [#40 exact-weight diagnostics](hy4-native-candidate.md#exact-weight-hip-diagnostic-results) found 414/416 top-token matches against independent CPU FP32 and zero differences at 380 positions where the margin was at least 0.5 nats. The V8 engine preserved those five logit dumps byte for byte. On its own GGUF, #32 measured 97.4% top-token agreement between CPU and HIP over 2,688 positions, 18 disagreements in 2,476 positions with at least 0.5 nats leading margin (largest 1.53 nats), and mean top-20+rest KL of 0.0145 nats across 21 sequences. Its three longest prompts had no CPU results. The diagnostics use different weights, sequences and backends; do not ratio their KL values or call them parity. The #32 GGUF's CPU/HIP floor is not applicable to Redrock; no formal T1 or T2 grade. Neither diagnostic substitutes for coding task success or establishes numerical parity at the new long-context settings.
+
+## Limits and deferred work
+
+Beyond the first 12 GiB startup, the highest sampled whole-card VRAM was 22.71 GiB; the highest cgroup peak including file cache was 55.07 GiB, the RSS+GTT model-tier proxy was at most 51.24 GiB, and MemAvailable stayed at or above 32.72 GiB. No sampled process group used swap, and all 252 recorded native request endings reported zero offered draft tokens. Startup, admission and test failures are retained in the ledger. Resource peaks are not interchangeable with separate exact per-tier high-water marks.
+
+The nine hard-task runs (`hard-queue`, `hard-stock`, `hard-speed`, seeds 7–9) and two open-ended jobs (`hard-pack`, `hard-route`, seed 7) were time-deferred, not started. The four measured no-reuse timing rungs took about 80 minutes total; when they finished at 06:37 CET only about 48 minutes remained before the 07:25 evidence buffer for review. #43 spent 4.95 hours on the 11 supplemental runs. Even its shortest hard-task family (`hard-queue`) used 33k–34.5k output tokens; at Hy4's observed ~20–24 tokens/s, that is about 24–29 minutes of decode alone, before repeated prefills, tools and judging, and the 150k cap permits substantially longer runs. The 75-minute admission estimate did not fit. No shortened caps or substitute attempts, no hard-task score and no inferred open-job results. Revisit with a separate reserved window; the supplemental jobs do not affect the completed protocol grade.
 
 ## Repeat
 

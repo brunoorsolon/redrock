@@ -103,6 +103,8 @@ Only the scored size earns points. Cells show answers right out of runs.
 - `scored-98304-retrieval-90-9` failed as a whole: R9700 is busy
 - `long-greedy-262144` failed as a whole: RuntimeError: wrong answers: retrieval-use (cached): '15c9ca3eed-7efee5b46d-975b77c9ab:1808'
 - `long-greedy-196608` failed as a whole: RuntimeError: wrong answers: retrieval-50 (cached): 'f0b2900521'; retrieval-use (cached): 'f820431b37-3603fcd3c3-d7f9a81f8e:1677'
+- `long-greedy-131072` failed as a whole: RuntimeError: wrong answers: retrieval-10 (uncached): '80bea32838'; retrieval-10 (cached): '80bea32838'; retrieval-50 (cached): '4e81cae381'; retrieval-use (cached): 'c8f3d79b43-e9256ebf4e-31a949c459-1970'
+- `long-greedy-98304` failed as a whole: RuntimeError: wrong answers: retrieval-10 (uncached): '6d3acf390a'; retrieval-10 (cached): '666b16e434'; retrieval-use (cached): 'f3e3a6d6e0-c65c2ccd99-0008fd4c40:1615'
 
 ## Engine correctness
 
