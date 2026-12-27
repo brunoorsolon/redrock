@@ -22,6 +22,18 @@
 - The [builder](../../tools/redrock.py) offers CUDA 86 for eligible engines including Qwen4, but selects HIP gfx1201 only for `strata-hy4` and `strata-ik2`. A retained CUDA source file or successful HIP cross-build is not a supported package or GPU result.
 - [#81](../qualification/qwen4-rtx3080.md#does-the-output-repeat-81) found inconsistent CPU reads on z20. After a memory setting change and restart, a repeated check showed zero differences and short outputs repeated. That neither proves the cause nor repairs historical references. Complete [#87](https://github.com/brunoorsolon/redrock/issues/87) before relying on the refreshed reference set.
 
+## Desktop GPU and disk admission
+
+**Exclusive means no competing GPU workload, not sole ownership of the device.** A desktop compositor, CoolerControl or another monitor holding an open handle is not by itself a blocker. Before launch, identify the target, restrict the experiment to it and sample utilization and VRAM over a quiet interval. Record the interval, idle baseline and available headroom against both candidate and whole-card limits. Defer on competing work, insufficient headroom or an unverifiable baseline. Monitor through teardown. If contention starts, stop only the experiment and mark the attempt interrupted, not a model failure.
+
+**A physical read budget does not require cgroup `io.stat`.** For a diagnostic, a conservative upper bound is sufficient unless the approved plan explicitly requires attribution. To use Linux device counters:
+
+1. Identify every physical disk backing the measured workload, including the model and runtime. Count each disk once, not its partitions or device-mapper layers as well. Immediately before the budgeted phase (server launch for a runtime-only cap), record each disk’s identity and sectors read, field 3 of `/sys/block/<disk>/stat`.
+2. Monitor the sum of each disk’s increase from baseline multiplied by 512 bytes per sector. Set a stop threshold below the cap before launch, allowing for sampling delay, outstanding reads and shutdown. Monitor through cleanup and retain the final values. Defer or stop if coverage, counter continuity or sufficient stopping margin cannot be established.
+3. Report the total as a **device-wide upper bound**, never as the experiment’s own reads. Unrelated I/O may trigger an early stop. Per-process `/proc/<pid>/io` can supplement the record but may miss exited workers. If a comparison needs attributed reads, use verified per-run accounting or leave that metric unmeasured.
+
+Do not stop desktop services, evict other workloads or reconfigure the host to pass these checks. These rules do not grant hardware access, relax resource limits or replace stricter controls in an approved benchmark.
+
 ## Before measuring
 
 1. Check live host, device identity, available RAM, group limits, disk space and other users of the machine. Historical values are not reservations. Get approval for exact inputs, hardware, duration and resource limits. Keep acquisition outside builds and serving. Preserve the running kernel, installed engines, existing models, references and rollback inputs.
