@@ -1,6 +1,8 @@
 # Where can the RTX 3080 substitute for the R9700?
 
-[Roadmap](README.md) · Use the spare machine for development, controls and dedicated CUDA measurements. **Move work between hosts, not results between scorecards.** A passing CUDA test cannot establish HIP performance or correct execution on AMD hardware.
+[Roadmap](README.md) · [Qualification policy](../qualification/README.md)
+
+Use the spare machine for development, controls and dedicated CUDA measurements. **Move work between hosts, not results between scorecards.** A passing CUDA test cannot establish HIP performance or correct execution on AMD hardware.
 
 ## Choose a host
 

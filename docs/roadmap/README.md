@@ -1,6 +1,6 @@
 # Redrock roadmap
 
-Start with the decision you need to make, then choose a host that can actually establish the result. These are **proposed work packages**, not support claims or permission to run models. [What is qualified today](../qualification/r9700-coding.md) · [Hardware and evidence rules](evidence.md) · [Open issues](https://github.com/brunoorsolon/redrock/issues)
+Start with the decision you need to make, then choose a host that can actually establish the result. These are **proposed work packages**, not support claims or permission to run models. [Qualification policy](../qualification/README.md) · [What is qualified today](../qualification/r9700-coding.md) · [Hardware and evidence rules](evidence.md) · [Open issues](https://github.com/brunoorsolon/redrock/issues)
 
 ## Specifications
 
