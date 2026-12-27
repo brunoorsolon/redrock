@@ -2,6 +2,8 @@
 
 **T2 decision for [spec #21](https://github.com/brunoorsolon/redrock/issues/21) (2026-12-20):** keep the exact GSQ-RCO IQ3_XXS + BF16 reference. Start with a separately compiled Qwen4 variant of the retained native path, using pinned Strata source for the shape/layout deltas and its standalone HIP runner as source-level operator evidence. This is a feasibility assessment, not an artifact lock, build, acquisition approval, or support result. The important open gates are mixed-quant projection/expert dispatch, Qwen4 PLE row and recurrent-state parity, tokenizer/template parity, and measured memory at a qualifying context.
 
+> **Historical assessment.** The owner later chose the imported Qwen4 engine ([#21 decision](https://github.com/brunoorsolon/redrock/issues/21#issuecomment-7920758081)). The measured R9700 configuration uses the original GGUF pair directly, not the derived trunk/pack or native-path flags below. See the [reconstruction guide](r9700-coding.md#qwen4-redrock-41-native-43-http).
+
 ## Source disposition
 
 | Source | Identity and disposition |
