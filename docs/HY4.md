@@ -138,7 +138,7 @@ HY4_EXPERT_VRAM_GB=12 HY4_CPU_EXPERTS=1 HY4_RAM_BUDGET_GB=52 HY4_KV_HOST=0 HY4_E
     --ctx 4096 --chunk 128 --draft off --session-reuse 1
 ```
 
-The retained Engram cache holds six million rows (about 0.65 GiB with indexing); the runner refuses the ignored expert/cache CLI options on HIP. The placement controls do not bound total runtime or system usage: monitor GPU and process memory, file cache, host reserve and cleanup independently. Use the [native protocol](PROTOCOL.md) with one request at a time; an extension of the resident prompt emits `RESUME n`. A fatal inference error ends the child even if its stdin stays open. This example is below 96K and cannot qualify Hy4 for coding.
+The retained Engram cache holds six million rows (about 0.65 GiB with indexing); the runner refuses the ignored expert/cache CLI options on HIP. The placement controls do not bound total runtime or system usage: monitor GPU and process memory, file cache, host reserve and cleanup independently. Use the [native protocol](PROTOCOL.md) with one request at a time; an extension of the resident prompt emits `RESUME n`. A fatal inference error ends the child even if its stdin stays open. See the [native diagnostic record](qualification/hy4-native-candidate.md) for measured results. This example is below 96K and cannot qualify Hy4 for coding.
 
 ### R9700/HIP matrix and expert check
 
