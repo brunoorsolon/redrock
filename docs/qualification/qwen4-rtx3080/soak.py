@@ -1,0 +1,797 @@
+#!/usr/bin/env python3
+"""Standalone pre-live #108 launch, stop, status and replay. See soak.md."""
+
+import argparse
+from contextlib import contextmanager, suppress
+import ctypes
+import fcntl
+import hashlib
+import json
+import mmap
+import os
+from pathlib import Path
+import resource
+import shutil
+import signal
+import socket
+import subprocess as sp
+import sys
+import threading
+import time
+
+import soak_evidence as e
+import soak_workload as w
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / 'frontend/tests'))
+from mixed_turns import bounded_connection, identity  # noqa: E402
+from owned_run import _cgroup, _fields, _group_usage, _headroom, _kb, _usage  # noqa: E402
+
+ENV = {'HOME': str(Path.home()), 'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TZ': 'UTC',
+       'CUDA_VISIBLE_DEVICES': e.GPU, 'CUDA_CACHE_DISABLE': '1', 'TMPDIR': '/nonexistent'}
+SYSTEMD_TIMEOUT = 15
+CAMPAIGN = Path.home() / '.local/share/redrock/evidence-108'
+PYTHON = [sys.executable, '-EsB', str(HERE / 'soak.py')]
+SHARD = '-00001-of-00002.gguf'
+CHECKOUT_BASE = 'd923fdf2cbe94331cca86bdafeacdfcd85a1bea8'
+RECORDED_LIBS = HERE.parent / 'qwen4-cuda-control/build.json'
+SOURCES = [HERE / name for name in ('soak.py', 'soak_evidence.py', 'soak_workload.py')] + [
+    HERE.parent / 'comparison-tool-continuation.json', RECORDED_LIBS,
+    ROOT / 'frontend/tests/mixed_turns.py', ROOT / 'frontend/tests/owned_run.py', HERE / 'memory-check/ram.c']
+
+
+def command(argv, *, timeout=SYSTEMD_TIMEOUT, env=None):
+    return sp.check_output(argv, timeout=timeout, text=True, env=env).strip()
+
+
+def git(*args):
+    return command(['/usr/bin/git', '-C', str(ROOT), *args])
+
+
+def host():
+    return {'name': os.uname().nodename, 'kernel': os.uname().release, 'arch': os.uname().machine,
+            'boot': e.EPOCH.read_text().strip(), 'python': sys.version.split()[0]}
+
+
+def sources():
+    return {str(p.relative_to(ROOT)): e.sha_file(p) for p in SOURCES}
+
+
+def inputs():
+    pins = {k: (Path(p).expanduser(), sha) for k, (p, sha) in e.PIN.items()}
+    pins['ngram'] = (pins['model'][0].with_name(pins['model'][0].name.replace(SHARD, '-00002-of-00002.gguf')), e.TABLE)
+    libraries = e.read_json(RECORDED_LIBS.read_bytes())['host_libraries']
+    pins.update({k: (Path(v['path']), v['sha256']) for k, v in libraries.items()})
+    pins['libzstd.so.1'] = (Path('/usr/lib/libzstd.so.1'),
+                           'a93dbe27817aef15efc5c75599234174a77b1897b1ecd60500cd5f205c54232e')
+    return {role: dict(e.file_record(path), sha256=sha) for role, (path, sha) in pins.items()}
+
+
+def freeze():
+    e.need(not git('status', '--porcelain', '--untracked-files=normal'), 'freeze needs a clean executable head')
+    git('merge-base', '--is-ancestor', CHECKOUT_BASE, 'HEAD')
+    pins = inputs()
+    plan = {'schema': 1, 'mode': 'live', 'head': git('rev-parse', 'HEAD'), 'source': sources(), 'host': host(),
+            'device': e.DEVICE, 'gpu': e.GPU, 'limits': e.limits(), 'environment': ENV, 'inputs': pins,
+            'command': e.command(pins), 'ram_command': e.ram_command(pins)}
+    e.validate_plan(plan)
+    return plan
+
+
+def direct_hash(path, size, deadline, check):
+    # The 56 GB of pins must not fill the 44 GiB experiment cgroup with newly charged file cache.
+    sha = hashlib.sha256()
+    align = os.sysconf('SC_PAGE_SIZE')
+    bulk = size - size % align
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECT)
+    try:
+        with mmap.mmap(-1, e.MIB) as buffer:
+            with memoryview(buffer) as data:
+                for offset in range(0, bulk, len(data)):
+                    check()
+                    e.need(time.monotonic() < deadline, 'pin verification deadline')
+                    want = min(len(data), bulk - offset)
+                    got = os.preadv(fd, [data[:want]], offset)
+                    e.need(got == want, 'short direct read while verifying pin')
+                    sha.update(data[:got])
+    finally:
+        os.close(fd)
+    with open(path, 'rb', buffering=0) as stream:
+        stream.seek(bulk)
+        tail = stream.read(align)
+    e.need(len(tail) == size - bulk, 'pin size changed')
+    sha.update(tail)
+    return sha.hexdigest()
+
+
+def verify_pins(plan, check):
+    deadline = time.monotonic() + e.HASH_TIME
+    pins = plan['inputs']
+    e.need(pins == inputs(), 'input inode/size/time changed since freeze')
+    for role, item in pins.items():
+        path = item['path']
+        check()
+        actual = (direct_hash(path, item['size'], deadline, check) if role in ('model', 'ngram')
+                  else e.sha_file(path, deadline))
+        e.need(actual == item['sha256'], f'content pin mismatch: {role}')
+    allowed = {p['path'] for role, p in pins.items() if role not in ('model', 'ngram')}
+    for role in ('engine', 'adapter', 'ram'):
+        result = command(['/usr/bin/ldd', pins[role]['path']], env=ENV)
+        for line in result.splitlines():
+            line = line.strip()
+            if line.startswith('linux-vdso.so.1 '):
+                continue
+            resolved = line.split(' => ')[-1].split(' (0x')[0]
+            e.need(resolved.startswith('/') and str(Path(resolved).resolve(strict=True)) in allowed,
+                   f'unpinned loaded dependency: {line}')
+    e.need(pins == inputs(), 'input identity changed during verification')
+
+
+def pmon_used(index, output):
+    clients = []
+    seen = False
+    for line in output.splitlines():
+        if line.startswith('#') or not line.strip():
+            continue
+        seen = True
+        fields = line.split()
+        e.need(len(fields) >= 5 and int(fields[0]) == index, 'malformed GPU client sample')
+        if fields[1] == '-':
+            e.need(not clients and all(v == '-' for v in fields[1:]), 'mixed empty GPU client row')
+            continue
+        pid, kind, sm = int(fields[1]), fields[2], fields[3]
+        e.need(sm == '-' or sm.isdecimal(), 'invalid GPU client utilization')
+        clients.append({'pid': pid, 'type': kind, 'sm': None if sm == '-' else int(sm)})
+    e.need(seen, 'missing GPU client telemetry')
+    return clients
+
+
+def watchdog_ready():
+    addr = os.environ.get('NOTIFY_SOCKET')
+    e.need(addr, 'systemd watchdog socket missing')
+    if addr[0] == '@':
+        addr = '\0' + addr[1:]
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(.1)
+        sock.sendto(b'WATCHDOG=1', addr)
+
+
+def device():
+    query = 'index,uuid,name,compute_cap,memory.total,driver_version,memory.used,utilization.gpu'
+    values = command(['/usr/bin/nvidia-smi', '-i', e.GPU, '--query-gpu=' + query,
+                      '--format=csv,noheader,nounits'], timeout=.55, env=ENV).split(', ')
+    index, uuid, name, cap, total, driver, used, util = values
+    output = command(['/usr/bin/nvidia-smi', 'pmon', '-i', index, '-c', '1', '-s', 'um'], timeout=.55, env=ENV)
+    return {'uuid': uuid, 'identity': [name, cap, total, driver], 'used_bytes': int(used) * e.MIB,
+            'util': int(util), 'clients': pmon_used(int(index), output)}
+
+
+def pidexe(pid):
+    return {**identity(pid), 'exe': os.readlink(f'/proc/{pid}/exe')}
+
+
+def safe_signal(proc, sig):
+    with suppress(ProcessLookupError, FileNotFoundError):
+        fd = os.pidfd_open(proc['pid'])
+        try:
+            current = identity(proc['pid'])
+            if current['start_ticks'] == proc['start_ticks'] and current['ppid'] == proc['ppid']:
+                signal.pidfd_send_signal(fd, sig)
+                return True
+        finally:
+            os.close(fd)
+    return False
+
+
+def sandbox_exec(argv):
+    """The trusted adapter and ram.c can write inherited logs/pipes, not create scratch files."""
+    # x86_64 Landlock ABI >= 3, including truncate; verify before any heavy command.
+    e.need(os.uname().machine == 'x86_64', 'Landlock syscall ABI unverified')
+    libc = ctypes.CDLL(None, use_errno=True)
+    e.need(libc.syscall(444, 0, 0, 1) >= 3, 'Landlock ABI with truncate protection unavailable')
+    bits = sum(1 << bit for bit in (1, 4, 5, *range(6, 13), 13, 14))
+    attr = ctypes.c_uint64(bits)
+    fd = libc.syscall(444, ctypes.byref(attr), ctypes.sizeof(attr), 0)
+    e.need(fd >= 0, f'Landlock create failed: {ctypes.get_errno()}')
+    try:
+        e.need(libc.prctl(38, 1, 0, 0, 0) == 0 and libc.syscall(446, fd, 0) == 0,
+               f'Landlock write restriction failed: {ctypes.get_errno()}')
+    finally:
+        os.close(fd)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (e.FILE_BYTES, e.FILE_BYTES))
+    os.execve(argv[0], argv, ENV)
+
+
+class Stop(ValueError):
+    pass
+
+
+class Job:
+    def __init__(self, path, plan, trace, start):
+        self.path, self.plan, self.trace, self.start = path, plan, trace, start
+        self.group = _cgroup(os.getpid())
+        e.need(self.group.name == unit(path) and self.group != Path('/sys/fs/cgroup'), 'not in its delegated service')
+        self.lock = threading.RLock()
+        self.phase = None
+        self.pair = None
+        self.proc = None
+        self.incomplete = False
+        self.stop_event = threading.Event()
+        self.error, self.sample, self.last_sample = None, None, None
+        self.boottime_delta = time.clock_gettime_ns(time.CLOCK_BOOTTIME) - time.monotonic_ns()
+        self.boot = threading.Thread(target=self.monitor, daemon=True)
+        self.targets = []
+        self.log = None
+        self.log_offset = 0
+
+    def emit(self, event, **fields):
+        with self.lock:
+            return self.trace.emit(event, phase=self.phase, **fields)
+
+    def stage(self, name):
+        self.check(ignore_stop=name in ('closing', 'finish'))
+        with self.lock:
+            self.phase = name
+            return self.emit('phase')
+
+    def get_sample(self):
+        began = time.monotonic_ns()
+        # During warmup/window/reply the exact pair must stay present and in this unit.
+        with self.lock:
+            pair, phase, proc = self.pair, self.phase, self.proc
+        processes = []
+        owned = []
+        if proc is not None and proc.poll() is None:
+            owned.append(proc.pid)
+            if pair and phase in ('warmup', 'window', 'first-reply'):
+                for target in pair.values():
+                    e.need(pidexe(target['pid']) == target and _cgroup(target['pid']) == self.group,
+                           'adapter/engine identity or scope changed')
+                    base = {k: v for k, v in target.items() if k != 'exe'}
+                    item = _usage(base)
+                    item['identity'] = target
+                    processes.append(item)
+                    owned.append(target['pid'])
+            else:
+                # During launch/RAM/cleanup, collect current children in this exact batch cgroup.
+                for entry in (self.group / 'cgroup.procs').read_text().split():
+                    pid = int(entry)
+                    if pid in (os.getpid(), threading.get_native_id()):
+                        continue
+                    with suppress(ProcessLookupError, FileNotFoundError):
+                        item = _usage(identity(pid))
+                        processes.append(item)
+                        owned.append(pid)
+        group = _group_usage(self.group)
+        group['controls'] = {name: int((self.group / name).read_text())
+                             for name in ('memory.max', 'memory.swap.max', 'pids.max')}
+        group['anon_bytes'] = int(dict(line.split() for line in
+                                       (self.group / 'memory.stat').read_text().splitlines())['anon'])
+        meminfo = _fields(Path('/proc/meminfo'))
+        sample = dict(begin_ns=began, device=device(), **_headroom(self.path), processes=processes,
+                      group=group, owned=sorted(set(owned)), host_swap_bytes=_kb(meminfo, 'SwapTotal')
+                      - _kb(meminfo, 'SwapFree'))
+        sample['end_ns'] = time.monotonic_ns()
+        sample['boottime_delta_ns'] = time.clock_gettime_ns(time.CLOCK_BOOTTIME) - time.monotonic_ns()
+        return phase, sample
+
+    def monitor(self):
+        while not self.stop_event.is_set():
+            began = time.monotonic()
+            try:
+                phase, sample = self.get_sample()
+                with self.lock:
+                    # No sample collected across a phase is evidence for either phase.
+                    if self.phase != phase:
+                        continue
+                    self.sample = sample
+                    self.emit('sample', sample=sample)
+                    if (sample['end_ns'] - (self.last_sample or self.start)) > e.GAP * e.NS:
+                        raise Stop('telemetry-gap')
+                    if abs(sample['boottime_delta_ns'] - self.boottime_delta) >= .1*e.NS:
+                        raise Stop('host-suspended')
+                    self.last_sample = sample['begin_ns']
+                    if (self.path / 'stop').exists() and phase not in ('abort', 'closing', 'finish'):
+                        if self.proc is not None and self.proc.poll() is None:
+                            self.emergency_kill()
+                    failure = e.guard(sample, sample['owned'], quiet=phase in ('quiet', 'verify'))
+                    if failure:
+                        raise Stop(failure)
+                    watchdog_ready()
+            except Exception as error:
+                with self.lock:
+                    self.error = str(error) if isinstance(error, Stop) else 'telemetry-missing'
+                    self.emit('guard-error', reason=self.error, detail=str(error))
+                    # Immediate kill only of the experiment's own pair (unit wall limit is independent).
+                    self.emergency_kill()
+                return
+            self.stop_event.wait(max(0, e.INTERVAL - (time.monotonic() - began)))
+
+    def emergency_kill(self):
+        for target in reversed(self.targets):
+            with suppress(ValueError, OSError):
+                safe_signal(target, signal.SIGKILL)
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.kill()  # subprocess owns this direct child and hasn't reaped it
+
+    def stage_abort(self):
+        with self.lock:
+            self.phase = 'abort'
+            self.emit('phase')
+
+    def check(self, ignore_stop=False):
+        if self.error:
+            raise Stop(self.error)
+        if self.last_sample and time.monotonic_ns() - self.last_sample > e.GAP * e.NS:
+            raise Stop('telemetry-gap')
+        if not ignore_stop and (self.path / 'stop').exists():
+            raise Stop('stopped')
+        if time.monotonic_ns() - self.start >= (e.BATCH - e.CLEAN) * e.NS:
+            raise Stop('time-limit')
+
+    def witness(self, since, *, timeout=e.GAP, ignore_stop=False):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            self.check(ignore_stop=ignore_stop)
+            with self.lock:
+                if self.sample and self.sample['begin_ns'] > since:
+                    return self.sample
+            time.sleep(.025)
+        raise Stop('missing-witness')
+
+    def launch(self, role, output):
+        self.check(ignore_stop=self.phase == 'closing')
+        with self.lock:
+            self.proc = sp.Popen([*PYTHON, '_exec', str(self.path), role],
+                                 stdin=sp.DEVNULL, stdout=output, stderr=sp.STDOUT, env=ENV)
+            return self.proc
+
+    def ram(self):
+        e.need(self.plan['inputs'] == inputs(), 'file identity changed before RAM check')
+        cmd = self.plan['ram_command']
+        proc = self.launch('ram_command', sp.PIPE)
+        try:
+            out, _ = proc.communicate(timeout=e.RAM_TIME)
+            out = out.decode('utf-8', 'replace')
+        except sp.TimeoutExpired:
+            proc.kill()
+            out, _ = proc.communicate(timeout=e.CLEAN)
+            self.emit('ram', command=cmd, output=out.decode('utf-8', 'replace'), returncode=proc.returncode,
+                      incomplete=True)
+            raise Stop('ram-timeout') from None
+        finally:
+            if proc.poll() is not None:
+                with self.lock:
+                    self.proc = None
+        self.emit('ram', command=cmd, output=out, returncode=proc.returncode)
+        if not e.integrity(out, proc.returncode):
+            raise Stop('integrity')
+        self.check(ignore_stop=self.phase == 'closing')
+
+    def http(self, path, body, mode, *, timeout=e.REQUEST):
+        started = time.monotonic_ns()
+        lines, data, disconnect, status = [], None, None, None
+        with bounded_connection(e.PORT, timeout) as conn:
+            conn.request('GET' if body is None else 'POST', path, None if body is None else json.dumps(body),
+                         {'Content-Type': 'application/json'})
+            with conn.getresponse() as res:
+                status = res.status
+                if body is not None and body.get('stream') and status == 200:
+                    e.need(res.getheader('Content-Type', '').startswith('text/event-stream'), 'SSE content type missing')
+                    size = 0
+                    while raw := res.readline(2*e.MIB):
+                        self.check()
+                        size += len(raw)
+                        e.need(size < 2*e.MIB and raw.endswith(b'\n'), 'oversize or truncated SSE')
+                        lines.append((time.monotonic_ns(), raw.decode()))
+                        if raw.startswith(b'data: {') and w.stop_point(mode, json.loads(raw[6:])):
+                            disconnect = time.monotonic_ns()
+                            # Closing a partially read HTTPResponse is not sufficient with a kept-alive connection.
+                            if conn.sock is not None:
+                                conn.sock.shutdown(socket.SHUT_RDWR)
+                            break
+                else:
+                    raw = res.read(2*e.MIB)
+                    e.need(len(raw) < 2*e.MIB, 'oversize HTTP response')
+                    data = json.loads(raw)
+        return {'http_start_ns': started, 'http_end_ns': time.monotonic_ns(), 'status': status,
+                'lines': lines, 'response': data, 'disconnect_ns': disconnect}
+
+    def connect(self, log_name):
+        e.need(self.plan['inputs'] == inputs(), 'file identity changed before server launch')
+        # Catch a pre-existing endpoint; socket inode ownership is checked again after readiness.
+        with socket.socket() as test:
+            test.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            test.bind(('127.0.0.1', e.PORT))
+        self.log = self.path / log_name
+        with self.log.open('xb') as log:
+            proc = self.launch('command', log)
+        self.log_offset = 0
+        deadline = time.monotonic() + e.STARTUP
+        while time.monotonic() < deadline:
+            self.check()
+            e.need(proc.poll() is None, 'adapter exited before HTTP readiness')
+            children = Path(f'/proc/{proc.pid}/task/{proc.pid}/children').read_text().split()
+            if len(children) == 1:
+                pair = {'adapter': pidexe(proc.pid), 'engine': pidexe(int(children[0]))}
+                with self.lock:
+                    self.targets = list(pair.values())
+                if listen_owned(proc.pid):
+                    try:
+                        health = self.http('/health', None, 'prepare', timeout=1)
+                    except (OSError, ValueError):
+                        time.sleep(.1)
+                        continue
+                    if health['status'] == 200 and health['response']['status'] == 'ok':
+                        props = self.http('/props', None, 'prepare', timeout=2)
+                        e.need(props['status'] == 200 and w.CONTEXT == props['response']['default_generation_settings']['n_ctx']
+                               and hashlib.sha256(props['response']['chat_template'].encode()).hexdigest()
+                               == w.TEMPLATE, 'wrong serving properties')
+                        for role, ident in pair.items():
+                            e.need(ident['exe'] == self.plan['inputs'][role]['path'] and _cgroup(ident['pid']) == self.group,
+                                   'live pair does not match pin or scope')
+                        verify_mappings(pair, self.plan['inputs'])
+                        with self.lock:
+                            self.pair = pair
+                            self.emit('ready', pair=pair, command=self.plan['command'], props=props['response'])
+                        return
+            else:
+                e.need(not children, 'unexpected extra engine children')
+            time.sleep(.1)
+        raise Stop('startup-timeout')
+
+    def workload(self, generator):
+        spec, body = next(generator)
+        while True:
+            self.check()
+            pair = self.pair
+            e.need({role: pidexe(ident['pid']) for role, ident in pair.items()} == pair
+                   and listen_owned(pair['adapter']['pid']), 'request endpoint lost its owned pair')
+            offset = self.log_offset
+            self.emit('request', pair=pair, spec=spec)
+            try:
+                result = self.http(spec['path'], body, spec['mode'], timeout=w.deadline(spec['mode']))
+            except Exception as error:
+                self.emit('http-error', spec=spec, detail=str(error))
+                raise
+            deadline = time.monotonic() + e.CLEAN if spec['mode'] not in ('prepare', 'refusal') else 0
+            while True:
+                self.check()
+                with self.log.open('rb') as raw:
+                    raw.seek(offset)
+                    data = raw.read(2*e.MIB)
+                e.need(len(data) < 2*e.MIB, 'unbounded per-turn adapter log')
+                complete = data.rsplit(b'\n', 1)[0] + b'\n' if b'\n' in data else b''
+                log = complete.decode('utf-8', 'replace')
+                if w.native(log) or time.monotonic() >= deadline:
+                    break
+                time.sleep(.025)
+            self.log_offset += len(complete)
+            result.update(native=log, native_observed_ns=time.monotonic_ns(), log_byte_range=[offset, self.log_offset])
+            e.need({role: pidexe(ident['pid']) for role, ident in pair.items()} == pair, 'live pair changed during turn')
+            self.emit('result', pair=pair, spec=spec, raw=result)
+            try:
+                spec, body = generator.send(result)
+            except StopIteration as end:
+                return end.value
+
+    def cleanup(self, baseline, *, fault=False, abort=False):
+        begin = time.monotonic_ns()
+        pair, proc = self.pair, self.proc
+        known = [p['pid'] for p in self.targets]
+        if fault:
+            e.need(pair and safe_signal(pair['engine'], signal.SIGKILL), 'could not inject owned engine failure')
+            self.emit('fault', signal='SIGKILL', target=pair['engine'])
+        if proc is not None and proc.poll() is None:
+            if abort:
+                self.emergency_kill()
+            else:
+                proc.terminate()
+            try:
+                proc.wait(timeout=e.CLEAN/2)
+            except sp.TimeoutExpired:
+                self.emergency_kill()
+                proc.wait(timeout=e.CLEAN/4)
+                raise Stop('unclean-teardown') from None
+            e.need(abort or fault or proc.returncode == 0, 'adapter did not exit cleanly')
+        with self.lock:
+            self.proc = None
+            self.pair = None
+        deadline = begin + e.CLEAN * e.NS
+        while time.monotonic_ns() < deadline:
+            left = [int(p) for p in (self.group / 'cgroup.procs').read_text().split() if int(p) != os.getpid()]
+            if not left:
+                # A monitor's short nvidia-smi helpers may share the cgroup; see a new full sample as well.
+                sample = self.witness(time.monotonic_ns(), ignore_stop=True)
+                owned_gpu = [p['pid'] for p in sample['device']['clients'] if p['pid'] in known]
+                if not owned_gpu and e.match_baseline(baseline, sample):
+                    self.emit('cleanup', owned_left=left, device_owned_left=owned_gpu, known=known,
+                              returncode=proc.returncode if proc is not None else None, sample=sample,
+                              seconds=(time.monotonic_ns() - begin)/e.NS)
+                    self.targets = []
+                    return
+            time.sleep(.025)
+        self.incomplete = True
+        raise Stop('unclean-teardown')
+
+
+def listen_owned(pid):
+    address = f'0100007F:{e.PORT:04X}'
+    lines = [line.split() for line in Path('/proc/net/tcp').read_text().splitlines()[1:]]
+    inodes = [line[9] for line in lines if line[1] == address and line[3] == '0A']
+    if len(inodes) != 1:
+        return False
+    for entry in Path(f'/proc/{pid}/fd').iterdir():
+        with suppress(FileNotFoundError):
+            if os.readlink(entry) == f'socket:[{inodes[0]}]':
+                return True
+    return False
+
+
+def verify_mappings(pair, pins):
+    allowed = {p['path'] for p in pins.values()}
+    mapped = set()
+    for proc in pair.values():
+        for line in Path(f'/proc/{proc["pid"]}/maps').read_text().splitlines():
+            parts = line.split(maxsplit=5)
+            if 'x' in parts[1] and len(parts) == 6 and parts[-1].startswith('/'):
+                e.need(str(Path(parts[-1]).resolve(strict=True)) in allowed, f'unpinned mapped executable: {parts[-1]}')
+            if len(parts) == 6 and parts[-1].startswith('/'):
+                mapped.add(parts[-1])
+    e.need(all(pins[role]['path'] in mapped for role in ('engine', 'adapter', 'model', 'ngram')),
+           'pair did not map pinned model/table and executables')
+
+
+def run_job(job):
+    baseline = None
+    checkpoints = []
+    opening = False
+    reason = None
+    clean = False
+    try:
+        start = job.stage('quiet')
+        job.boot.start()
+        first = job.witness(start)
+        last = first
+        low = high = first['device']['used_bytes']
+        while last['begin_ns'] - first['begin_ns'] < e.QUIET*e.NS:
+            last = job.witness(last['begin_ns'])
+            used = last['device']['used_bytes']
+            low, high = min(low, used), max(high, used)
+            if high - low > e.DEVICE_BASELINE:
+                raise Stop('contended')
+        baseline = last
+        job.emit('baseline', sample=baseline)
+        job.stage('verify')
+        verify_pins(job.plan, job.check)
+        job.emit('pins', inputs=job.plan['inputs'])
+        job.stage('opening')
+        job.ram()
+        opening = True
+        job.stage('launch')
+        job.connect('soak.log')
+        job.stage('warmup')
+        warmup = time.monotonic_ns()
+        job.workload(w.cycle(0))
+        e.need(time.monotonic_ns() - warmup <= e.CYCLE_LIMIT*e.NS, 'warmup limit')
+        job.stage('window')
+        boundary = job.emit('window-start')
+        n = 0
+        while True:
+            n += 1
+            began = job.emit('cycle-start', cycle=n, pair=job.pair)
+            occupancy = job.workload(w.cycle(n))
+            idle = time.monotonic_ns()
+            sample = job.witness(max(idle, began + e.CADENCE*e.NS), timeout=e.CADENCE+e.GAP)
+            e.need(time.monotonic_ns() - began <= e.CYCLE_LIMIT*e.NS, 'cycle timeout')
+            checkpoints.append((occupancy, sample))
+            e.window_growth(checkpoints)
+            end = job.emit('cycle-end', cycle=n, pair=job.pair, occupancy=occupancy, idle_since_ns=idle, sample=sample)
+            if end - boundary >= e.WINDOW*e.NS and n >= e.CYCLES:
+                break
+        job.witness(end)
+        job.emit('window-seal', cycles=n, pair=job.pair, boundary_ns=boundary)
+        job.stage('fault')
+        job.cleanup(baseline, fault=True)
+        job.stage('restart')
+        job.connect('restart.log')
+        job.stage('first-reply')
+        job.workload(w.first_reply())
+        job.stage('restart-cleanup')
+        job.cleanup(baseline)
+        clean = True
+    except Exception as error:
+        reason = (str(error) if isinstance(error, Stop) else
+                  'stopped' if (job.path / 'stop').exists() else 'workload-or-admission')
+        job.emit('failure', reason=reason, detail=str(error))
+        job.emergency_kill()
+        if job.phase in ('quiet', 'verify') and not opening and job.proc is None:
+            clean = True  # refused before any experimental process was launched
+        elif not job.error and baseline is not None:
+            job.stage_abort()
+            try:
+                job.cleanup(baseline, abort=True)
+                clean = not job.incomplete
+            except Exception as cleanup_error:
+                job.emit('failure', reason='cleanup-unconfirmed', detail=str(cleanup_error))
+    finally:
+        if opening and clean:
+            try:
+                job.stage('closing')
+                job.ram()
+            except Exception as error:
+                clean = False
+                reason = 'closing-integrity'
+                job.emit('failure', reason=reason, detail=str(error))
+        if clean and not job.error:
+            job.stage('finish')
+        job.stop_event.set()
+        if job.boot.ident is not None:
+            job.boot.join(e.GAP)
+        e.need(not job.boot.is_alive(), 'monitor did not stop; reservation remains charged')
+    return reason, clean
+
+
+def unit(directory):
+    return e.UNIT_PREFIX + directory.name + '.service'
+
+
+def private_directory(path):
+    path.mkdir(mode=0o700, exist_ok=True)
+    st = path.lstat()
+    e.need(path == path.resolve() and st.st_uid == os.getuid() and st.st_mode & 0o777 == 0o700
+           and path.is_dir() and not path.is_relative_to(ROOT), 'use a private directory outside the checkout')
+    return path
+
+
+def footprint(root):
+    dirs = []
+    allocated = 0
+    for item in root.iterdir():
+        if item.name == 'lock' and item.is_file() and not item.is_symlink():
+            continue
+        e.need(item.is_dir() and not item.is_symlink() and item.name.isdecimal(), 'foreign file in campaign directory')
+        used = item.stat().st_blocks * 512
+        for record in item.iterdir():
+            st = record.lstat()
+            e.need(record.name in e.FILES and record.is_file() and not record.is_symlink()
+                   and st.st_nlink == 1 and st.st_size <= e.FILE_BYTES, 'unexpected retained evidence file')
+            used += max(st.st_size, st.st_blocks * 512)
+        e.need(used <= e.SLOT_BYTES, 'attempt allocation exceeds its bound')
+        allocated += used
+        dirs.append(item)
+    return sorted(dirs), allocated
+
+
+@contextmanager
+def locked(root):
+    with (root / 'lock').open('ab') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def submit(root, plan_path, approved, margin):
+    e.need(root == CAMPAIGN, f'use the single cumulative campaign root: {CAMPAIGN}')
+    root = private_directory(root)
+    with locked(root):
+        dirs, used = footprint(root)
+        e.need(len(dirs) < e.SLOTS and used + e.SLOT_BYTES <= e.RETAIN, 'no bounded record slot remains')
+        path = root / f'{len(dirs)+1:03d}'
+        path.mkdir(mode=0o700)
+        trace = e.Trace(path / 'trace.jsonl')
+        submitted = False
+        try:
+            e.need(plan_path.stat().st_size <= e.MIB, 'oversize run plan')
+            plan = e.read_json(plan_path.read_bytes())
+            e.atomic(path / 'plan.json', plan)
+            trace.emit('reservation', attempt=path.name, plan=w.digest(plan), seconds=e.BATCH, boot=e.EPOCH.read_text().strip())
+            e.validate_plan(plan)
+            e.need(approved == w.digest(plan) and margin == e.VRAM_MARGIN_MIB and plan == freeze(),
+                   'exact plan/head or reviewed GPU stopping margin not authorized')
+            for old in dirs:
+                state = command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '--value', unit(old)])
+                e.need(state in ('inactive', 'failed'), 'previous batch service is still active or unknown')
+            e.check_budget(sum(e.account(d) for d in dirs), len(dirs), used)
+            submitted = True
+            command(['/usr/bin/systemd-run', '--user', '--no-block', '--quiet', f'--unit={unit(path)}',
+                     '-p', 'UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT',
+                     '-p', 'Type=exec', '-p', f'RuntimeMaxSec={e.BATCH-e.CLEAN}', '-p', f'TimeoutStopSec={e.CLEAN}',
+                     '-p', 'KillMode=control-group', '-p', 'Restart=no', '-p', 'OOMPolicy=kill',
+                     '-p', 'WatchdogSec=3s', '-p', 'WatchdogSignal=SIGKILL', '-p', 'TimeoutAbortSec=2s',
+                     '-p', 'NotifyAccess=main', '-p', 'LimitCORE=0',
+                     '-p', f'MemoryMax={e.RAM_CAP}', '-p', 'MemorySwapMax=0', '-p', 'TasksMax=256',
+                     '-p', 'StandardOutput=null', '-p', 'StandardError=null',
+                     *PYTHON, '_job', str(path), approved])
+        except Exception as error:
+            # Refusals before submission have no worker; after an ambiguous submit preserve reservation.
+            if submitted:
+                raise
+            if not trace.index:
+                trace.emit('reservation', attempt=path.name, plan=None, seconds=e.BATCH, boot=e.EPOCH.read_text().strip())
+            trace.emit('refused', detail=str(error))
+            trace.emit('end', started_ns=None, clean=True, failure='refused')
+            e.atomic(path / 'receipt.json', {'hash': trace.tail, 'seq': trace.index-1})
+            raise
+    return path
+
+
+def worker(path, approved):
+    e.need(path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path), 'invalid worker scope')
+    plan = e.read_json((path / 'plan.json').read_bytes())
+    trace = e.Trace(path / 'trace.jsonl')
+    reserve, = e.rows(trace.path)
+    e.need(reserve['event'] == 'reservation' and approved == reserve['plan'] == w.digest(plan)
+           and reserve['boot'] == e.EPOCH.read_text().strip() and plan == freeze()
+           and time.monotonic_ns() - reserve['ns'] < 10*e.NS, 'stale reservation or altered executable')
+    trace.index, trace.tail, trace.size = 1, reserve['hash'], trace.path.stat().st_size
+    started = trace.emit('start', boot=reserve['boot'], utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()))
+    e.need(int(os.environ.get('WATCHDOG_USEC', '0')) == 3_000_000, 'independent sampling watchdog is not active')
+    job = Job(path, plan, trace, started)
+    reason, clean = run_job(job)
+    logs = {name: e.sha_file(path / name) for name in ('soak.log', 'restart.log') if (path / name).exists()}
+    trace.emit('end', phase=job.phase, started_ns=started, clean=clean, failure=reason, logs=logs)
+    e.atomic(path / 'receipt.json', {'hash': trace.tail, 'seq': trace.index-1})
+    return int(bool(reason) or not clean)
+
+
+def main():
+    args = sys.argv[1:]
+    if args[0:1] == ['_exec']:
+        path, role = Path(args[1]), args[2]
+        e.need(path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path)
+               and role in ('command', 'ram_command'), 'refusing non-campaign executable')
+        plan = e.read_json((path / 'plan.json').read_bytes())
+        e.validate_plan(plan)
+        reserve = next(e.rows(path / 'trace.jsonl'))
+        e.need(reserve['event'] == 'reservation' and reserve['plan'] == w.digest(plan)
+               and reserve['boot'] == e.EPOCH.read_text().strip() and not (path / 'receipt.json').exists(),
+               'missing intact active reservation')
+        sandbox_exec(plan[role])
+    if args[0:1] == ['_job']:
+        return worker(Path(args[1]), args[2])
+    parser = argparse.ArgumentParser(description=__doc__)
+    subs = parser.add_subparsers(dest='operation', required=True)
+    freeze_parser = subs.add_parser('freeze', help='stat-only candidate and workload manifest')
+    freeze_parser.add_argument('plan', type=Path)
+    launch = subs.add_parser('launch', help='submit exactly one independently authorized batch')
+    launch.add_argument('root', type=Path)
+    launch.add_argument('plan', type=Path)
+    launch.add_argument('--approve-plan', required=True)
+    launch.add_argument('--verified-vram-margin-mib', required=True, type=int)
+    for name in ('status', 'stop', 'replay'):
+        subs.add_parser(name).add_argument('attempt', type=Path)
+    arg = parser.parse_args(args)
+    if arg.operation != 'replay':
+        signal.alarm(105)  # interrupted submission leaves an unsealed, non-retryable reservation
+    if arg.operation == 'freeze':
+        plan = freeze()
+        e.atomic(arg.plan, plan)
+        print(w.digest(plan))
+    elif arg.operation == 'launch':
+        print(submit(arg.root.absolute(), arg.plan, arg.approve_plan, arg.verified_vram_margin_mib))
+    elif arg.operation == 'status':
+        print(command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '-p', 'SubState',
+                       '-p', 'Result', unit(arg.attempt)]))
+        print('sealed' if (arg.attempt / 'receipt.json').exists() else 'unsealed')
+    elif arg.operation == 'stop':
+        e.need(arg.attempt.absolute().parent == CAMPAIGN and arg.attempt.is_dir()
+               and arg.attempt.name.isdecimal() and not arg.attempt.is_symlink(), 'invalid attempt')
+        if not (arg.attempt / 'stop').exists():
+            e.atomic(arg.attempt / 'stop', {'requested_ns': time.monotonic_ns()})
+    else:
+        plan_path = arg.attempt / 'plan.json'
+        if plan_path.is_file():
+            plan = e.read_json(plan_path.read_bytes())
+            e.need(plan.get('source') == sources(), 'use the exact executable evidence revision for replay')
+        result = e.replay(arg.attempt)
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return int(not result['trusted'])
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError, sp.SubprocessError) as error:
+        sys.exit(str(error))

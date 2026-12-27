@@ -1,0 +1,514 @@
+"""#108 frozen envelope, durable ledger, deterministic evidence verdict."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import time
+
+from soak_workload import CONTEXT, TEMPLATE, cycle, deadline, digest, first_reply, native, need, text
+
+GIB = 1024**3
+MIB = 1024**2
+NS = 10**9
+GPU = 'GPU-81c383ac-6537-0a43-cf95-47a50b07d46c'
+DEVICE = ['NVIDIA GeForce RTX 3080', '8.6', '20480', '620.85.02']
+# 1 GiB between the watchdog and ceiling, conditional on owner review of transients.
+VRAM_TRIP = 18 * GIB
+VRAM_MARGIN_MIB = 1024
+RAM_CAP = 44 * GIB
+RAM_TRIP = 42 * GIB
+AVAILABLE_TRIP = 9 * GIB
+DEVICE_BASELINE = 64 * MIB
+HOST_BASELINE = 2 * GIB
+WINDOW = 7200
+CYCLES = 10
+INTERVAL = .5
+GAP = 2
+QUIET = 10
+REQUEST = 120
+CADENCE = 60
+CYCLE_LIMIT = 240
+GROWTH = {'fds': 8, 'threads': 8, 'private_bytes': 512*MIB, 'rss_bytes': GIB,
+          'mapped_file_shmem_rss_bytes': GIB}
+STARTUP = 120
+RAM_TIME = 120
+HASH_TIME = 480
+CLEAN = 20
+BATCH = 9600
+TOTAL = 14400
+FILE_BYTES = 192 * MIB
+SLOTS = 8
+RETAIN = 10 * GIB
+# Each attempt has at most six fixed files and one directory. Keep a filesystem margin.
+SLOT_BYTES = 1280 * MIB - MIB
+FILES = {'plan.json', 'trace.jsonl', 'receipt.json', 'soak.log', 'restart.log', 'stop'}
+PORT = 41680
+UNIT_PREFIX = 'redrock-108-'
+EPOCH = Path('/proc/sys/kernel/random/boot_id')
+PIN = {
+    'engine': ('~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4',
+               '93c482d25525ee5a8136abcbbbb0c07f0327803fb1ed9bdc41fa9dc6f417b949'),
+    'adapter': ('~/redrock-candidates/qwen4-adapter-4152f98/build/unbiased-strata',
+                '0588c447d71cfc5775fe0f421c9daf968f9f5fa6e02fbee2eee737c77e46ae9a'),
+    'model': ('~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@'
+              '5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf',
+              '6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033'),
+    'ram': ('~/.local/share/redrock/evidence-87.lpf4vx/ram',
+            'd52d0aa721f6cd8b888396c537daff3da87e49f8ab02267ab1b0ccdd20d80ca3'),
+}
+TABLE = '7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49'
+RAM_RESULT = re.compile(r'ram: 40 passes of 14\.0 GiB on the CPU, 8 threads, \d+ s, (\d+) wrong blocks\n')
+RECOVERABLE = {'contended', 'headroom', 'stopped'}
+
+
+def limits():
+    return {key: globals()[key] for key in ('WINDOW', 'CYCLES', 'CYCLE_LIMIT', 'STARTUP', 'RAM_TIME', 'HASH_TIME',
+            'INTERVAL', 'GAP', 'QUIET', 'REQUEST', 'CADENCE', 'GROWTH', 'CLEAN', 'BATCH', 'TOTAL', 'RETAIN',
+            'SLOTS', 'FILE_BYTES',
+            'SLOT_BYTES', 'VRAM_TRIP', 'VRAM_MARGIN_MIB', 'RAM_CAP', 'RAM_TRIP', 'AVAILABLE_TRIP',
+            'DEVICE_BASELINE', 'HOST_BASELINE')}
+
+
+def strict_dict(pairs):
+    out = {}
+    for key, value in pairs:
+        need(key not in out, f'duplicate JSON key {key}')
+        out[key] = value
+    return out
+
+
+def read_json(data):
+    return json.loads(data, object_pairs_hook=strict_dict,
+                      parse_constant=lambda value: need(False, f'non-finite JSON: {value}'))
+
+
+def atomic(path, value):
+    # Exclusive durable records; a truncated write is an unrecoverable reservation.
+    with path.open('xb') as stream:
+        stream.write((json.dumps(value, sort_keys=True, allow_nan=False) + '\n').encode())
+        os.fsync(stream.fileno())
+    fd = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def file_record(path):
+    path = Path(path).resolve(strict=True)
+    st = path.stat()
+    need(stat.S_ISREG(st.st_mode), f'not a file: {path}')
+    return {'path': str(path), 'device': st.st_dev, 'inode': st.st_ino, 'size': st.st_size,
+            'mtime_ns': st.st_mtime_ns, 'ctime_ns': st.st_ctime_ns}
+
+
+def sha_file(path, deadline=None):
+    sha = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        while data := stream.read(MIB):
+            if deadline is not None:
+                need(time.monotonic() < deadline, 'pin verification deadline')
+            sha.update(data)
+    return sha.hexdigest()
+
+
+def command(inputs):
+    return [inputs['adapter']['path'], '--engine', inputs['engine']['path'], '-m', inputs['model']['path'],
+            '--host', '127.0.0.1', '--port', str(PORT), '--jinja', '--parallel', '1', '--alias', 'qwen4',
+            '--', '--max-context', str(CONTEXT), '--no-draft', '--lookup', '0', '--window', '1',
+            '--vram-reserve-mib', '2048']
+
+
+def ram_command(inputs):
+    return [inputs['ram']['path'], inputs['model']['path'], '14', '40', '8']
+
+
+def integrity(output, code):
+    match = RAM_RESULT.fullmatch(output)
+    return code == 0 and bool(match) and int(match[1]) == 0
+
+
+class Trace:
+    def __init__(self, path):
+        self.path = path
+        self.tail = '0' * 64
+        self.index = 0
+        self.size = 0
+
+    def emit(self, event, **fields):
+        row = dict(event=event, seq=self.index, prev=self.tail, ns=time.monotonic_ns(), **fields)
+        if event == 'end':
+            row['elapsed_ns'] = row['ns'] - row['started_ns'] if row['started_ns'] else 0
+        chain = digest(row)
+        raw = (json.dumps(dict(row, hash=chain), separators=(',', ':'), allow_nan=False) + '\n').encode()
+        need(self.size + len(raw) <= FILE_BYTES, 'trace byte limit')
+        with self.path.open('ab' if self.index else 'xb') as stream:
+            stream.write(raw)
+            stream.flush()
+            if event in ('reservation', 'start', 'window-seal', 'end'):
+                os.fsync(stream.fileno())
+        self.index += 1
+        self.tail = chain
+        self.size += len(raw)
+        return row['ns']
+
+
+def rows(path):
+    prev, ns, size = '0' * 64, 0, 0
+    with path.open('rb') as stream:
+        for seq, raw in enumerate(stream):
+            size += len(raw)
+            need(raw.endswith(b'\n') and size <= FILE_BYTES, 'incomplete/oversize trace')
+            row = read_json(raw)
+            chain = row.pop('hash')
+            need(type(row['ns']) is int and row['ns'] > ns and row['prev'] == prev and row['seq'] == seq
+                 and digest(row) == chain, 'trace chain or chronology damaged')
+            prev, ns = chain, row['ns']
+            yield dict(row, hash=chain)
+
+
+def account(directory):
+    """Returns a conservative charge. Unsealed launches never release time or authorize retry."""
+    trace = iter(rows(directory / 'trace.jsonl'))
+    reserve = next(trace)
+    need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name, 'wrong reservation')
+    tail = reserve
+    started = None
+    for row in trace:
+        if row['event'] == 'start':
+            need(started is None, 'duplicate start')
+            started = row['ns']
+        tail = row
+    receipt = read_json((directory / 'receipt.json').read_bytes())
+    need(receipt == {'hash': tail['hash'], 'seq': tail['seq']} and tail['event'] == 'end', 'unsealed ledger')
+    need(tail['started_ns'] == started and tail['elapsed_ns'] == (tail['ns'] - started if started else 0),
+         'invalid elapsed time')
+    need(tail['elapsed_ns'] <= BATCH * NS and tail['clean'] is True, 'cleanup/time accounting not established')
+    need(tail['failure'] in RECOVERABLE or (started is None and tail['failure'] == 'refused'),
+         'previous attempt is not automatically retryable')
+    # Time from submission is charged too; rounding is upwards.
+    return (tail['ns'] - reserve['ns'] + NS - 1) // NS if started else 0
+
+
+def check_budget(spent, count, allocated):
+    need(0 <= spent and spent + BATCH <= TOTAL, 'no complete hardware window remains')
+    need(0 <= count < SLOTS and 0 <= allocated and allocated + SLOT_BYTES <= RETAIN,
+         'retained evidence budget exhausted')
+
+
+def pair_ok(pair):
+    adapter, engine = pair['adapter'], pair['engine']
+    return (set(pair) == {'adapter', 'engine'} and engine['ppid'] == adapter['pid'] != engine['pid']
+            and all(type(p[key]) is int and p[key] > 0 for p in (adapter, engine)
+                    for key in ('pid', 'ppid', 'start_ticks')))
+
+
+def guard(sample, owned, *, quiet=False):
+    dev = sample['device']
+    need(dev['identity'] == DEVICE and dev['uuid'] == GPU and 0 <= dev['util'] <= 100
+         and 0 <= dev['used_bytes'] <= 20480 * MIB, 'invalid device telemetry')
+    if dev['used_bytes'] >= VRAM_TRIP:
+        return 'vram'
+    for p in dev['clients']:
+        need(type(p['pid']) is int and p['pid'] > 0 and p['type'] in ('G', 'C', 'C+G', 'G+C')
+             and (p['sm'] is None or 0 <= p['sm'] <= 100), 'invalid GPU client telemetry')
+        if p['pid'] not in owned and (p['type'] != 'G' or p['sm'] is None or p['sm'] > 5):
+            return 'contended'
+    if quiet and (dev['util'] > 5 or dev['used_bytes'] > 512 * MIB):
+        return 'contended'
+    need(type(sample['host_swap_bytes']) is int and sample['host_swap_bytes'] >= 0, 'missing host swap reading')
+    if sample['available_bytes'] < (RAM_CAP + AVAILABLE_TRIP if quiet else AVAILABLE_TRIP):
+        return 'headroom'
+    if sample['free_bytes'] < (SLOT_BYTES if quiet else 64 * MIB):
+        return 'headroom'
+    cgroup = sample['group']
+    need(cgroup['controls'] == {'memory.max': RAM_CAP, 'memory.swap.max': 0, 'pids.max': 256},
+         'hard kernel controls missing')
+    for key in ('cgroup_current_bytes', 'cgroup_peak_bytes', 'cgroup_swap_bytes'):
+        need(type(cgroup[key]) is int and cgroup[key] >= 0, f'invalid {key}')
+    if (cgroup['cgroup_peak_bytes'] >= RAM_TRIP or cgroup['cgroup_current_bytes'] >= RAM_TRIP
+            or cgroup['cgroup_swap_bytes'] or any(p['swap_bytes'] for p in sample['processes'])
+            or any(cgroup['cgroup_memory_events'][key] for key in ('oom', 'oom_kill', 'max'))):
+        return 'memory'
+    return None
+
+
+def match_baseline(baseline, sample):
+    return (sample['device']['used_bytes'] <= baseline['device']['used_bytes'] + DEVICE_BASELINE
+            and sample['available_bytes'] >= baseline['available_bytes'] - HOST_BASELINE
+            and sample['group']['anon_bytes'] <= baseline['group']['anon_bytes'] + HOST_BASELINE)
+
+
+def replay(directory):
+    """Regrade success strictly. Any interrupted or malformed trace is not a pass."""
+    report = {'window': 'unmeasured', 'restart': 'unmeasured', 'integrity': 'unmeasured', 'trusted': False}
+    try:
+        _replay(directory, report)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, StopIteration, OverflowError) as error:
+        report['rejected'] = str(error) or 'incomplete trace'
+        try:
+            report.update(failed_batch(directory))
+        except (OSError, StopIteration, ValueError, KeyError, TypeError):
+            pass  # corrupted or unsealed traces do not supply separate status evidence
+    return report
+
+
+def failed_batch(directory):
+    plan = read_json((directory / 'plan.json').read_bytes())
+    validate_plan(plan)
+    trace = iter(rows(directory / 'trace.jsonl'))
+    reserve = next(trace)
+    need(reserve['event'] == 'reservation' and reserve['plan'] == digest(plan), 'foreign reservation')
+    checks, failures = {}, []
+    phase = None
+    tail = reserve
+    for tail in trace:
+        if tail['event'] == 'phase':
+            phase = tail['phase']
+        elif tail['event'] == 'ram':
+            need(tail['phase'] == phase and phase in ('opening', 'closing') and phase not in checks
+                 and tail['command'] == plan['ram_command'], 'mismatched integrity phase')
+            checks[phase] = 'passed' if integrity(tail['output'], tail['returncode']) else 'failed/incomplete'
+        elif tail['event'] in ('failure', 'refused', 'guard-error'):
+            failures.append({k: tail[k] for k in ('event', 'phase', 'reason', 'detail') if k in tail})
+    need(tail['event'] == 'end' and read_json((directory / 'receipt.json').read_bytes())
+         == {'hash': tail['hash'], 'seq': tail['seq']}, 'unsealed failure record')
+    return {'ram_checks': {stage: checks.get(stage, 'unmeasured') for stage in ('opening', 'closing')},
+            'failure_events': failures}
+
+
+def _replay(directory, report):
+    plan = read_json((directory / 'plan.json').read_bytes())
+    validate_plan(plan)
+    source = iter(rows(directory / 'trace.jsonl'))
+    r = next(source)
+    need(r['event'] == 'reservation' and r['plan'] == digest(plan) and r['attempt'] == directory.name,
+         'foreign reservation')
+    start = next(source)
+    need(start['event'] == 'start' and start['boot'] == plan['host']['boot'], 'foreign start')
+    last_sample = None
+    last_boottime_delta = None
+    all_samples = []
+    sample_by_stamp = {}
+    logpos = 0
+    logstream = None
+    pair = None
+    tasks = set()
+    phases = []
+    latencies = {}
+
+    def take(event, phase):
+        nonlocal last_sample, last_boottime_delta
+        for row in source:
+            if row['event'] != 'sample':
+                need(row['event'] == event and row.get('phase') == phase,
+                     f'expected {phase}/{event}, got {row.get("phase")}/{row["event"]}: {row.get("detail", "")}')
+                return row
+            s = row['sample']
+            owned = s['owned']
+            need(row['phase'] == (phases[-1] if event == 'phase' else phase), 'foreign sample phase')
+            need(all(p['identity']['pid'] in owned for p in s['processes'])
+                 and not guard(s, owned, quiet=row['phase'] in ('quiet', 'verify')), 'guard trip in trace')
+            need(start['ns'] <= s['begin_ns'] <= s['end_ns'] <= row['ns'], 'sample chronology')
+            if last_sample is not None:
+                need(0 < s['begin_ns'] - last_sample <= GAP * NS, 'telemetry gap')
+                need(abs(s['boottime_delta_ns'] - last_boottime_delta) < .1*NS, 'host suspended during batch')
+            last_sample, last_boottime_delta = s['begin_ns'], s['boottime_delta_ns']
+            if pair and row['phase'] in ('warmup', 'window', 'first-reply'):
+                need([p['identity'] for p in s['processes']] == [pair['adapter'], pair['engine']], 'sample not from pair')
+            for proc in s['processes']:
+                for key in ('rss_bytes', 'private_bytes', 'mapped_file_shmem_rss_bytes', 'virtual_bytes',
+                            'swap_bytes', 'read_bytes', 'write_bytes', 'fds', 'threads'):
+                    need(type(proc[key]) is int and proc[key] >= 0, f'missing process metric {key}')
+            all_samples.append((row['phase'], s))
+            sample_by_stamp[s['begin_ns']] = s
+        raise ValueError(f'missing {phase}/{event}')
+
+    def phase(name):
+        row = take('phase', name)
+        phases.append(name)
+        return row['ns']
+
+    def exchange(gen, stage):
+        nonlocal logpos
+        try:
+            spec, _ = next(gen)
+            while True:
+                request = take('request', stage)
+                need(request['spec'] == spec and request['pair'] == pair, 'request/pair differs from workload')
+                result = take('result', stage)
+                need(result['spec'] == spec and result['pair'] == pair, 'response/pair differs from request')
+                raw = result['raw']
+                need(request['ns'] <= raw['http_start_ns'] <= raw['http_end_ns'] <= raw['native_observed_ns']
+                     <= result['ns'] and raw['http_end_ns'] - raw['http_start_ns'] <= deadline(spec['mode']) * NS
+                     and result['ns'] - request['ns'] <= (deadline(spec['mode']) + CLEAN) * NS,
+                     'HTTP/native chronology or latency limit')
+                stamps = [at for at, _ in raw['lines']]
+                need(stamps == sorted(stamps) and all(raw['http_start_ns'] <= at <= raw['http_end_ns']
+                                                      for at in stamps), 'SSE chronology invalid')
+                a, b = raw['log_byte_range']
+                need(a == logpos and a <= b <= FILE_BYTES and b-a < 2*MIB, 'invalid log offsets')
+                logstream.seek(a)
+                need(logstream.read(b-a).decode('utf-8', 'replace') == raw['native'], 'native trace does not match log')
+                logpos = b
+                matches = native(raw['native'])
+                for match in matches:
+                    need(match[0] not in tasks, 'reused native task ID')
+                    tasks.add(match[0])
+                if matches:
+                    label = spec['turn']
+                    first = [at for at, msg in raw['lines'] if msg.startswith('data: {') and text(json.loads(msg[6:]))]
+                    latencies.setdefault(label, []).append([(first[0] - raw['http_start_ns']) if first else None,
+                        raw['http_end_ns'] - raw['http_start_ns'], float(matches[0][3]), float(matches[0][4])])
+                spec, _ = gen.send(raw)
+        except StopIteration as end:
+            return end.value
+
+    phase('quiet')
+    baseline = take('baseline', 'quiet')['sample']
+    quiet = [s for p, s in all_samples if p == 'quiet']
+    need(quiet and quiet[-1]['begin_ns'] - quiet[0]['begin_ns'] >= QUIET * NS and baseline in quiet
+         and max(s['device']['used_bytes'] for s in quiet) - min(s['device']['used_bytes'] for s in quiet)
+         <= DEVICE_BASELINE, 'quiet baseline missing/unstable')
+    phase('verify')
+    need(take('pins', 'verify')['inputs'] == plan['inputs'], 'pins not verified')
+    phase('opening')
+    row = take('ram', 'opening')
+    need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'opening RAM failure')
+    report['integrity'] = 'opening passed; closing unmeasured'
+    phase('launch')
+
+    def ready(name):
+        row = take('ready', name)
+        pair = row['pair']
+        need(pair_ok(pair) and row['command'] == plan['command'], 'unowned or different server')
+        for role, p in pair.items():
+            need(p['exe'] == plan['inputs'][role]['path'], 'process executable mismatch')
+        props = row['props']
+        need(props['default_generation_settings']['n_ctx'] == CONTEXT
+             and hashlib.sha256(props['chat_template'].encode()).hexdigest() == TEMPLATE, 'wrong context/template')
+        return pair
+
+    def window():
+        phase('window')
+        boundary = take('window-start', 'window')['ns']
+        number, checkpoints = 0, []
+        while True:
+            number += 1
+            begin = take('cycle-start', 'window')
+            need(begin['cycle'] == number and begin['pair'] == pair, 'cycle order changed')
+            occupancy = exchange(cycle(number), 'window')
+            end = take('cycle-end', 'window')
+            sample = end['sample']
+            need(end['cycle'] == number and end['pair'] == pair and end['occupancy'] == occupancy
+                 and sample_by_stamp.get(sample['begin_ns']) == sample
+                 and sample['begin_ns'] >= end['idle_since_ns'] >= begin['ns']
+                 and CADENCE * NS <= end['ns'] - begin['ns'] <= CYCLE_LIMIT * NS, 'cycle or idle sample mismatch')
+            checkpoints.append((occupancy, sample))
+            if end['ns'] - boundary >= WINDOW * NS and number >= CYCLES:
+                break
+        seal = take('window-seal', 'window')
+        need(seal['pair'] == pair and seal['cycles'] == number and seal['boundary_ns'] == boundary
+             and all_samples[-1][1]['begin_ns'] >= end['ns'], 'window seal not independently witnessed')
+        return checkpoints, number, boundary, seal
+
+    def cleanup(name, cleaned):
+        result = take('cleanup', name)
+        sample = result['sample']
+        need(result['owned_left'] == [] and result['device_owned_left'] == [] and 0 <= result['seconds'] <= CLEAN
+             and result['known'] == [p['pid'] for p in cleaned.values()]
+             and (name == 'fault' or result['returncode'] == 0)
+             and match_baseline(baseline, sample) and sample_by_stamp.get(sample['begin_ns']) == sample
+             and not set(result['known']).intersection(p['pid'] for p in sample['device']['clients']),
+             f'{name}: baseline/ownership cleanup not verified')
+
+    pair = ready('launch')
+    original = pair
+    phase('warmup')
+    logstream = (directory / 'soak.log').open('rb')
+    try:
+        exchange(cycle(0), 'warmup')
+        checkpoints, number, boundary, seal = window()
+    finally:
+        logstream.close()
+    window_growth(checkpoints)
+    report.update(window='passed', cycles=number, window_seconds=(seal['ns'] - boundary)/NS)
+    phase('fault')
+    action = take('fault', 'fault')
+    need(action['target'] == pair['engine'] and action['signal'] == 'SIGKILL', 'wrong intentional fault')
+    pair = None
+    cleanup('fault', original)
+    phase('restart')
+    pair = ready('restart')
+    need(all(pair[role]['start_ticks'] > original[role]['start_ticks'] for role in pair), 'restart pair not new')
+    tasks.clear()
+    logpos = 0
+    phase('first-reply')
+    with (directory / 'restart.log').open('rb') as logstream:
+        exchange(first_reply(), 'first-reply')
+    phase('restart-cleanup')
+    replacement, pair = pair, None
+    cleanup('restart-cleanup', replacement)
+    report['restart'] = 'passed'
+    phase('closing')
+    row = take('ram', 'closing')
+    need(row['command'] == plan['ram_command'] and integrity(row['output'], row['returncode']), 'closing RAM failure')
+    report['integrity'] = 'opening and closing passed'
+    phase('finish')
+    end = take('end', 'finish')
+    need(end['clean'] is True and end['failure'] is None and end['started_ns'] == start['ns']
+         and end['elapsed_ns'] == end['ns'] - start['ns'] <= BATCH * NS, 'invalid batch accounting')
+    need(next(source, None) is None and read_json((directory / 'receipt.json').read_bytes())
+         == {'hash': end['hash'], 'seq': end['seq']}, 'receipt does not seal this attempt')
+    for name in ('soak.log', 'restart.log'):
+        need(sha_file(directory / name) == end['logs'][name], 'raw adapter log damaged')
+    times = [s['begin_ns'] for _, s in all_samples]
+    report.update(trusted=True, sampled_device_peak=max(s['device']['used_bytes'] for _, s in all_samples),
+                  cgroup_peak=max(s['group']['cgroup_peak_bytes'] for _, s in all_samples),
+                  min_available=min(s['available_bytes'] for _, s in all_samples),
+                  host_swap_peak=max(s['host_swap_bytes'] for _, s in all_samples),
+                  process_trends=trends(all_samples), max_sample_gap_ns=max(b-a for a, b in zip(times, times[1:])), latency=latencies,
+                  unmeasured=['unsampled GPU transients', 'exact I/O of already exited processes'] + (
+                      ['attributed cgroup I/O'] if any(s['group']['cgroup_io_stat'] is None for _, s in all_samples) else []))
+
+
+def window_growth(checkpoints):
+    first_occupancy, first = checkpoints[0]
+    for occupancy, sample in checkpoints:
+        need(occupancy['idle_occupancy'] == first_occupancy['idle_occupancy']
+             and abs(occupancy['long_prompt'] - first_occupancy['long_prompt']) <= 4, 'unequal idle occupancy')
+        for old, new in zip(first['processes'], sample['processes'], strict=True):
+            for field, growth in GROWTH.items():
+                need(new[field] <= old[field] + growth, f'unbounded idle growth: {field}')
+
+
+def trends(samples):
+    result = {}
+    for phase, sample in samples:
+        if phase not in ('warmup', 'window', 'first-reply'):
+            continue
+        for p in sample['processes']:
+            record = result.setdefault(phase, {}).setdefault(str(p['identity']['pid']), {})
+            for k, v in p.items():
+                if k == 'identity':
+                    continue
+                if k not in record:
+                    record[k] = {'first': v, 'last': v, 'peak': v}
+                else:
+                    record[k].update(last=v, peak=max(record[k]['peak'], v))
+    return result
+
+
+def validate_plan(plan):
+    need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits()
+         and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
+         'plan is not the authorized live envelope')
+    for role, (_, sha) in PIN.items():
+        need(plan['inputs'][role]['sha256'] == sha, f'wrong {role} pin')
+    inputs = plan['inputs']
+    need(inputs['ngram']['sha256'] == TABLE and inputs['model']['size'] == 15537914144
+         and inputs['ngram']['size'] == 40960917696 and plan['command'] == command(inputs)
+         and plan['ram_command'] == ram_command(inputs), 'wrong shard or exact command')
