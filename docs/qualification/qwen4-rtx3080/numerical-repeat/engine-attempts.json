@@ -1,0 +1,3266 @@
+[
+ {
+  "label": "numbers-chat-zh",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-zh.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-zh.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:26:23Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 8.859375,
+  "engine_summary": "prompt 35 tokens 30.8 tok/s, generated 128 tokens 23.65 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 2408038400,
+   "rss_anon": 653340672,
+   "disk_read": 1912201216
+  },
+  "host_load_at_end": 8.55029296875,
+  "seconds": 8.546,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2628448256,
+   "process_rss": 2406117376,
+   "process_rss_anon": 653340672,
+   "disk_read": 1912201216,
+   "device_vram_before": 426901504,
+   "available_at_start": 57832759296,
+   "available_lowest": 56888590336
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "ce1ae1b632379575ee981caaccb8b23df36abad3e99608ea5fd877cbc5ff12c6"
+ },
+ {
+  "label": "numbers-chat-law",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-law.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-law.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:26:32Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 8.55029296875,
+  "engine_summary": "prompt 44 tokens 76.0 tok/s, generated 128 tokens 28.30 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 3161931776,
+   "rss_anon": 653430784,
+   "disk_read": 1422229504
+  },
+  "host_load_at_end": 7.70263671875,
+  "seconds": 7.008,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2241548288,
+   "process_rss": 3161317376,
+   "process_rss_anon": 653430784,
+   "disk_read": 1422229504,
+   "device_vram_before": 426901504,
+   "available_at_start": 57876140032,
+   "available_lowest": 57171324928
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "700ebdd3c036d7194b9ee02239073c076130d762de831a501e565772ad00cf93"
+ },
+ {
+  "label": "numbers-chat-history",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-history.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-history.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:26:39Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 7.70263671875,
+  "engine_summary": "prompt 43 tokens 82.0 tok/s, generated 128 tokens 38.33 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 3768414208,
+   "rss_anon": 653385728,
+   "disk_read": 1090969600
+  },
+  "host_load_at_end": 7.24560546875,
+  "seconds": 5.698,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 1906954240,
+   "process_rss": 3756331008,
+   "process_rss_anon": 653385728,
+   "disk_read": 1090969600,
+   "device_vram_before": 426901504,
+   "available_at_start": 59361779712,
+   "available_lowest": 58573152256
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "0cd14dd9db9d55c460dfa1593980d6c7c1099f935d008139e60401f7292fe099"
+ },
+ {
+  "label": "numbers-chat-fr",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-fr.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-fr.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:26:45Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 7.24560546875,
+  "engine_summary": "prompt 42 tokens 105.3 tok/s, generated 128 tokens 36.66 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 4347756544,
+   "rss_anon": 653369344,
+   "disk_read": 1090641920
+  },
+  "host_load_at_end": 6.9853515625,
+  "seconds": 5.701,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 1895849984,
+   "process_rss": 4342095872,
+   "process_rss_anon": 653369344,
+   "disk_read": 1090641920,
+   "device_vram_before": 426901504,
+   "available_at_start": 59440263168,
+   "available_lowest": 58961391616
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "e1635aab24e3de9cd7d9742291b954e9aa96e32fb116431262c016708edd8d22"
+ },
+ {
+  "label": "numbers-chat-data",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-data.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-data.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:26:50Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 6.9853515625,
+  "engine_summary": "prompt 44 tokens 119.2 tok/s, generated 128 tokens 35.24 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 4990005248,
+   "rss_anon": 653459456,
+   "disk_read": 1179111424
+  },
+  "host_load_at_end": 6.5859375,
+  "seconds": 5.833,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 1981497344,
+   "process_rss": 4987441152,
+   "process_rss_anon": 653459456,
+   "disk_read": 1179111424,
+   "device_vram_before": 426901504,
+   "available_at_start": 59637686272,
+   "available_lowest": 59054362624
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "076579a7ccd27178c663f7bd5314c95fa66832c55a4f0b8a9840cf49e226e304"
+ },
+ {
+  "label": "numbers-chat-es",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-es.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-es.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:26:56Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 6.5859375,
+  "engine_summary": "prompt 41 tokens 85.7 tok/s, generated 128 tokens 36.54 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 5666873344,
+   "rss_anon": 653336576,
+   "disk_read": 1205399552
+  },
+  "host_load_at_end": 6.29833984375,
+  "seconds": 5.82,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2028634112,
+   "process_rss": 5661679616,
+   "process_rss_anon": 653336576,
+   "disk_read": 1205399552,
+   "device_vram_before": 426901504,
+   "available_at_start": 59873558528,
+   "available_lowest": 59147358208
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "ab4ddf8a6f3f8e09cb1f1de0e968569a2909e6029ed540c553b7e62a8437d776"
+ },
+ {
+  "label": "numbers-chat-ja",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-ja.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-ja.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:27:02Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 6.29833984375,
+  "engine_summary": "prompt 39 tokens 108.1 tok/s, generated 128 tokens 35.88 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 6330400768,
+   "rss_anon": 653373440,
+   "disk_read": 1187459072
+  },
+  "host_load_at_end": 5.9541015625,
+  "seconds": 5.788,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2009665536,
+   "process_rss": 6336110592,
+   "process_rss_anon": 653373440,
+   "disk_read": 1187459072,
+   "device_vram_before": 426901504,
+   "available_at_start": 60019159040,
+   "available_lowest": 59240873984
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "660d8582fc7b6cf2b0ed1899cededbdc76b0bdc3a7bca5ef5b5fb6a476a12946"
+ },
+ {
+  "label": "numbers-chat-trivia",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-trivia.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-trivia.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:27:08Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 5.9541015625,
+  "engine_summary": "prompt 45 tokens 120.5 tok/s, generated 128 tokens 35.92 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 7018360832,
+   "rss_anon": 653434880,
+   "disk_read": 1214791680
+  },
+  "host_load_at_end": 5.35205078125,
+  "seconds": 5.795,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2038353920,
+   "process_rss": 7030259712,
+   "process_rss_anon": 653434880,
+   "disk_read": 1214791680,
+   "device_vram_before": 426901504,
+   "available_at_start": 60006985728,
+   "available_lowest": 59231207424
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "dcb662078fa2b482a120985c821f85c44d45937a87a0cc390098aef24b4d472a"
+ },
+ {
+  "label": "numbers-chat-essay",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-essay.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-essay.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:27:14Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 5.35205078125,
+  "engine_summary": "prompt 47 tokens 99.8 tok/s, generated 128 tokens 29.53 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 7843139584,
+   "rss_anon": 653459456,
+   "disk_read": 1506701312
+  },
+  "host_load_at_end": 5.24365234375,
+  "seconds": 6.681,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2306068480,
+   "process_rss": 7838904320,
+   "process_rss_anon": 653459456,
+   "disk_read": 1506701312,
+   "device_vram_before": 426901504,
+   "available_at_start": 60028465152,
+   "available_lowest": 59319558144
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "0cf086773fe64305e224f7cfbc6dcaffc79594decd982036f9b01d76eb0c4da1"
+ },
+ {
+  "label": "numbers-chat-chat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-chat.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-chat.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:27:20Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 5.24365234375,
+  "engine_summary": "prompt 47 tokens 94.8 tok/s, generated 128 tokens 25.36 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 8743907328,
+   "rss_anon": 653398016,
+   "disk_read": 1764212736
+  },
+  "host_load_at_end": 4.98388671875,
+  "seconds": 7.426,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2550272000,
+   "process_rss": 8741470208,
+   "process_rss_anon": 653398016,
+   "disk_read": 1764212736,
+   "device_vram_before": 426901504,
+   "available_at_start": 60066738176,
+   "available_lowest": 59205193728
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "8d3c0d0bc8abb995e8a14d952a226e648027179374b6aaaa250f92c7a819e43c"
+ },
+ {
+  "label": "numbers-chat-ru",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-ru.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-ru.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:27:28Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 4.98388671875,
+  "engine_summary": "prompt 43 tokens 91.6 tok/s, generated 128 tokens 22.92 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 9717440512,
+   "rss_anon": 653426688,
+   "disk_read": 1943928832
+  },
+  "host_load_at_end": 4.451171875,
+  "seconds": 7.952,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2729295872,
+   "process_rss": 9725276160,
+   "process_rss_anon": 653426688,
+   "disk_read": 1943928832,
+   "device_vram_before": 426901504,
+   "available_at_start": 60044201984,
+   "available_lowest": 59191169024
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "57f581ae36cb81953fed9a6dd9d6b6016365cc363118e9525d7a566a8a65ccc7"
+ },
+ {
+  "label": "numbers-chat-creative",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-creative.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-creative.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:27:36Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 4.451171875,
+  "engine_summary": "prompt 51 tokens 96.0 tok/s, generated 128 tokens 24.19 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 10656264192,
+   "rss_anon": 653451264,
+   "disk_read": 1889345536
+  },
+  "host_load_at_end": 3.994140625,
+  "seconds": 7.757,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2624294912,
+   "process_rss": 10654584832,
+   "process_rss_anon": 653451264,
+   "disk_read": 1889345536,
+   "device_vram_before": 426901504,
+   "available_at_start": 59794104320,
+   "available_lowest": 59096788992
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "425f5d236a96194474773481edc3e35853b133fa09c25d118e1fdfc2ec3f01ae"
+ },
+ {
+  "label": "numbers-chat-business",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-business.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-business.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:27:44Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.994140625,
+  "engine_summary": "prompt 51 tokens 74.0 tok/s, generated 128 tokens 22.58 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 13715501056,
+   "rss_anon": 653438976,
+   "disk_read": 2109558784
+  },
+  "host_load_at_end": 3.833984375,
+  "seconds": 8.322,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2887876608,
+   "process_rss": 13723283456,
+   "process_rss_anon": 653438976,
+   "disk_read": 2109558784,
+   "device_vram_before": 426901504,
+   "available_at_start": 59867254784,
+   "available_lowest": 59126890496
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "8f0265398ae55cff788d54817d6c21d6144f61618b52913268860191643b6c9c"
+ },
+ {
+  "label": "numbers-chat-code",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-code.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-code.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:27:52Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.833984375,
+  "engine_summary": "prompt 49 tokens 78.7 tok/s, generated 128 tokens 25.26 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 14704386048,
+   "rss_anon": 653520896,
+   "disk_read": 1868779520
+  },
+  "host_load_at_end": 3.47802734375,
+  "seconds": 7.681,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2665050112,
+   "process_rss": 14722207744,
+   "process_rss_anon": 653520896,
+   "disk_read": 1868779520,
+   "device_vram_before": 426901504,
+   "available_at_start": 59871502336,
+   "available_lowest": 59177979904
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "b5316ae20468695158d17f5f2fea84e3577f90e92a9d731c7cbb5560e8490bc9"
+ },
+ {
+  "label": "numbers-chat-science",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-science.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-science.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:28:00Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.47802734375,
+  "engine_summary": "prompt 53 tokens 82.7 tok/s, generated 128 tokens 22.63 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 15727083520,
+   "rss_anon": 653512704,
+   "disk_read": 2083098624
+  },
+  "host_load_at_end": 3.439453125,
+  "seconds": 8.313,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2891493376,
+   "process_rss": 15742496768,
+   "process_rss_anon": 653512704,
+   "disk_read": 2083098624,
+   "device_vram_before": 426901504,
+   "available_at_start": 60072935424,
+   "available_lowest": 59344633856
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "c63926cbdd1d80e23be197602bb743344c9c082fcbdf60bd3aa1f7405521f223"
+ },
+ {
+  "label": "numbers-chat-de",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-de.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-de.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:28:08Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.439453125,
+  "engine_summary": "prompt 52 tokens 79.7 tok/s, generated 128 tokens 22.55 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 16800120832,
+   "rss_anon": 653443072,
+   "disk_read": 2041364480
+  },
+  "host_load_at_end": 3.14404296875,
+  "seconds": 8.373,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2885140480,
+   "process_rss": 16796876800,
+   "process_rss_anon": 653443072,
+   "disk_read": 2041364480,
+   "device_vram_before": 426901504,
+   "available_at_start": 60146388992,
+   "available_lowest": 59351252992
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "c02750491a6b25cc797c6ad99016a2d8f77e9aaf4ef9c0a28638e8ce6bce16ce"
+ },
+ {
+  "label": "numbers-chat-reason",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-reason.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-reason.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:28:16Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.14404296875,
+  "engine_summary": "prompt 72 tokens 97.1 tok/s, generated 128 tokens 21.41 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 17951260672,
+   "rss_anon": 653905920,
+   "disk_read": 2209607680
+  },
+  "host_load_at_end": 3.705078125,
+  "seconds": 8.776,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 3056308224,
+   "process_rss": 17949044736,
+   "process_rss_anon": 653905920,
+   "disk_read": 2209607680,
+   "device_vram_before": 426901504,
+   "available_at_start": 60161208320,
+   "available_lowest": 59336839168
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "05f6d3133bee76d4690672ed9a02a3cbdb1c364ac610916d0bfbb1872ace4689"
+ },
+ {
+  "label": "numbers-chat-tool",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-tool.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-tool.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:28:25Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.705078125,
+  "engine_summary": "prompt 74 tokens 69.6 tok/s, generated 128 tokens 20.56 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 18985230336,
+   "rss_anon": 653893632,
+   "disk_read": 2495709184
+  },
+  "host_load_at_end": 3.4423828125,
+  "seconds": 9.348,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 3072843776,
+   "process_rss": 18994409472,
+   "process_rss_anon": 653893632,
+   "disk_read": 2495709184,
+   "device_vram_before": 426901504,
+   "available_at_start": 60206206976,
+   "available_lowest": 59335405568
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "dd44ca03fe827fd529fcae3d06d0037d1298dfe9391275fed3208b2632b8db72"
+ },
+ {
+  "label": "numbers-chat-math",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-math.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-math.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:28:35Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.4423828125,
+  "engine_summary": "prompt 83 tokens 71.3 tok/s, generated 128 tokens 26.11 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 19923185664,
+   "rss_anon": 653946880,
+   "disk_read": 2171363328
+  },
+  "host_load_at_end": 3.40673828125,
+  "seconds": 8.153,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 3016704000,
+   "process_rss": 19931607040,
+   "process_rss_anon": 653946880,
+   "disk_read": 2171363328,
+   "device_vram_before": 426901504,
+   "available_at_start": 60213714944,
+   "available_lowest": 59354566656
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "9c54ee8e4f6eae0664e6962db0fa2e1da88711bd366f402f08edbee99b57ecc8"
+ },
+ {
+  "label": "numbers-chat-summ",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-summ.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-summ.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:28:43Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.40673828125,
+  "engine_summary": "prompt 97 tokens 78.2 tok/s, generated 128 tokens 31.70 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 22709923840,
+   "rss_anon": 653938688,
+   "disk_read": 1973506048
+  },
+  "host_load_at_end": 3.1962890625,
+  "seconds": 7.713,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 2785021952,
+   "process_rss": 22712311808,
+   "process_rss_anon": 653938688,
+   "disk_read": 1988374528,
+   "device_vram_before": 426901504,
+   "available_at_start": 60223082496,
+   "available_lowest": 59381665792
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "fe7abcf8187619febff795b566698b3e5fa42196682216d961ac14bc9c210b56"
+ },
+ {
+  "label": "numbers-text-4k",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-4k.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-4k.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:28:50Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.1962890625,
+  "engine_summary": "prompt 3968 tokens 306.4 tok/s, generated 128 tokens 114.35 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 40343404544,
+   "rss_anon": 704811008,
+   "disk_read": 6594539520
+  },
+  "host_load_at_end": 5.5771484375,
+  "seconds": 17.557,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 7492575232,
+   "process_rss": 40343404544,
+   "process_rss_anon": 704811008,
+   "disk_read": 6597632000,
+   "device_vram_before": 426901504,
+   "available_at_start": 60227973120,
+   "available_lowest": 59437129728
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "b39c31a7ed23a567404eef4d13db35369c468c2ce535dc86a4103acb0a52634d"
+ },
+ {
+  "label": "numbers-text-16k",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-16k.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-16k.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:29:08Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 5.29052734375,
+  "engine_summary": "prompt 16256 tokens 978.5 tok/s, generated 128 tokens 118.40 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 42577612800,
+   "rss_anon": 969703424,
+   "disk_read": 12464562176
+  },
+  "host_load_at_end": 5.84130859375,
+  "seconds": 32.615,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 13629767680,
+   "process_rss": 42577612800,
+   "process_rss_anon": 969703424,
+   "disk_read": 12471717888,
+   "device_vram_before": 426901504,
+   "available_at_start": 59631263744,
+   "available_lowest": 59196977152
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "647a75fe0324e15a61c043aa8c5a58391ff9d9f9bb51372c11ac153aac1c24ac"
+ },
+ {
+  "label": "numbers-text-36k",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-36k.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-36k.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:29:41Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 5.84130859375,
+  "engine_summary": "prompt 36736 tokens 1810.0 tok/s, generated 128 tokens 116.15 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 42656272384,
+   "rss_anon": 970190848,
+   "disk_read": 10969915392
+  },
+  "host_load_at_end": 4.84765625,
+  "seconds": 36.391,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 12174516224,
+   "process_rss": 42656272384,
+   "process_rss_anon": 970190848,
+   "disk_read": 10969915392,
+   "device_vram_before": 426901504,
+   "available_at_start": 59857977344,
+   "available_lowest": 59225657344
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "8bcb54a82b9665be58ef6f3788ac7da133af6f1582f89216b6847e1bc7655682"
+ },
+ {
+  "label": "numbers-text-84k",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-84k.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-84k.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:30:17Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 4.84765625,
+  "engine_summary": "prompt 85888 tokens 2983.0 tok/s, generated 128 tokens 110.72 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 42744152064,
+   "rss_anon": 1009852416,
+   "disk_read": 111022080
+  },
+  "host_load_at_end": 3.1435546875,
+  "seconds": 32.782,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 1358393344,
+   "process_rss": 42744152064,
+   "process_rss_anon": 1009852416,
+   "disk_read": 111022080,
+   "device_vram_before": 426901504,
+   "available_at_start": 60079562752,
+   "available_lowest": 58970951680
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "316dc0cedfc40acc0a35d0b97f75a1cf4f5cbc0c61784aeb01ce46e3296d9830"
+ },
+ {
+  "label": "numbers-chat-zh-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-zh.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-zh.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:30:50Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.1435546875,
+  "engine_summary": "prompt 35 tokens 175.0 tok/s, generated 128 tokens 122.79 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26151788544,
+   "rss_anon": 653352960,
+   "disk_read": 8388608
+  },
+  "host_load_at_end": 3.0517578125,
+  "seconds": 3.561,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 866009088,
+   "process_rss": 26151788544,
+   "process_rss_anon": 653352960,
+   "disk_read": 8388608,
+   "device_vram_before": 426901504,
+   "available_at_start": 60149297152,
+   "available_lowest": 59298144256
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "816b4c47d22bf875ef68b95e634a9ea65c900360d7ea63a9c31d8f891f1a7dac"
+ },
+ {
+  "label": "numbers-chat-law-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-law.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-law.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:30:53Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.0517578125,
+  "engine_summary": "prompt 44 tokens 217.3 tok/s, generated 128 tokens 124.75 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 25942286336,
+   "rss_anon": 653418496,
+   "disk_read": 0
+  },
+  "host_load_at_end": 3.0517578125,
+  "seconds": 3.513,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 857980928,
+   "process_rss": 25942286336,
+   "process_rss_anon": 653418496,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60107853824,
+   "available_lowest": 59353702400
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "74316cb6d59874999edc7df0d09105878fb6ae63b05b33a87ce0b28d61ddc9a4"
+ },
+ {
+  "label": "numbers-chat-history-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-history.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-history.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:30:57Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 3.0517578125,
+  "engine_summary": "prompt 43 tokens 213.5 tok/s, generated 128 tokens 124.82 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 25917001728,
+   "rss_anon": 653385728,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.88720703125,
+  "seconds": 3.53,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 858288128,
+   "process_rss": 25917001728,
+   "process_rss_anon": 653385728,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 59736117248,
+   "available_lowest": 59035262976
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "3ad6e11b16d673da7826bbdac1924103770aadb8d932156faf58f2a8368f9538"
+ },
+ {
+  "label": "numbers-chat-fr-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-fr.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-fr.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:01Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.88720703125,
+  "engine_summary": "prompt 42 tokens 193.6 tok/s, generated 128 tokens 122.34 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26666082304,
+   "rss_anon": 653381632,
+   "disk_read": 17494016
+  },
+  "host_load_at_end": 2.81591796875,
+  "seconds": 3.575,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 876244992,
+   "process_rss": 26666082304,
+   "process_rss_anon": 653381632,
+   "disk_read": 17494016,
+   "device_vram_before": 426901504,
+   "available_at_start": 59908448256,
+   "available_lowest": 59077619712
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "08cf6ab7ab6b057ad22b9e48fed747432ca2e39b91b35ca533b9da292b98836c"
+ },
+ {
+  "label": "numbers-chat-data-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-data.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-data.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:04Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.81591796875,
+  "engine_summary": "prompt 44 tokens 214.3 tok/s, generated 128 tokens 124.81 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26037641216,
+   "rss_anon": 653430784,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.81591796875,
+  "seconds": 3.518,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 857640960,
+   "process_rss": 26037641216,
+   "process_rss_anon": 653430784,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60092768256,
+   "available_lowest": 59257769984
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "fb230d9947fbfb4c6f953df016d72b6f06e5262a8d72ec911d85f9092b63e533"
+ },
+ {
+  "label": "numbers-chat-es-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-es.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-es.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:08Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.81591796875,
+  "engine_summary": "prompt 41 tokens 180.5 tok/s, generated 128 tokens 118.93 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 27520176128,
+   "rss_anon": 653348864,
+   "disk_read": 37371904
+  },
+  "host_load_at_end": 2.67041015625,
+  "seconds": 3.632,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 897773568,
+   "process_rss": 27520176128,
+   "process_rss_anon": 653348864,
+   "disk_read": 37371904,
+   "device_vram_before": 426901504,
+   "available_at_start": 60111466496,
+   "available_lowest": 59468603392
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "e3e7e9f61df1dbe798f986c0f17cba5bbdf4065ab001611b20920fd7eb75354f"
+ },
+ {
+  "label": "numbers-chat-ja-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-ja.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-ja.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:11Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.67041015625,
+  "engine_summary": "prompt 39 tokens 167.1 tok/s, generated 128 tokens 119.25 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 27393388544,
+   "rss_anon": 653398016,
+   "disk_read": 43630592
+  },
+  "host_load_at_end": 2.61669921875,
+  "seconds": 3.621,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 903806976,
+   "process_rss": 27394338816,
+   "process_rss_anon": 653398016,
+   "disk_read": 43630592,
+   "device_vram_before": 426901504,
+   "available_at_start": 59647852544,
+   "available_lowest": 58825166848
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "027df12775dcbda3350ce7cb35f8eca6c6d03f2fb3d310c4bc57d5b93f644887"
+ },
+ {
+  "label": "numbers-chat-trivia-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-trivia.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-trivia.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:15Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.61669921875,
+  "engine_summary": "prompt 45 tokens 223.0 tok/s, generated 128 tokens 123.74 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26136592384,
+   "rss_anon": 653426688,
+   "disk_read": 4194304
+  },
+  "host_load_at_end": 2.48681640625,
+  "seconds": 3.508,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 862158848,
+   "process_rss": 26136502272,
+   "process_rss_anon": 653426688,
+   "disk_read": 4194304,
+   "device_vram_before": 426901504,
+   "available_at_start": 59910742016,
+   "available_lowest": 59059433472
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "2d14956521665b85f5e243099b3e04535896e880ebaa01c4eb06ab5f60980c49"
+ },
+ {
+  "label": "numbers-chat-essay-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-essay.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-essay.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:18Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.48681640625,
+  "engine_summary": "prompt 47 tokens 227.0 tok/s, generated 128 tokens 124.89 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26061758464,
+   "rss_anon": 653455360,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.48681640625,
+  "seconds": 3.521,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 858099712,
+   "process_rss": 26061758464,
+   "process_rss_anon": 653455360,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 59926941696,
+   "available_lowest": 59406024704
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "ea822a4dd62811bddbbde758c80457b567c4d77a817fe980906f60dd0096b893"
+ },
+ {
+  "label": "numbers-chat-chat-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-chat.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-chat.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:22Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.48681640625,
+  "engine_summary": "prompt 47 tokens 231.3 tok/s, generated 128 tokens 124.81 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26171670528,
+   "rss_anon": 653402112,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.36767578125,
+  "seconds": 3.54,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 858382336,
+   "process_rss": 26171670528,
+   "process_rss_anon": 653402112,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 59960168448,
+   "available_lowest": 59131883520
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "154492dd8a4738518938c09dbea0f7441aa1c6dbe16fbadda2b86e4ae5b40162"
+ },
+ {
+  "label": "numbers-chat-ru-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-ru.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-ru.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:26Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.36767578125,
+  "engine_summary": "prompt 43 tokens 183.2 tok/s, generated 128 tokens 116.30 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 27945476096,
+   "rss_anon": 653406208,
+   "disk_read": 52273152
+  },
+  "host_load_at_end": 2.337890625,
+  "seconds": 3.687,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 913899520,
+   "process_rss": 27945476096,
+   "process_rss_anon": 653406208,
+   "disk_read": 52273152,
+   "device_vram_before": 426901504,
+   "available_at_start": 59981516800,
+   "available_lowest": 59129659392
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "e0b0871c44cd339572b1d92704f81b44c1b82ac97d2f3894947a0f7a6876ce63"
+ },
+ {
+  "label": "numbers-chat-creative-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-creative.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-creative.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:29Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.337890625,
+  "engine_summary": "prompt 51 tokens 243.6 tok/s, generated 128 tokens 124.69 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26318241792,
+   "rss_anon": 653443072,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.337890625,
+  "seconds": 3.532,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 858558464,
+   "process_rss": 26318241792,
+   "process_rss_anon": 653443072,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60008624128,
+   "available_lowest": 59425034240
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "72809f3703ac5d3faf86a07f47d1f756579934533a8648ce43fbcb53f8cfaf5e"
+ },
+ {
+  "label": "numbers-chat-business-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-business.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-business.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:33Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.337890625,
+  "engine_summary": "prompt 51 tokens 248.9 tok/s, generated 128 tokens 124.67 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26028285952,
+   "rss_anon": 653438976,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.23046875,
+  "seconds": 3.534,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 858173440,
+   "process_rss": 26028285952,
+   "process_rss_anon": 653438976,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60306649088,
+   "available_lowest": 59454763008
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "4c076f3bf9ddc5e98a24ea08153c7ba3bf22dee647f6f2a0749aa054acdba57f"
+ },
+ {
+  "label": "numbers-chat-code-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-code.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-code.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:36Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.23046875,
+  "engine_summary": "prompt 49 tokens 240.1 tok/s, generated 128 tokens 124.91 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 25879797760,
+   "rss_anon": 653516800,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.2119140625,
+  "seconds": 3.513,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 857665536,
+   "process_rss": 25879797760,
+   "process_rss_anon": 653516800,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 59987267584,
+   "available_lowest": 59115732992
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "184beb0aba2dad086c378a40de5ab395177dee2b4d89625c6fb67ae40e00ab7c"
+ },
+ {
+  "label": "numbers-chat-science-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-science.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-science.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:40Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.2119140625,
+  "engine_summary": "prompt 53 tokens 254.5 tok/s, generated 128 tokens 124.72 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26002436096,
+   "rss_anon": 653496320,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.11474609375,
+  "seconds": 3.522,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 858038272,
+   "process_rss": 26002436096,
+   "process_rss_anon": 653496320,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60270854144,
+   "available_lowest": 59478257664
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "ed52a553f1f4c8abc9f28854d7cf485015c4b7790e38ad2c6da3c0b51c1577c8"
+ },
+ {
+  "label": "numbers-chat-de-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-de.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-de.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:43Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.11474609375,
+  "engine_summary": "prompt 52 tokens 236.2 tok/s, generated 128 tokens 121.18 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 27048198144,
+   "rss_anon": 653447168,
+   "disk_read": 22073344
+  },
+  "host_load_at_end": 2.11474609375,
+  "seconds": 3.592,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 881688576,
+   "process_rss": 27048198144,
+   "process_rss_anon": 653447168,
+   "disk_read": 22073344,
+   "device_vram_before": 426901504,
+   "available_at_start": 60258394112,
+   "available_lowest": 59389018112
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "34f5383b0256f4d39531b353e215a4d222f1cdbeb700002a6d1276ff974d015b"
+ },
+ {
+  "label": "numbers-chat-reason-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-reason.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-reason.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:47Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.11474609375,
+  "engine_summary": "prompt 72 tokens 346.0 tok/s, generated 128 tokens 124.82 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26064048128,
+   "rss_anon": 653897728,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.025390625,
+  "seconds": 3.538,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 858218496,
+   "process_rss": 26064048128,
+   "process_rss_anon": 653897728,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60285370368,
+   "available_lowest": 59386732544
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "93fb0b4d60dbb9f8f0cec838c7cdee8edc617dac942ce4fe1c352eb3326071b7"
+ },
+ {
+  "label": "numbers-chat-tool-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-tool.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-tool.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:51Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.025390625,
+  "engine_summary": "prompt 74 tokens 350.4 tok/s, generated 128 tokens 124.76 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26136412160,
+   "rss_anon": 653893632,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.02294921875,
+  "seconds": 3.529,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 859160576,
+   "process_rss": 26136412160,
+   "process_rss_anon": 653893632,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60277084160,
+   "available_lowest": 59406835712
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "ef3d81e4026fd72d3cf7ced98d3903ecd9210c3628ca95856d619764d39b2ba4"
+ },
+ {
+  "label": "numbers-chat-math-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-math.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-math.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:54Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.02294921875,
+  "engine_summary": "prompt 83 tokens 392.5 tok/s, generated 128 tokens 124.75 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26227855360,
+   "rss_anon": 653926400,
+   "disk_read": 0
+  },
+  "host_load_at_end": 2.02294921875,
+  "seconds": 3.533,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 859688960,
+   "process_rss": 26227855360,
+   "process_rss_anon": 653926400,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60232904704,
+   "available_lowest": 59385806848
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "5e3cbb8adb65846a3370346522866e8309760f09a58a348b5feb1e11204aec12"
+ },
+ {
+  "label": "numbers-chat-summ-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-summ.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/chat-summ.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:31:58Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 2.02294921875,
+  "engine_summary": "prompt 97 tokens 451.6 tok/s, generated 128 tokens 124.84 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.2 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 26417876992,
+   "rss_anon": 653950976,
+   "disk_read": 0
+  },
+  "host_load_at_end": 1.94091796875,
+  "seconds": 3.546,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 860282880,
+   "process_rss": 26417876992,
+   "process_rss_anon": 653950976,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60226162688,
+   "available_lowest": 59396923392
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "a55819c5f3100754ced96c7d847e38c1f121d04c46dc33f5f4a3a4a8b082489b"
+ },
+ {
+  "label": "numbers-text-4k-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-4k.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-4k.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:32:01Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 1.94091796875,
+  "engine_summary": "prompt 3968 tokens 3105.6 tok/s, generated 128 tokens 118.98 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 42225692672,
+   "rss_anon": 704794624,
+   "disk_read": 0
+  },
+  "host_load_at_end": 1.94580078125,
+  "seconds": 4.997,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 937168896,
+   "process_rss": 42225692672,
+   "process_rss_anon": 704794624,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 59933216768,
+   "available_lowest": 59033407488
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "471d403e8a7d14e558c91401c46f97b4737c46eb98fba41bd0769b6b74742c7e"
+ },
+ {
+  "label": "numbers-text-16k-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-16k.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-16k.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:32:06Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 1.94580078125,
+  "engine_summary": "prompt 16256 tokens 3143.4 tok/s, generated 128 tokens 117.37 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 42577362944,
+   "rss_anon": 969687040,
+   "disk_read": 24576
+  },
+  "host_load_at_end": 1.95458984375,
+  "seconds": 8.91,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 1203052544,
+   "process_rss": 42577362944,
+   "process_rss_anon": 969687040,
+   "disk_read": 24576,
+   "device_vram_before": 426901504,
+   "available_at_start": 60195360768,
+   "available_lowest": 59130155008
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "4aca388c3905c79ccd8fda64c5d0efad1eed299301923c10eb6975690bea04f0"
+ },
+ {
+  "label": "numbers-text-36k-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-36k.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-36k.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:32:15Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 1.95458984375,
+  "engine_summary": "prompt 36736 tokens 3102.9 tok/s, generated 128 tokens 115.12 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 42655694848,
+   "rss_anon": 970199040,
+   "disk_read": 57344
+  },
+  "host_load_at_end": 1.810546875,
+  "seconds": 15.597,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 1204592640,
+   "process_rss": 42655694848,
+   "process_rss_anon": 970199040,
+   "disk_read": 57344,
+   "device_vram_before": 426901504,
+   "available_at_start": 60319371264,
+   "available_lowest": 59078500352
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "fd1c2bdb1b48c30d94065c27bf0ddb74c7f721034ee4510c398491ec066d6653"
+ },
+ {
+  "label": "numbers-text-84k-repeat",
+  "command": [
+   "~/redrock-candidates/qwen4-cuda86-080c577/runtime/bin/strata-poly-qwen4",
+   "--model",
+   "~/.local/share/redrock/models/ISTA-DASLab@Qwen4-35B-A3B-GSQ-RCO-GGUF@5ad37d0645bfce69cab202c1077fad1243e25bed/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+   "--max-context",
+   "131072",
+   "--no-draft",
+   "--lookup",
+   "0",
+   "--window",
+   "1",
+   "--vram-reserve-mib",
+   "2048",
+   "--eos-ids",
+   "248319",
+   "--tokens",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-84k.prompt.ids",
+   "--follow",
+   "@~/git-repos/brunoorsolon/redrock/docs/qualification/qwen4-cuda-control/references/text-84k.answer.ids",
+   "--max-new",
+   "128",
+   "--top-probs",
+   "20"
+  ],
+  "outcome": "passed",
+  "started": "2026-12-27T13:32:31Z",
+  "limits": {
+   "device_vram": 20401094656,
+   "cgroup_memory": 47244640256,
+   "swap": 0,
+   "available_floor": 8589934592,
+   "seconds": 1800
+  },
+  "environment": {
+   "PATH": "/usr/bin:/bin",
+   "LC_ALL": "C",
+   "CUDA_VISIBLE_DEVICES": "GPU-81c383ac-6537-0a43-cf95-47a50b07d46c"
+  },
+  "host_load_at_start": 1.810546875,
+  "engine_summary": "prompt 85888 tokens 2966.9 tok/s, generated 128 tokens 109.71 tok/s (length); experts from VRAM 100.0%, CPU experts 0.0 ms/token, router wait 0.3 ms/token, 0 experts swapped into VRAM, 0 experts uploaded ahead for 0 uses, 0 left out, 0 of 0 guessed tokens right",
+  "process_tree_peak_bytes": {
+   "rss": 42744561664,
+   "rss_anon": 1009848320,
+   "disk_read": 0
+  },
+  "host_load_at_end": 1.49951171875,
+  "seconds": 32.768,
+  "exit_code_before_teardown": 0,
+  "violation": null,
+  "peak_bytes": {
+   "device_vram": 18525192192,
+   "cgroup_memory": 1242869760,
+   "process_rss": 42744561664,
+   "process_rss_anon": 1009848320,
+   "disk_read": 0,
+   "device_vram_before": 426901504,
+   "available_at_start": 60305719296,
+   "available_lowest": 59021967360
+  },
+  "sampling": {
+   "interval_seconds": 0.05,
+   "note": "Sampled peaks are lower bounds; device memory covers the whole card; cgroup memory is the kernel's own peak and includes file cache charged to the attempt."
+  },
+  "process_started": true,
+  "log_sha256": "5e7b82ff2f4a2d1dfd7b3041f42714f0425070f84d9b8dd4241c3a5c7235b6e1"
+ }
+]

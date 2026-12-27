@@ -2,7 +2,7 @@
 
 Status: **working control, but the frozen long-context fixture passes at no size.** Unmodified upstream llama.cpp runs the pinned Qwen4 files entirely on the GeForce RTX 3080 in z20, apart from the n-gram table, which stays in system memory. Text, tool calls, prompt reuse and repeatable reference outputs all work. The fixture's last question, which retrieves three seals and adds three numbers, is wrong at every size with reasoning off. Above 131,072 tokens a plain retrieval question fails as well. This is a reference for [#64](https://github.com/brunoorsolon/redrock/issues/64) and [#65](https://github.com/brunoorsolon/redrock/issues/65). It qualifies neither Redrock nor any other card.
 
-Measured on 2026-12-21. Every attempt, including the 19 failed ones, is in [attempts.json](qwen4-cuda-control/attempts.json).
+Initial control measured on 2026-12-21. Every original attempt, including the 19 failed ones, is in [attempts.json](qwen4-cuda-control/attempts.json). [#87](https://github.com/brunoorsolon/redrock/issues/87) regenerated the numerical references on 2026-12-27 after #81 found inconsistent reads of the model file. The rerun supersedes the original measurement for numerical comparisons; it did not repeat speed, HTTP, or long-context tests.
 
 ## What #64 and #65 need to know
 
@@ -62,7 +62,7 @@ Another project's jobs were using the CPU during parts of the session. The conte
 
 ## Reference outputs
 
-[references/](qwen4-cuda-control/references) holds 24 sequences of 128 scored steps: one prompt for each of the 20 kinds in `bench/profile_corpus.json`, continued with CUDA's own greedy answer, and four stretches of this repository's documents, continued with the real text. For each there are the exact prompt and answer token IDs, and per backend and step the top token, its lead and the 20 most likely tokens. [summary.json](qwen4-cuda-control/references/summary.json) has the comparison per sequence.
+[references/](qwen4-cuda-control/references) holds 24 sequences of 128 scored steps: one prompt for each of the 20 kinds in `bench/profile_corpus.json`, continued with CUDA's own greedy answer, and four stretches of this repository's documents, continued with the real text. For each there are the exact prompt and answer token IDs, and per backend and step the top token, its lead and the 20 most likely tokens. [summary.json](qwen4-cuda-control/references/summary.json) has the comparison per sequence. All 24 CUDA and 23 CPU full-logit files from #87 were bit for bit identical to the originals, including every CUDA top token. The original prompt and forced answer IDs were unchanged. The figures below therefore hold for both measurements. See the [rerun evidence](qwen4-rtx3080/numerical-repeat/) for both memory checks, the per-reference comparison and the attempts.
 
 | CUDA against CPU, 23 sequences, 2,944 steps | Result |
 | --- | --- |

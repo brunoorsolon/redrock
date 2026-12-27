@@ -1,0 +1,191 @@
+{
+  "chat-business": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-chat": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-code": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-creative": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-data": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-de": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-es": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-essay": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-fr": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-history": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-ja": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-law": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-math": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-reason": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-ru": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-science": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-summ": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-tool": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-trivia": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "chat-zh": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "text-16k": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "text-36k": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "text-4k": {
+    "gpu": {
+      "bit_identical": true
+    },
+    "cpu": {
+      "bit_identical": true
+    }
+  },
+  "text-84k": {
+    "gpu": {
+      "bit_identical": true
+    }
+  }
+}
