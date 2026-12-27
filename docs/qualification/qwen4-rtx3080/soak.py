@@ -126,7 +126,7 @@ def freeze(workload='endurance'):
             'command': e.command(pins), 'ram_command': e.ram_command(pins), 'cuda_nodes': cuda_nodes()}
     plan['workload'] = workload
     if workload == 'diagnostic-002':
-        plan['historical'] = e.diagnostic_input(CAMPAIGN / '002')
+        plan['historical'] = e.diagnostic_input(CAMPAIGN / '002', warm_chain=True)
     e.validate_plan(plan)
     return plan
 
@@ -238,14 +238,11 @@ def safe_signal(proc, sig):
         try:
             if select.select([fd], [], [], 0)[0]:
                 return False
-            try:
-                current = identity(proc['pid'])
-            except RuntimeError:
-                if select.select([fd], [], [], 0)[0]:
-                    return False
-                raise
+            current, state = _identity(proc['pid'])
             e.need(current['start_ticks'] == proc['start_ticks'] and current['ppid'] == proc['ppid'],
-                   'refusing signal to mismatched live process')
+                   'refusing signal to mismatched process')
+            if state == 'Z':
+                return False
             signal.pidfd_send_signal(fd, sig)
             return True
         finally:
@@ -353,6 +350,16 @@ class Job:
                             continue
                         processes.append(item)
                         owned.append(pid)
+        retired = []
+        if phase in e.CLEANUP_PHASES:
+            clients = {client['pid'] for client in device['clients']}
+            for target in self.targets:
+                pid = target['pid']
+                if pid in clients and pid not in owned:
+                    with suppress(ProcessLookupError, FileNotFoundError):
+                        current, state = _identity(pid)
+                        if state == 'Z' and all(current[k] == target[k] for k in current):
+                            retired.append(target)
         group = _group_usage(self.group)
         group['controls'] = {name: int((self.group / name).read_text())
                              for name in ('memory.max', 'memory.swap.max', 'pids.max')}
@@ -360,7 +367,7 @@ class Job:
                                        (self.group / 'memory.stat').read_text().splitlines())['anon'])
         meminfo = _fields(Path('/proc/meminfo'))
         sample = dict(begin_ns=began, device=device, **_headroom(self.path), processes=processes,
-                      group=group, owned=sorted(set(owned)), host_swap_bytes=_kb(meminfo, 'SwapTotal')
+                      group=group, owned=sorted(set(owned)), retired_clients=retired, host_swap_bytes=_kb(meminfo, 'SwapTotal')
                       - _kb(meminfo, 'SwapFree'))
         sample['end_ns'] = time.monotonic_ns()
         sample['boottime_delta_ns'] = time.clock_gettime_ns(time.CLOCK_BOOTTIME) - time.monotonic_ns()
@@ -389,7 +396,8 @@ class Job:
                         if self.incomplete:
                             raise Stop('stopped')
                         continue
-                    failure = e.guard(sample, sample['owned'], quiet=phase in ('quiet', 'verify'))
+                    failure = e.guard(sample, sample['owned'], quiet=phase in ('quiet', 'verify'),
+                                      retired=e.retired_gpu(sample, phase, self.targets))
                     if failure:
                         raise Stop(failure)
                     self.emit('sample', sample=sample)
@@ -697,7 +705,8 @@ class Job:
                 # A monitor's short nvidia-smi helpers may share the cgroup; see a new full sample as well.
                 sample = self.witness(time.monotonic_ns(), ignore_stop=True)
                 owned_gpu = [p['pid'] for p in sample['device']['clients'] if p['pid'] in known]
-                if not owned_gpu and e.match_baseline(baseline, sample):
+                if (not owned_gpu and not sample['owned'] and not e.guard(sample, [])
+                        and e.match_baseline(baseline, sample)):
                     if not abort and self.server_payload is not None:
                         e.check_log_tail(self.log, self.log_offset)
                     self.cleanup_ns = self.emit('cleanup', owned_left=left, device_owned_left=owned_gpu, known=known,
@@ -923,8 +932,6 @@ def submit(root, plan_path, candidate_digest):
             for old in dirs:
                 state = command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '--value', unit(old)])
                 e.need(state in ('inactive', 'failed'), 'previous batch service is still active or unknown')
-            for old in dirs:
-                e.account(old)  # sealed/eligible prerequisite, never a cumulative time limit
             e.check_retention(len(dirs), used)
             if plan['workload'] == 'endurance':
                 reports = []
@@ -935,6 +942,9 @@ def submit(root, plan_path, candidate_digest):
                             reports.append(e.replay(old))
                 e.need(e.diagnostic_clears_endurance(reports),
                        'trusted compatible diagnostic required; investigate any repeated reuse quality drop')
+            for old in dirs:
+                # Endurance reaches this point only after independently replaying a trusted diagnostic.
+                e.account(old, diagnostic_retry=True)
             reservation = trace.emit('reservation', attempt=path.name, plan=candidate_digest,
                                      boot=e.EPOCH.read_text().strip())
             e.need(time.monotonic_ns() - reservation < e.START_SLACK*e.NS, 'reservation expired before submission')

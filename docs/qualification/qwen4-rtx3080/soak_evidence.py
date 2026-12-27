@@ -225,6 +225,16 @@ RECONCILED_002 = {
 }
 
 
+# 003 stopped on a retired owned client. The independently observed later idle baseline
+# does not replace closing RAM. Only this sealed record may precede a fresh diagnostic.
+RECONCILED_003 = {
+    'plan.json': '0b2a342e0f70fa22665b5f32c1119d099c9e4222c56fbf8bf15462ad914abbba',
+    'trace.jsonl': '9a504a4fa6de98365aa3a92542fcf2d7c78b3a279d30ed1680182690869645d3',
+    'receipt.json': '0e934f3249b9dbc28063eb8436695a8f94f062e0996cb6d8e980c7887eb9d944',
+    'soak.log': '0975bde2719be99a56fcc79e58722eb5e515d5ca8f41e8cab9e1e5f4d0b252cd',
+}
+
+
 def retained_matches(directory, expected):
     return {p.name for p in directory.iterdir()} == expected.keys() and all(
         (path := directory / name).is_file() and not path.is_symlink() and path.stat().st_size <= 2*MIB
@@ -234,30 +244,38 @@ def retained_matches(directory, expected):
 EDIT_002 = '15cb2962159f846cbb508dfcd508b930bc717c568abc4868d5d288010b96c6d0'
 
 
-def diagnostic_input(directory):
+def diagnostic_input(directory, *, warm_chain=False):
     need(directory.name == '002' and retained_matches(directory, RECONCILED_002), 'historical 002 differs')
     events = [row for row in rows(directory / 'trace.jsonl') if row.get('phase') == 'window']
     by_turn = {row['spec']['turn']: row for row in events if row['event'] == 'result'}
     ids = lambda turn: tokens(by_turn[turn]['raw']['response']['tokens'])
     generation = [t for _, line in by_turn['long']['raw']['lines'] if line.startswith('data: {')
                   for t in read_json(line[6:]).get('tokens', [])]
-    resident = ids('tokenize-long') + tokens(generation)
+    prefix = ids('tokenize-long')
+    resident = prefix + tokens(generation)
     edit, extension = resident + ids('tokenize-edit'), resident + ids('tokenize-extension')
     requests = {row['spec']['turn']: row['spec']['body_sha256'] for row in events if row['event'] == 'request'}
     need(digest(completion_body(edit)) == requests['edit'] == EDIT_002
          and digest(completion_body(extension)) == requests['extension'], 'historical request digest mismatch')
     old = by_turn['edit']['raw']
     terminal, = native(old['native'])
-    return {'edit': edit, 'extension': extension, 'edit_digest': EDIT_002, 'historical_reused': int(terminal[-1]),
-            'historical_finish': terminal[5], 'historical_lines': old['lines']}
+    history = {'edit': edit, 'extension': extension, 'edit_digest': EDIT_002, 'historical_reused': int(terminal[-1]),
+               'historical_finish': terminal[5], 'historical_lines': old['lines']}
+    if warm_chain:
+        need(digest(completion_body(prefix)) == requests['long'], 'historical long request digest mismatch')
+        history.update(long=prefix, long_digest=requests['long'], historical_chain_reuse={
+            turn: int(native(by_turn[turn]['raw']['native'])[0][-1]) for turn in ('long', 'extension', 'edit')})
+    return history
 
 
-def account(directory):
+def account(directory, *, diagnostic_retry=False):
     """Check eligibility to continue; return rounded elapsed seconds for reporting only."""
     if directory.name == '001' and retained_matches(directory, RECONCILED_001):
         return 163
     if directory.name == '002' and retained_matches(directory, RECONCILED_002):
         return 205
+    if diagnostic_retry and directory.name == '003' and retained_matches(directory, RECONCILED_003):
+        return 237
     trace = iter(rows(directory / 'trace.jsonl'))
     reserve = next(trace)
     need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name, 'wrong reservation')
@@ -355,7 +373,19 @@ def vram_trip(dev):
     return None
 
 
-def guard(sample, owned, *, quiet=False):
+CLEANUP_PHASES = {'abort', 'fault', 'diagnostic-cleanup', 'restart-cleanup'}
+
+
+def retired_gpu(sample, phase, targets):
+    retired = sample.get('retired_clients', [])
+    clients = {c['pid'] for c in sample['device']['clients']}
+    need(not retired or phase in CLEANUP_PHASES and all(
+        ident in targets and ident['pid'] in clients and ident['pid'] not in sample['owned'] for ident in retired),
+        'unverified retired GPU client')
+    return {ident['pid'] for ident in retired}
+
+
+def guard(sample, owned, *, quiet=False, retired=()):
     dev = sample['device']
     trip = vram_trip(dev)
     if trip:
@@ -369,13 +399,13 @@ def guard(sample, owned, *, quiet=False):
         readings = p['activity']
         need(type(p['pid']) is int and p['pid'] > 0 and p['type'] in ('G', 'C', 'C+G', 'G+C')
              and len(readings) == 6 and all(v is None or 0 <= v <= 100 for v in readings), 'invalid GPU client telemetry')
-        if p['pid'] not in owned:
+        if p['pid'] not in owned and p['pid'] not in retired:
             unknown |= any(v is None for v in readings)
             if any(v is not None and v > 0 for v in readings):
                 return 'contended'
     # Device-wide media is never ours. PCIe/SM may be ours only if foreign activity is measurable.
     busy = max(dev['activity'][:2]) > 5 or max(dev['pcie_mb_s']) > 8
-    if any(dev['activity'][2:]) or ((quiet or not owned) and busy):
+    if any(dev['activity'][2:]) or ((quiet or not (owned or retired)) and busy):
         return 'contended'
     if unknown and busy:
         return 'activity-unattributed'
@@ -481,7 +511,7 @@ def _replay(directory, report):
     logpos = 0
     logstream = None
     server_payload = cleanup_ns = None
-    pair = None
+    pair = verified_pair = None
     tasks = set()
     phases = []
     latencies = {}
@@ -503,7 +533,8 @@ def _replay(directory, report):
             s = row['sample']
             owned = s['owned']
             need(row['phase'] == (phases[-1] if event == 'phase' else phase), 'foreign sample phase')
-            stop = guard(s, owned, quiet=row['phase'] in ('quiet', 'verify'))
+            stop = guard(s, owned, quiet=row['phase'] in ('quiet', 'verify'),
+                         retired=retired_gpu(s, row['phase'], list((verified_pair or {}).values())))
             need(not stop, f'guard trip in trace: {stop}')
             need(all(p['identity']['pid'] in owned for p in s['processes']), 'unowned process sample')
             observed = s['device']['observed_ns']
@@ -572,7 +603,7 @@ def _replay(directory, report):
                             progression.setdefault(key, []).append({'cycle': number,
                                 'elapsed_s': (result['ns'] - window_start)/NS, 'grade': grade,
                                 'prompt_tokens': prompt, 'reused_tokens': reused})
-                    if stage == 'diagnostic' and label.startswith(('fresh-', 'reused-')):
+                    if stage == 'diagnostic' and label.startswith(('fresh-', 'reused-', 'precursor-', 'warm-long-')):
                         probes.append({'turn': label, 'prompt_digest': spec['body_sha256'], 'reused': int(matches[0][-1]),
                                        'finish': matches[0][5], 'quality': quality(spec, raw),
                                        'packets': [read_json(line[6:]) for _, line in raw['lines'] if line.startswith('data: {')]})
@@ -599,7 +630,7 @@ def _replay(directory, report):
     phase('launch')
 
     def ready(name):
-        nonlocal logpos, server_payload
+        nonlocal logpos, server_payload, verified_pair
         payload = take('payload', name)
         need(payload['role'] == 'command', 'server payload mismatch')
         server_payload = payload['ns']
@@ -621,6 +652,7 @@ def _replay(directory, report):
         props = row['props']
         need(props['default_generation_settings']['n_ctx'] == CONTEXT
              and hashlib.sha256(props['chat_template'].encode()).hexdigest() == TEMPLATE, 'wrong context/template')
+        verified_pair = pair
         return pair
 
     def window():
@@ -655,6 +687,7 @@ def _replay(directory, report):
         need(result['owned_left'] == [] and result['device_owned_left'] == [] and 0 <= result['seconds'] <= CLEAN
              and result['server_payload'] == server_payload and result['known'] == [p['pid'] for p in cleaned.values()]
              and (name == 'fault' or result['returncode'] == 0)
+             and not sample['owned'] and not sample.get('retired_clients') and not guard(sample, [])
              and match_baseline(baseline, sample) and sample_by_stamp.get(sample['begin_ns']) == sample
              and not set(result['known']).intersection(p['pid'] for p in sample['device']['clients']),
              f'{name}: baseline/ownership cleanup not verified')
@@ -698,8 +731,14 @@ def _replay(directory, report):
         replacement, pair = pair, None
         cleanup('diagnostic-cleanup', replacement)
         check_log_tail(directory / 'soak.log', logpos)
-        report.update(diagnostic='completed', cache_diagnostic=probe_summary(probes, plan['historical'].get('historical_reused', 33844)),
+        edits = [p for p in probes if p['turn'].startswith(('fresh-', 'reused-'))]
+        expected_reuse = plan['historical'].get('historical_reused', 33844)
+        report.update(diagnostic='completed', cache_diagnostic=probe_summary(edits, expected_reuse),
                       historical_edit=plan['historical']['historical_lines'])
+        if 'long' in plan['historical']:
+            report['diagnostic_precursors'] = [p for p in probes if p not in edits]
+            report['cache_diagnostic']['historical_reuse_reproduced'] = all(
+                p['reused'] == expected_reuse for p in edits if p['turn'].startswith('reused-'))
     else:
         replacement = endurance(original)
     phase('closing')
@@ -823,6 +862,10 @@ def validate_plan(plan):
         history = plan['historical']
         need(digest(completion_body(tokens(history['edit']))) == history['edit_digest'] == EDIT_002,
              'invalid historical diagnostic digest')
+        if 'long' in history:
+            need(digest(completion_body(tokens(history['long']))) == history['long_digest']
+                 == '4cb9268aea72206182ee69b5992724b63afdc8563877a8f7f95d58a52294f946',
+                 'invalid historical long digest')
     need(plan['schema'] == 1 and plan['mode'] == 'live' and plan['limits'] == limits(plan['workload'])
          and plan.get('vram_policy') == VRAM_POLICY and plan['grant'] == GRANT and plan['host']['name'] == 'z20' and plan['gpu'] == GPU and plan['device'] == DEVICE,
          'plan is not the authorized live envelope')

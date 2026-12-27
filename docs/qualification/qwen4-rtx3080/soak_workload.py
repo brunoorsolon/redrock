@@ -230,6 +230,9 @@ def diagnostic(history):
         yield from exchange(f'fresh-{number}', '/completion', completion_body(history['edit']), 'completion',
                             answer='revised 001', prompt_count=len(history['edit']), graded=True)
         yield from exchange(f'precursor-reset-{number}', CHAT, chat('Reply with exactly: reset'), 'chat', graded=True)
+        if 'long' in history:
+            yield from exchange(f'warm-long-{number}', '/completion', completion_body(history['long']), 'completion',
+                                prompt_count=len(history['long']), graded=True)
         yield from exchange(f'precursor-{number}', '/completion', completion_body(history['extension']), 'completion',
                             prompt_count=len(history['extension']), graded=True)
         yield from exchange(f'reused-{number}', '/completion', completion_body(history['edit']), 'completion',

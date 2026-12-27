@@ -239,8 +239,8 @@ class Fixture:
 
 class TestSoak(unittest.TestCase):
     def test_diagnostic_and_graded_endurance_remain_separate(self):
-        for mode in ('diagnostic-002', 'endurance'):
-            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as name:
+        for mode, warm in (('diagnostic-002', False), ('diagnostic-002', True), ('endurance', False)):
+            with self.subTest(mode=mode, warm=warm), tempfile.TemporaryDirectory() as name:
                 path = Path(name)
                 fx = Fixture(path)
                 fx.plan['workload'] = mode
@@ -248,6 +248,8 @@ class TestSoak(unittest.TestCase):
                     fx.plan.update(head=soak.DIAGNOSTIC_HEAD, source=soak.sources() | soak.DIAGNOSTIC_SOURCES,
                                    limits=e.limits('diagnostic-002'))
                     fx.plan['historical'] = {'edit': [17]*33001, 'extension': [17]*33000+[20], 'historical_lines': []}
+                    if warm:
+                        fx.plan['historical']['long'] = [17]*33000
                 (path/'plan.json').unlink()
                 e.atomic(path/'plan.json', fx.plan)
                 fx.record(wrong=mode == 'endurance')
@@ -261,6 +263,10 @@ class TestSoak(unittest.TestCase):
                     on_disk = e.read_json((path/'plan.json').read_bytes())
                     self.assertTrue(soak.compatible_diagnostic(on_disk, soak.sources()))
                     self.assertTrue(e.diagnostic_clears_endurance([report]))
+                    if warm:
+                        self.assertFalse(report['cache_diagnostic']['historical_reuse_reproduced'])
+                        self.assertEqual(len([p for p in report['diagnostic_precursors']
+                                              if p['turn'].startswith('warm-long-')]), 2)
                 else:
                     self.assertEqual((report['window'], report['restart']), ('passed', 'passed'))
                     self.assertEqual(report['model_quality']['early']['tool-result']['incomparable']['skipped_tool_miss'], 1)
@@ -268,6 +274,21 @@ class TestSoak(unittest.TestCase):
                     fmt = report['quality_progression']['format-gold-followup/fresh'][0]
                     self.assertTrue(fmt['elapsed_s'] > 0 and fmt['cycle'] == 1 and fmt['grade'] == 'pass')
                     self.assertTrue(any(f[:2] == ['format-gold-followup', 'fresh'] for f in report['quality_followup']))
+
+    def test_003_reconciliation_is_exact_and_never_a_replay_pass(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)/'003'
+            path.mkdir()
+            for filename in e.RECONCILED_003:
+                (path/filename).write_text(filename)
+            with patch.object(e, 'RECONCILED_003', {p.name: e.sha_file(p) for p in path.iterdir()}):
+                self.assertEqual(e.account(path, diagnostic_retry=True), 237)
+                self.assertFalse(e.replay(path)['trusted'])
+                with self.assertRaises(ValueError):
+                    e.account(path)
+                (path/'soak.log').write_text('changed')
+                with self.assertRaises(ValueError):
+                    e.account(path, diagnostic_retry=True)
 
     def test_frozen_cadence_compatibility_and_trace_forecast(self):
         self.assertEqual(e.limits('diagnostic-002')['CADENCE'], 60)
@@ -484,14 +505,60 @@ class TestSoak(unittest.TestCase):
         proc = subprocess.Popen(['/usr/bin/sleep', '10'])
         try:
             ident = soak.identity(proc.pid)
-            with self.assertRaisesRegex(ValueError, 'mismatched live'):
+            with self.assertRaisesRegex(ValueError, 'mismatched process'):
                 soak.safe_signal(dict(ident, start_ticks=ident['start_ticks']+1), soak.signal.SIGKILL)
             self.assertTrue(soak.safe_signal(ident, soak.signal.SIGKILL))
             os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
-            self.assertFalse(soak.safe_signal(ident, soak.signal.SIGKILL))
+            with patch.object(soak.select, 'select', return_value=([], [], [])):
+                self.assertFalse(soak.safe_signal(ident, soak.signal.SIGKILL))
+                with self.assertRaisesRegex(ValueError, 'mismatched process'):
+                    soak.safe_signal(dict(ident, start_ticks=ident['start_ticks']+1), soak.signal.SIGKILL)
         finally:
             proc.kill()
             proc.wait(timeout=2)
+
+    def test_retired_gpu_residue_is_only_owned_during_cleanup(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name)
+            group = path/soak.unit(path)
+            group.mkdir()
+            for k, v in {'memory.max': e.RAM_CAP, 'memory.swap.max': 0, 'pids.max': 256}.items():
+                (group/k).write_text(str(v))
+            (group/'memory.stat').write_text('anon 0\n')
+            child = subprocess.Popen(['/usr/bin/sleep', '10'])
+            try:
+                ident = dict(soak.identity(child.pid), exe='/fake/engine')
+                child.kill()
+                os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+                original = sample(time.monotonic_ns())
+                original['device']['clients'] = [{'pid': child.pid, 'type': 'C', 'activity': [26,3,None,None,None,None]}]
+                original['device']['pcie_mb_s'] = [0,19]
+                with patch.object(soak, '_cgroup', return_value=group), patch.object(soak, '_group_usage', return_value=original['group']):
+                    job = soak.Job(path, {}, e.Trace(path/'trace.jsonl'), time.monotonic_ns())
+                    job.phase = 'diagnostic-cleanup'
+                    job.targets = [ident]
+                    _, residue = job.get_sample(original['device'], time.monotonic_ns())
+                    retired = e.retired_gpu(residue, job.phase, job.targets)
+                    self.assertEqual(retired, {child.pid})
+                    self.assertIsNone(e.guard(residue, [], retired=retired))
+                    self.assertEqual(e.guard(residue, []), 'contended')  # cannot witness closing
+                    with self.assertRaisesRegex(ValueError, 'unverified retired'):
+                        e.retired_gpu(residue, 'closing', job.targets)
+                    residue['device']['clients'].append({'pid': child.pid+1, 'type': 'C', 'activity': [1]*6})
+                    self.assertEqual(e.guard(residue, [], retired=retired), 'contended')
+                    job.targets = [dict(ident, start_ticks=ident['start_ticks']+1)]
+                    _, reused = job.get_sample(original['device'], time.monotonic_ns())
+                    self.assertEqual(reused['retired_clients'], [])
+                    job.targets = [ident]
+                    child.wait(timeout=1)
+                    quiet = sample(time.monotonic_ns())
+                    with patch.object(job, 'scope_pids', return_value=[]), patch.object(job, 'witness', return_value=quiet):
+                        job.cleanup(quiet)
+                    self.assertEqual(job.cleaned_pids, [child.pid])
+                    self.assertEqual(list(e.rows(job.trace.path))[-1]['event'], 'cleanup')
+            finally:
+                child.kill()
+                child.wait(timeout=1)
 
     def test_hard_workload_failure_closes_after_verified_cleanup(self):
         for closing_out in (RAM_OK, RAM_OK.replace('0 wrong', '7 wrong'), 'warning\n'+RAM_OK, ''):
