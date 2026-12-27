@@ -1,6 +1,6 @@
 # Hy4-Flash on the R9700 through Redrock HTTP (#42)
 
-**Status: qualification in progress.** The standalone HIP engine of [#40](hy4-native-candidate.md) is serving the released SQ-64/Engram-Q8 pair through `unbiased-strata`. All four occupied high-reasoning questions passed once at 262,144, 196,608 and 131,072 tokens (seed 7). This is not a grade, a support decision, or the feasibility gate's no-go route. See the [run freeze](hy4-http/frozen-plan.md), [exact identity](hy4-http/identity.json), and [report card](report-cards/hy4-redrock-hip.md).
+**Status: 96K coding minimum demonstrated; report card in progress.** The standalone HIP engine of [#40](hy4-native-candidate.md) is serving the released SQ-64/Engram-Q8 pair through `unbiased-strata`. All four occupied high-reasoning questions passed at 98,304 for seeds 7 and 8; all four also passed once at 262,144, 196,608 and 131,072 (seed 7). The observed interface and context checks meet the minimum, but do not confer an overall grade with missing runs or determine support outside this configuration. See the [run freeze](hy4-http/frozen-plan.md), [exact identity](hy4-http/identity.json), and [report card](report-cards/hy4-redrock-hip.md).
 
 ## Setup and controls
 

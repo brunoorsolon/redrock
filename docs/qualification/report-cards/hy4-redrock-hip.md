@@ -1,9 +1,9 @@
 # Report card: Hy4-Flash SQ-64/Engram-Q8 with Redrock on the R9700
 
-**No grade yet: 24 of 36 scored runs are missing.** Points so far: 26.7 of 100.
+**No grade yet: 18 of 36 scored runs are missing.** Points so far: 40.0 of 100.
 
 - **Largest context with every long-context answer right:** 262,144 tokens, runs per question: 1
-- **Meets the 96K coding minimum:** not shown, runs are missing (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
+- **Meets the 96K coding minimum:** yes (every long-context question right in at least 2 of 3 runs at one size of 98,304 tokens or more)
 - **Sample size:** 3 runs per test. That shows large differences, not small ones: a single unlucky run moves a coding task by 3.3 points.
 - **What this grade belongs to:** exactly the file, engine and hardware below. Speed is published but earns no points.
 
@@ -20,14 +20,14 @@ All at 98,304 tokens of context, with reasoning on.
 | Coding | Avoid the obvious fix that breaks another caller (`trap`) | 1 of 1, 2 missing | 3.3 of 10 |
 | Coding | Fix bugs late in a long session, following an early rule (`long-session`) | 1 of 1, 2 missing | 3.3 of 10 |
 | **Coding** | | | **13.3 of 60** |
-| Long context | Find a record near the start (`retrieval-10`) | 1 of 1, 2 missing | 2.0 of 6 |
-| Long context | Find a record in the middle (`retrieval-50`) | 1 of 1, 2 missing | 2.0 of 6 |
-| Long context | Find a record near the end (`retrieval-90`) | 1 of 1, 2 missing | 2.0 of 6 |
-| Long context | Find three records and add three numbers (`retrieval-use`) | 1 of 1, 2 missing | 4.0 of 12 |
-| **Long context** | | | **10.0 of 30** |
-| Tools and recovery | Call a tool and use its result (`tool`) | 1 of 1, 2 missing | 1.7 of 5 |
-| Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 1 of 1, 2 missing | 1.7 of 5 |
-| **Tools and recovery** | | | **3.3 of 10** |
+| Long context | Find a record near the start (`retrieval-10`) | 2 of 2, 1 missing | 4.0 of 6 |
+| Long context | Find a record in the middle (`retrieval-50`) | 2 of 2, 1 missing | 4.0 of 6 |
+| Long context | Find a record near the end (`retrieval-90`) | 2 of 2, 1 missing | 4.0 of 6 |
+| Long context | Find three records and add three numbers (`retrieval-use`) | 2 of 2, 1 missing | 8.0 of 12 |
+| **Long context** | | | **20.0 of 30** |
+| Tools and recovery | Call a tool and use its result (`tool`) | 2 of 2, 1 missing | 3.3 of 5 |
+| Tools and recovery | Answer correctly after a cancelled request (`recovery`) | 2 of 2, 1 missing | 3.3 of 5 |
+| **Tools and recovery** | | | **6.7 of 10** |
 
 Mean time and tokens of a coding run: 5 min, 3,765 tokens. They earn no points and can help to choose between equal scores. Time depends on the hardware.
 
@@ -53,7 +53,7 @@ Only the scored size earns points. Cells show answers right out of runs.
 | 262,144 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 826 | 307 s | 19.5 | 22.7 | 32.7 |
 | 196,608 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 862 | 218 s | 17.4 | 21.2 | 33.1 |
 | 131,072 | 1 of 1 | 1 of 1 | 1 of 1 | 1 of 1 | 902 | 136 s | 21.9 | 19.7 | 33.9 |
-| 98,304 | 1 of 1, 2 missing | 1 of 1, 2 missing | 1 of 1, 2 missing | 1 of 1, 2 missing | 921 | 97 s | 22.0 | 19.1 | 34.0 |
+| 98,304 | 2 of 2, 1 missing | 2 of 2, 1 missing | 2 of 2, 1 missing | 2 of 2, 1 missing | 915 | 98 s | 22.1 | 19.1 | 34.0 |
 
 ## Startup and short prompts
 
