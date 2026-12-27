@@ -185,7 +185,9 @@ class Server(http.Server):
                             opened[path] = pack_stat(fd)
                     except FileNotFoundError:
                         continue
-                require(all(opened.get(path) == pack_stat(Path(path)) for path in self.inputs), "native process did not open the verified pair")
+                self.record["engine_input_fds"] = opened
+                require(all(matches_pack_stat(opened.get(path), pin) for path, pin in self.inputs.items()),
+                        "native process did not open the acquisition-pinned pair")
                 require(any(Path(path).name.startswith("libhsa-runtime64.so") for path in libraries), "repaired ROCr not mapped")
         require(found.keys() == {"unbiased-strata", "strata-hy4"}, "did not observe both real processes")
         self.record["mapped_libraries"] = found
@@ -259,11 +261,14 @@ def pack_stat(path):
             "mtime_ns": info.st_mtime_ns, "ctime_ns": info.st_ctime_ns}
 
 
+def matches_pack_stat(observed, pin):
+    return observed is not None and observed["mode"] == "0o400" and all(observed[key] == pin[key] for key in observed)
+
+
 def verify_pack(path, identity):
     match = next((entry for entry in identity["inputs"] if entry["path"] == str(path)), None)
-    observed = pack_stat(path)
-    require(match is not None and not path.is_symlink() and observed["mode"] == "0o400" and
-            all(observed[key] == match[key] for key in observed), f"not the acquisition-verified file: {path}")
+    require(match is not None and not path.is_symlink() and matches_pack_stat(pack_stat(path), match),
+            f"not the acquisition-verified file: {path}")
     return match
 
 
