@@ -1,0 +1,4176 @@
+[
+  {
+    "label": "renderer-density",
+    "started": "2026-12-27T17:24:22.792279+00:00",
+    "context": 262144,
+    "kind": "preflight",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 356,
+    "release_to_teardown_seconds": 349.4028053369984,
+    "reserved_seconds": 1800,
+    "plan_sha256": "7b0ce77f7136cfbb986dc2095c51184685ee7bf66c25a1fb851d67920c3be3e6",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 0.00744248200498987,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 1638699008,
+      "end_vram": 23799250944
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.4930214710038854,
+    "peak_bytes": {
+      "device_vram": 24798076928,
+      "cgroup_memory": 6616674304,
+      "available_lowest": 102973493248,
+      "swap": 0,
+      "process_rss": 45132369920,
+      "process_hwms_sum": 45175857152,
+      "disk_read": 1638699008
+    },
+    "density_preflight": {
+      "prompt_tokens": 24423,
+      "prompt_ids_sha256": "10628102fd19546ebf24fb325e699f11e5461634761b90883824e8a8ed9e2c4b",
+      "content": "ready",
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 24423,
+        "total_tokens": 24425,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "engine_timings": {
+        "cache_n": 0,
+        "prompt_n": 24423,
+        "prompt_ms": 295088.295,
+        "prompt_per_token_ms": 12.08239344060926,
+        "prompt_per_second": 82.76505850562457,
+        "predicted_n": 2,
+        "predicted_ms": 173.411,
+        "predicted_per_token_ms": 173.411,
+        "predicted_per_second": 5.766646867845754
+      },
+      "http_timings": {
+        "first_token_seconds": 295.1003707589989,
+        "total_seconds": 295.27407687199593,
+        "decode_tokens_per_second": null
+      },
+      "finish_reason": "stop",
+      "done": true,
+      "cancelled": false,
+      "substantive_deltas": 1
+    },
+    "evidence_sha256": {
+      "server-argv.json": "01ed447c7848b83f241934531486092d34565a1d8d7dc0006a952f56b9ba3780",
+      "server.log": "d77acee7e4b1f4dcb28c4c7e016742a51558625d5c015c6abcab348fd17e572a",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "80545eb188cbd9f032c4c456adb1d731f6ae02de63e24364f81de640f384fdd9",
+      "server-maps.txt": "5aea00fe4896a6ec5e79d1d991ce066890477f3f2b3ce680c5f1583de72e28f8",
+      "admission.json": "05f2eb81fc1aee48513111ffb7b15ab70f9c4b49a7f10b8cb5e3eecdbf4d9100",
+      "control-runtime-outcome.json": "7d381238f8275ad75272e3a07bd45a94f55dca49cd7e610ce795a11b7e3aff30",
+      "attempt.json": "516cbd61ee39be97beda929959cd198c6871ae54a8d8d5bfcb5632a7cfe1dc26",
+      "density-preflight.sse": "b7df19ea07282226afbd9e53aeb8e3e5f26332165eb590dc1c80c5dcc3e541e7",
+      "redrock-97-109-renderer-density-target.service.journal": "46e60607c6f76dba5d4ab247558f1cbf45a6ccb26e28a331a2fe0e0f3e6a0a82",
+      "redrock-97-109-renderer-density.service.journal": "37b1384f15babe8920688b8a7df8cd3c49e8e3496599c25394440e90fea60c9e"
+    }
+  },
+  {
+    "label": "retrieval-262144",
+    "started": "2026-12-27T17:33:46.289490+00:00",
+    "context": 262144,
+    "kind": "retrieval",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 4028,
+    "release_to_teardown_seconds": 4020.5808768050047,
+    "reserved_seconds": 7110,
+    "plan_sha256": "284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.4891755650023697,
+      "cap": 236223201280,
+      "read_stop": 214748364800,
+      "read_bytes_at_teardown": 7323209728,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.5141261690005194,
+    "peak_bytes": {
+      "device_vram": 26316824576,
+      "cgroup_memory": 12067713024,
+      "available_lowest": 103141498880,
+      "swap": 0,
+      "process_rss": 53660119040,
+      "process_hwms_sum": 53682053120,
+      "disk_read": 7323209728
+    },
+    "scored": [
+      {
+        "test": "retrieval-10",
+        "context": 262144,
+        "seed": 7,
+        "passed": true,
+        "expected": "6acac35244",
+        "prompt_sha256": "f9ace6437a657daa7bf7c053150a50a9c9069c0787b9c4ee5c3f4b554b31f095",
+        "prompt_ids_sha256": "444a0351b6d8852a9bb1b48d2eebd6402fd73d1229c4040b9565bc825aadfe06",
+        "prompt_tokens": 253392,
+        "messages_sha256": "e0f5b04f392a892bd27ae477818c1e0ee2b1865c40074045eecd2e00a8db197a",
+        "usage": {
+          "completion_tokens": 500,
+          "prompt_tokens": 253392,
+          "total_tokens": 253892,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "engine_timings": {
+          "cache_n": 0,
+          "prompt_n": 253392,
+          "prompt_ms": 3348213.116,
+          "prompt_per_token_ms": 13.213570736250553,
+          "prompt_per_second": 75.67977043908098,
+          "predicted_n": 500,
+          "predicted_ms": 158986.652,
+          "predicted_per_token_ms": 318.6105250501002,
+          "predicted_per_second": 3.138628266730216
+        },
+        "http_timings": {
+          "first_token_seconds": 3348.337413540008,
+          "total_seconds": 3507.3264462160005,
+          "decode_tokens_per_second": 3.1447394988753854
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 498,
+        "message": {
+          "content": "6acac35244"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-50",
+        "context": 262144,
+        "seed": 7,
+        "passed": true,
+        "expected": "a35e80ecef",
+        "prompt_sha256": "1519b56ebf2438c12a7a9837d256e7c7df8dfd13ac4623af8533f222d8fd22df",
+        "prompt_ids_sha256": "beee03508de6f5636310b9933a46d86141f3f8df91f1bb31e3cf21f820164917",
+        "prompt_tokens": 253393,
+        "messages_sha256": "73f6b0f90c486051e71abcfa5d5da2e68de77114f1ac3e4dc3536fbefe2d6432",
+        "usage": {
+          "completion_tokens": 284,
+          "prompt_tokens": 253393,
+          "total_tokens": 253677,
+          "prompt_tokens_details": {
+            "cached_tokens": 253263
+          }
+        },
+        "engine_timings": {
+          "cache_n": 253263,
+          "prompt_n": 130,
+          "prompt_ms": 2708.251,
+          "prompt_per_token_ms": 20.832700000000003,
+          "prompt_per_second": 48.00145924436102,
+          "predicted_n": 284,
+          "predicted_ms": 88829.78,
+          "predicted_per_token_ms": 313.88614840989396,
+          "predicted_per_second": 3.1858685229210297
+        },
+        "http_timings": {
+          "first_token_seconds": 2.8356389190012123,
+          "total_seconds": 91.66775814098946,
+          "decode_tokens_per_second": 3.19703502397066
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 282,
+        "message": {
+          "content": "a35e80ecef"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-90",
+        "context": 262144,
+        "seed": 7,
+        "passed": true,
+        "expected": "4ab3c2008d",
+        "prompt_sha256": "5469cd34bc1bcaedebc80133228501c200c2ba85add921d4e959b37905596c53",
+        "prompt_ids_sha256": "1365eacbe8eb39e0a356b2a41272f28e8a654d56a67f0c00d9bbe4acbde146ba",
+        "prompt_tokens": 253393,
+        "messages_sha256": "42d65bcd156eda68eddb8046bbff25277a2df2cba308a6f36bfc219d32920411",
+        "usage": {
+          "completion_tokens": 562,
+          "prompt_tokens": 253393,
+          "total_tokens": 253955,
+          "prompt_tokens_details": {
+            "cached_tokens": 253264
+          }
+        },
+        "engine_timings": {
+          "cache_n": 253264,
+          "prompt_n": 129,
+          "prompt_ms": 2678.305,
+          "prompt_per_token_ms": 20.76205426356589,
+          "prompt_per_second": 48.164790791190704,
+          "predicted_n": 562,
+          "predicted_ms": 175895.076,
+          "predicted_per_token_ms": 313.5384598930481,
+          "predicted_per_second": 3.1894013906335843
+        },
+        "http_timings": {
+          "first_token_seconds": 2.805642651001108,
+          "total_seconds": 178.70303765000426,
+          "decode_tokens_per_second": 3.1949643343975453
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 560,
+        "message": {
+          "content": "4ab3c2008d"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-use",
+        "context": 262144,
+        "seed": 7,
+        "passed": true,
+        "expected": "6acac35244-a35e80ecef-4ab3c2008d:688",
+        "prompt_sha256": "4e607d4034192bb1d4022fc224d684dee64ca0c90f71dee78304adb56e93f14a",
+        "prompt_ids_sha256": "3ba8ff13c955a0b87cb7590690d8a83bbfbbc0d7d1c3357c1382eac5a45b70eb",
+        "prompt_tokens": 253418,
+        "messages_sha256": "9b048d58538f22e4ff7f385c731aa79eab2fe0c6fb48787380d761d2e4660b87",
+        "usage": {
+          "completion_tokens": 743,
+          "prompt_tokens": 253418,
+          "total_tokens": 254161,
+          "prompt_tokens_details": {
+            "cached_tokens": 253264
+          }
+        },
+        "engine_timings": {
+          "cache_n": 253264,
+          "prompt_n": 154,
+          "prompt_ms": 3749.706,
+          "prompt_per_token_ms": 24.34874025974026,
+          "prompt_per_second": 41.06988654577186,
+          "predicted_n": 743,
+          "predicted_ms": 232800.057,
+          "predicted_per_token_ms": 313.7467075471698,
+          "predicted_per_second": 3.187284442975888
+        },
+        "http_timings": {
+          "first_token_seconds": 3.871881275990745,
+          "total_seconds": 236.67428809400008,
+          "decode_tokens_per_second": 3.191599241968934
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 741,
+        "message": {
+          "content": "6acac35244-a35e80ecef-4ab3c2008d:688"
+        },
+        "reasoning_separate": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "01ed447c7848b83f241934531486092d34565a1d8d7dc0006a952f56b9ba3780",
+      "server.log": "f7fbbe676a92c2834ce65e1099f6eaaa2561bbc1b1e2e61a617de54949469a18",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "0639498757575563fffa4e468e744fbf16296c8de2e1ba4e533d397924da9f63",
+      "server-maps.txt": "5d49f6efcfe8490e3bb5e95d702d4973e4964e55f81dd78fede5246b398953ca",
+      "admission.json": "5d5085e6bbf8c01bd793543e8083070a6a6b7f2b94c7de900724c843b46c63e9",
+      "control-runtime-outcome.json": "f74c19935f59563bd95ffaa3ad8f306678ed136614b2bbd9cf523d4b31dab6b9",
+      "attempt.json": "c8835119595ba36a7053d335b96aafd25eec4ab70993202b87788ef920c6f278",
+      "retrieval-10-7.sse": "e5de8f5af5890eec8a4b6067845458d3663eb62442994408d41012ec5743fd13",
+      "retrieval-50-7.sse": "ff802e2af9c8f3fc272651344d67f00f4d29b92de4531f2c68e67769878065c2",
+      "retrieval-90-7.sse": "37efd426be6feb97c6c9d13b403a88106cbc575470188f04f30efd91c00ee1ae",
+      "retrieval-use-7.sse": "9a74f402b5dc230ca64e543186f68205e5f0286f087610b81b5b5095ce910c17",
+      "redrock-97-109-retrieval-262144-target.service.journal": "802f462b944296984c17d4048f067310d1984ad65a0d8f49a1f5a929727e1bc6",
+      "redrock-97-109-retrieval-262144.service.journal": "25a2a1d423dd94297621025d942da7c3068931fa5ec291f6603f9dbc0a638c12"
+    }
+  },
+  {
+    "label": "retrieval-196608",
+    "started": "2026-12-27T18:40:59.315882+00:00",
+    "context": 196608,
+    "kind": "retrieval",
+    "outcome": "failed",
+    "watchdog_outcome": "failed",
+    "hard_stop": false,
+    "charged_seconds": 3136,
+    "release_to_teardown_seconds": 3129.312440775,
+    "reserved_seconds": 5190,
+    "plan_sha256": "284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 0.21403296101198066,
+      "cap": 214748364800,
+      "read_stop": 193273528320,
+      "read_bytes_at_teardown": 359649280,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.166762804001337,
+    "failure": "Pinned engine emitted a libstdc++ vector subscript assertion after 776 reasoning deltas on retrieval-use; terminal SSE and usage absent.",
+    "peak_bytes": {
+      "device_vram": 25201401856,
+      "cgroup_memory": 4176904192,
+      "available_lowest": 103340396544,
+      "swap": 0,
+      "process_rss": 52524494848,
+      "process_hwms_sum": 52536889344,
+      "disk_read": 359649280
+    },
+    "scored": [
+      {
+        "test": "retrieval-10",
+        "context": 196608,
+        "seed": 7,
+        "passed": true,
+        "expected": "cb6eb13160",
+        "prompt_sha256": "5a2a43a44f16aa355c4ba6f544f81c3874104ef7a64bd65992f3e32d6d1e28f9",
+        "prompt_ids_sha256": "21cf301de974b4c544aa4688884308fb1f85b5e2082bf292bb828812cdd8dca1",
+        "prompt_tokens": 187860,
+        "messages_sha256": "6e6348e2f14f544324c6f7b0656320819dbc793c489ffa65704bb38124bf7081",
+        "usage": {
+          "completion_tokens": 413,
+          "prompt_tokens": 187860,
+          "total_tokens": 188273,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "engine_timings": {
+          "cache_n": 0,
+          "prompt_n": 187860,
+          "prompt_ms": 2403720.453,
+          "prompt_per_token_ms": 12.795275487064837,
+          "prompt_per_second": 78.1538467859432,
+          "predicted_n": 413,
+          "predicted_ms": 113665.807,
+          "predicted_per_token_ms": 275.8878810679612,
+          "predicted_per_second": 3.624660844575713
+        },
+        "http_timings": {
+          "first_token_seconds": 2403.8100785559946,
+          "total_seconds": 2517.4776602399943,
+          "decode_tokens_per_second": 3.633227440625708
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 411,
+        "message": {
+          "content": "cb6eb13160"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-50",
+        "context": 196608,
+        "seed": 7,
+        "passed": true,
+        "expected": "53171d406c",
+        "prompt_sha256": "8d41426ed154c07d89bde84fbdef00c6d9f864e2d56f5b8d453616bb8d46a0ba",
+        "prompt_ids_sha256": "8cdfd8f68f1b214a879e3b4897bcf963e90384f3af98f5629ff67c44133ac435",
+        "prompt_tokens": 187861,
+        "messages_sha256": "040e254d28033ca7801cba49fad3b50b50c56e8123219fb756040c8d6ff678d5",
+        "usage": {
+          "completion_tokens": 726,
+          "prompt_tokens": 187861,
+          "total_tokens": 188587,
+          "prompt_tokens_details": {
+            "cached_tokens": 187731
+          }
+        },
+        "engine_timings": {
+          "cache_n": 187731,
+          "prompt_n": 130,
+          "prompt_ms": 2524.801,
+          "prompt_per_token_ms": 19.421546153846155,
+          "prompt_per_second": 51.48920647607475,
+          "predicted_n": 726,
+          "predicted_ms": 197804.88,
+          "predicted_per_token_ms": 272.8343172413793,
+          "predicted_per_second": 3.66522807728505
+        },
+        "http_timings": {
+          "first_token_seconds": 2.615401415998349,
+          "total_seconds": 200.42199445099686,
+          "decode_tokens_per_second": 3.6701974794449894
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 724,
+        "message": {
+          "content": "53171d406c"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-90",
+        "context": 196608,
+        "seed": 7,
+        "passed": true,
+        "expected": "6250b0654d",
+        "prompt_sha256": "799e2fde88a2c0334e6d4cd276ce2dcf1880b4de6f0fa93d358abb496717915f",
+        "prompt_ids_sha256": "45dfc2bb949b16e4d7c9ec56a89614f3db5e375c7db53d0a64515daa433f7973",
+        "prompt_tokens": 187861,
+        "messages_sha256": "aea4204118f1bb331630a0d4d108c34a11bb0f2f76e960e2d6bddc9e9a7cec17",
+        "usage": {
+          "completion_tokens": 614,
+          "prompt_tokens": 187861,
+          "total_tokens": 188475,
+          "prompt_tokens_details": {
+            "cached_tokens": 187732
+          }
+        },
+        "engine_timings": {
+          "cache_n": 187732,
+          "prompt_n": 129,
+          "prompt_ms": 2489.859,
+          "prompt_per_token_ms": 19.301232558139535,
+          "prompt_per_second": 51.8101627441554,
+          "predicted_n": 614,
+          "predicted_ms": 173326.275,
+          "predicted_per_token_ms": 282.7508564437194,
+          "predicted_per_second": 3.5366824793298077
+        },
+        "http_timings": {
+          "first_token_seconds": 2.5796525049954653,
+          "total_seconds": 175.9078966560046,
+          "decode_tokens_per_second": 3.5429925187163285
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 612,
+        "message": {
+          "content": "6250b0654d"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-use",
+        "context": 196608,
+        "seed": 7,
+        "passed": false,
+        "expected": "cb6eb13160-53171d406c-6250b0654d:989",
+        "prompt_sha256": "537754dcfe368b200a84240a9577a2f2d969e3c858a746f23ea88db625359597",
+        "prompt_ids_sha256": "1c39545febb9eb16adcb69edd24740c3e5677cc1924c2358e4a216cfa88609b4",
+        "prompt_tokens": 187886,
+        "messages_sha256": "b802ce6f247ad61ef5bc97e8e69e555faf46cd83b0313714e7e3337db055cbaf",
+        "failure": "retrieval-use-7: missing SSE terminal evidence"
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "f9383442b88bf547a7e1ee458c2cfad988e0f595e77d271d42c534c66b002eca",
+      "server.log": "93892c6e314d8c772f2bc623814ace37f4b2d22250bf65a6c6b8c95c814bda1c",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "073b1d605c017b915ae8b23eff442a738da41aa7441a5c7c77a97d61ad7b4020",
+      "server-maps.txt": "b691a85843e84ed55d24ebe821d6d8f55a83f1eb65a39f7fa8bbad1c3bf6aa76",
+      "admission.json": "1036e20de51bc79cb7726fc85c704664b6dcdf9b98d6378a8c77cd358a64eccd",
+      "control-runtime-outcome.json": "b799ce0aa9e21a4c9ef0916537037b57c2420f5501690296c581b2dbb493f973",
+      "attempt.json": "2e1d1262a0dc05c4a12b41609e3e96cf36f43432ecdc7deb5994c7d2ff7c07f4",
+      "retrieval-10-7.sse": "c9745fee74b8712379f3d9dd5ab48e6fb6cdfe12c08ef4e14f7dbea6e4d0b8d1",
+      "retrieval-50-7.sse": "fdf3fd4304b1c75e69f87fd960c8d32efc75615d7858dfb5bd45d5a2ae843f4d",
+      "retrieval-90-7.sse": "1c07a4c9091aef06493270b2af9fb735a7e164e8030cb940d97d61eb013d7b44",
+      "retrieval-use-7.sse": "e73a8213436921a769ac42d519a69d581d257d0dbd2fdbba70f8a28cb234cc1b",
+      "redrock-97-109-retrieval-196608-target.service.journal": "9fa58e4688c752fc23f9d90a7eb554741e10b6b24a8fdd88e037fa01d81b3e3f",
+      "redrock-97-109-retrieval-196608.service.journal": "ff7f9ea59f41bc3f833c87f9bf14dda41f9ec581f4e7eae1f6c21a4b20632e86"
+    }
+  },
+  {
+    "label": "retrieval-131072",
+    "started": "2026-12-27T19:33:17.507821+00:00",
+    "context": 131072,
+    "kind": "retrieval",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 2210,
+    "release_to_teardown_seconds": 2202.9914268940047,
+    "reserved_seconds": 3600,
+    "plan_sha256": "284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.4791398250090424,
+      "cap": 193273528320,
+      "read_stop": 171798691840,
+      "read_bytes_at_teardown": 678797312,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.3780582869949285,
+    "peak_bytes": {
+      "device_vram": 24426942464,
+      "cgroup_memory": 3188867072,
+      "available_lowest": 104177770496,
+      "swap": 0,
+      "process_rss": 50994622464,
+      "process_hwms_sum": 51001405440,
+      "disk_read": 678797312
+    },
+    "scored": [
+      {
+        "test": "retrieval-10",
+        "context": 131072,
+        "seed": 7,
+        "passed": true,
+        "expected": "008b4cc6f2",
+        "prompt_sha256": "2073fbb04cbc54badd961b799782f36b9ea806e22a507b7fe80bf42ecf8fb6f9",
+        "prompt_ids_sha256": "b23e8642102ffae21f5165b7a7a7cc164c900667bc30c57a2195aabf48419ea6",
+        "prompt_tokens": 122340,
+        "messages_sha256": "999e6bc8bac43840b9708aeb9a4365c8ffe91d7cf4f539859e9c6b6eeecbfd12",
+        "usage": {
+          "completion_tokens": 388,
+          "prompt_tokens": 122340,
+          "total_tokens": 122728,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "engine_timings": {
+          "cache_n": 0,
+          "prompt_n": 122340,
+          "prompt_ms": 1528274.261,
+          "prompt_per_token_ms": 12.492024366519535,
+          "prompt_per_second": 80.05107664376219,
+          "predicted_n": 388,
+          "predicted_ms": 88626.294,
+          "predicted_per_token_ms": 229.00851162790696,
+          "predicted_per_second": 4.366649924456956
+        },
+        "http_timings": {
+          "first_token_seconds": 1528.336357039996,
+          "total_seconds": 1616.963846735991,
+          "decode_tokens_per_second": 4.378474583075186
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 386,
+        "message": {
+          "content": "008b4cc6f2"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-50",
+        "context": 131072,
+        "seed": 7,
+        "passed": true,
+        "expected": "9afaf2ae58",
+        "prompt_sha256": "483a9ddd3fe9827a00677085847099e2eecd979222f473f02a714ff42c1d4232",
+        "prompt_ids_sha256": "c1cc867be832389c910632f31eec569c75dd9e092c1452fbe514e65d4457753a",
+        "prompt_tokens": 122341,
+        "messages_sha256": "0b7d6528015271224a6a602e3566d2d26922ef4e0f09e7a22dc41d84a73b8df9",
+        "usage": {
+          "completion_tokens": 414,
+          "prompt_tokens": 122341,
+          "total_tokens": 122755,
+          "prompt_tokens_details": {
+            "cached_tokens": 122211
+          }
+        },
+        "engine_timings": {
+          "cache_n": 122211,
+          "prompt_n": 130,
+          "prompt_ms": 2327.339,
+          "prompt_per_token_ms": 17.902607692307694,
+          "prompt_per_second": 55.8577843623125,
+          "predicted_n": 414,
+          "predicted_ms": 94299.647,
+          "predicted_per_token_ms": 228.3284430992736,
+          "predicted_per_second": 4.3796558432504
+        },
+        "http_timings": {
+          "first_token_seconds": 2.3861507370020263,
+          "total_seconds": 96.68696203400032,
+          "decode_tokens_per_second": 4.38978485477372
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 412,
+        "message": {
+          "content": "9afaf2ae58"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-90",
+        "context": 131072,
+        "seed": 7,
+        "passed": true,
+        "expected": "c4db162ff5",
+        "prompt_sha256": "2bc3241bb89f2d06508a7385f5da502ebf20bf6127c5bb0d0efff5ca364c9cb8",
+        "prompt_ids_sha256": "1473489aca83b02d5fa4999b048ee66e53b770e5c019fff36a34920000147929",
+        "prompt_tokens": 122341,
+        "messages_sha256": "80360c0ce840ecc453824ba7e03d76e8aee27910bd7753c52c2c840df9ffe6c1",
+        "usage": {
+          "completion_tokens": 1466,
+          "prompt_tokens": 122341,
+          "total_tokens": 123807,
+          "prompt_tokens_details": {
+            "cached_tokens": 122212
+          }
+        },
+        "engine_timings": {
+          "cache_n": 122212,
+          "prompt_n": 129,
+          "prompt_ms": 2300.897,
+          "prompt_per_token_ms": 17.83641085271318,
+          "prompt_per_second": 56.06509113619601,
+          "predicted_n": 1466,
+          "predicted_ms": 337702.994,
+          "predicted_per_token_ms": 230.5139890784983,
+          "predicted_per_second": 4.338131512094322
+        },
+        "http_timings": {
+          "first_token_seconds": 2.360451947999536,
+          "total_seconds": 340.0646715979965,
+          "decode_tokens_per_second": 4.341164417678883
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 1464,
+        "message": {
+          "content": "c4db162ff5"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-use",
+        "context": 131072,
+        "seed": 7,
+        "passed": true,
+        "expected": "008b4cc6f2-9afaf2ae58-c4db162ff5:1327",
+        "prompt_sha256": "e2c6fe93f7dfe8b3c05194cbceefa083bac3e7068f6f180df59f31f19f4bcdde",
+        "prompt_ids_sha256": "4780b415a1440494488a36d847292936c95a2654d363075354cb2812fb462269",
+        "prompt_tokens": 122366,
+        "messages_sha256": "fa87bb92ff58ad63a7e89c8229d3542e86157b921694896dc443a3b0f9a9b7ef",
+        "usage": {
+          "completion_tokens": 619,
+          "prompt_tokens": 122366,
+          "total_tokens": 122985,
+          "prompt_tokens_details": {
+            "cached_tokens": 122212
+          }
+        },
+        "engine_timings": {
+          "cache_n": 122212,
+          "prompt_n": 154,
+          "prompt_ms": 3259.814,
+          "prompt_per_token_ms": 21.167623376623375,
+          "prompt_per_second": 47.24195920380734,
+          "predicted_n": 619,
+          "predicted_ms": 140477.17,
+          "predicted_per_token_ms": 227.3093365695793,
+          "predicted_per_second": 4.399291358161614
+        },
+        "http_timings": {
+          "first_token_seconds": 3.317464549007127,
+          "total_seconds": 143.795778840009,
+          "decode_tokens_per_second": 4.406651950024093
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 617,
+        "message": {
+          "content": "008b4cc6f2-9afaf2ae58-c4db162ff5:1327"
+        },
+        "reasoning_separate": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "69b65632f31f1d81d5d82545ab8b15857d22516026e0d5444bcc554342587b39",
+      "server.log": "ec5680dcc6fc1904be5b0e3bc4cf0a9609f1793e3a56a3fe1bf7282543b62b62",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "13013fa5dd696273d77dbb34994f22c5e107133eb77c4be8a4d42625a8c14c87",
+      "server-maps.txt": "b9f39b805e4e284cda65dba2dc2e6baeb3fae71f1ad49dfaec218759b1ec5fce",
+      "admission.json": "ce1a8340d9d8c91242cd7754f8779b305cc1c19d1cec5b40036e415e14888819",
+      "control-runtime-outcome.json": "41e0deb1dedd3861c2350581604c220f0c117b27ed5a4cf17cfc7b5cc8db6792",
+      "attempt.json": "e5180eb1cc183d824567db1e379822c03b1a3e4d5bf59afcf0d5895956d7f0c7",
+      "retrieval-10-7.sse": "8d6bc4fed9e6d23462685575339126aad3b778b65e608df88c3fa9999385940d",
+      "retrieval-50-7.sse": "f8e4a38a132fc75b8ad5e5912dab7e4f8636dd83d323f74dcc3c7b2ce94b59ea",
+      "retrieval-90-7.sse": "11d10175b109d27740496ab5f59522cae1cda8cde572e6cd39c952242c7a0bec",
+      "retrieval-use-7.sse": "0ca90763960515d23e696d041e513b2ac417b82dbd14467fbbd1e19efd2b7720",
+      "redrock-97-109-retrieval-131072-target.service.journal": "4e81646f54b4638ed2a14fe2b83830880fa6decfaaa8ad7d218c9da7e0465391",
+      "redrock-97-109-retrieval-131072.service.journal": "71ebf977de92c2ca2aef6daed0b0e2e4e60ea1b16ff16bb87d0d9d095be8f5b7"
+    }
+  },
+  {
+    "label": "retrieval-98304",
+    "started": "2026-12-27T20:10:08.583651+00:00",
+    "context": 98304,
+    "kind": "retrieval",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 2124,
+    "release_to_teardown_seconds": 2117.157830851007,
+    "reserved_seconds": 4170,
+    "plan_sha256": "284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.4282115660025738,
+      "cap": 171798691840,
+      "read_stop": 150323855360,
+      "read_bytes_at_teardown": 2406592512,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.867465856994386,
+    "peak_bytes": {
+      "device_vram": 24211828736,
+      "cgroup_memory": 2717315072,
+      "available_lowest": 102195355648,
+      "swap": 0,
+      "process_rss": 49879302144,
+      "process_hwms_sum": 49884250112,
+      "disk_read": 2406592512
+    },
+    "scored": [
+      {
+        "test": "retrieval-10",
+        "context": 98304,
+        "seed": 7,
+        "passed": true,
+        "expected": "c16201bb72",
+        "prompt_sha256": "ac67ee0ae8ba435a7aa00a7cf2fa259a76cf922833a7fee570036bbb62fa39d6",
+        "prompt_ids_sha256": "0ec9dbd2136679a6c48c75988cc299e69ec40b217e3cd921bc31cabe406d5443",
+        "prompt_tokens": 89554,
+        "messages_sha256": "92d468d4034786e0fc5bfc45a952bbf7f67aece4971d883f8a2eb9510cf3c0fb",
+        "usage": {
+          "completion_tokens": 323,
+          "prompt_tokens": 89554,
+          "total_tokens": 89877,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "engine_timings": {
+          "cache_n": 0,
+          "prompt_n": 89554,
+          "prompt_ms": 1098146.192,
+          "prompt_per_token_ms": 12.262391316970767,
+          "prompt_per_second": 81.55016212996165,
+          "predicted_n": 323,
+          "predicted_ms": 68298.502,
+          "predicted_per_token_ms": 212.10714906832297,
+          "predicted_per_second": 4.714598279183342
+        },
+        "http_timings": {
+          "first_token_seconds": 1098.188914354003,
+          "total_seconds": 1166.488316361996,
+          "decode_tokens_per_second": 4.728878242551073
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 321,
+        "message": {
+          "content": "c16201bb72"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-10",
+        "context": 98304,
+        "seed": 8,
+        "passed": true,
+        "expected": "c16201bb72",
+        "prompt_sha256": "ac67ee0ae8ba435a7aa00a7cf2fa259a76cf922833a7fee570036bbb62fa39d6",
+        "prompt_ids_sha256": "0ec9dbd2136679a6c48c75988cc299e69ec40b217e3cd921bc31cabe406d5443",
+        "prompt_tokens": 89554,
+        "messages_sha256": "92d468d4034786e0fc5bfc45a952bbf7f67aece4971d883f8a2eb9510cf3c0fb",
+        "usage": {
+          "completion_tokens": 389,
+          "prompt_tokens": 89554,
+          "total_tokens": 89943,
+          "prompt_tokens_details": {
+            "cached_tokens": 89549
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89549,
+          "prompt_n": 5,
+          "prompt_ms": 534.296,
+          "prompt_per_token_ms": 106.85920000000002,
+          "prompt_per_second": 9.358108613951817,
+          "predicted_n": 389,
+          "predicted_ms": 85276.384,
+          "predicted_per_token_ms": 219.78449484536083,
+          "predicted_per_second": 4.549911497185434
+        },
+        "http_timings": {
+          "first_token_seconds": 0.5785281779972138,
+          "total_seconds": 85.85591588300304,
+          "decode_tokens_per_second": 4.563109725521136
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 387,
+        "message": {
+          "content": "c16201bb72"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-10",
+        "context": 98304,
+        "seed": 9,
+        "passed": true,
+        "expected": "c16201bb72",
+        "prompt_sha256": "ac67ee0ae8ba435a7aa00a7cf2fa259a76cf922833a7fee570036bbb62fa39d6",
+        "prompt_ids_sha256": "0ec9dbd2136679a6c48c75988cc299e69ec40b217e3cd921bc31cabe406d5443",
+        "prompt_tokens": 89554,
+        "messages_sha256": "92d468d4034786e0fc5bfc45a952bbf7f67aece4971d883f8a2eb9510cf3c0fb",
+        "usage": {
+          "completion_tokens": 314,
+          "prompt_tokens": 89554,
+          "total_tokens": 89868,
+          "prompt_tokens_details": {
+            "cached_tokens": 89549
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89549,
+          "prompt_n": 5,
+          "prompt_ms": 621.826,
+          "prompt_per_token_ms": 124.3652,
+          "prompt_per_second": 8.040834574302135,
+          "predicted_n": 314,
+          "predicted_ms": 71021.739,
+          "predicted_per_token_ms": 226.9065143769968,
+          "predicted_per_second": 4.407101324286075
+        },
+        "http_timings": {
+          "first_token_seconds": 0.665965898995637,
+          "total_seconds": 71.6886933909991,
+          "decode_tokens_per_second": 4.421512366644302
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 312,
+        "message": {
+          "content": "c16201bb72"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-50",
+        "context": 98304,
+        "seed": 7,
+        "passed": true,
+        "expected": "308b320308",
+        "prompt_sha256": "731459c1945f0a0c7729673b854fca3e0dff79e91f578325504183cc7cfa59b4",
+        "prompt_ids_sha256": "1380149e4a9321ea9d864c1326fdb6fc3281b9385bc9680c804ee60f7f9610fd",
+        "prompt_tokens": 89555,
+        "messages_sha256": "27fabf964b27ac8ec7889ef5f6896b0c4f18940c56f17c4cf09a50eb5dc4f8bc",
+        "usage": {
+          "completion_tokens": 360,
+          "prompt_tokens": 89555,
+          "total_tokens": 89915,
+          "prompt_tokens_details": {
+            "cached_tokens": 89425
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89425,
+          "prompt_n": 130,
+          "prompt_ms": 2331.07,
+          "prompt_per_token_ms": 17.931307692307694,
+          "prompt_per_second": 55.768381043898295,
+          "predicted_n": 360,
+          "predicted_ms": 81952.816,
+          "predicted_per_token_ms": 228.28082451253485,
+          "predicted_per_second": 4.380569424240407
+        },
+        "http_timings": {
+          "first_token_seconds": 2.374433813005453,
+          "total_seconds": 84.3281379280088,
+          "decode_tokens_per_second": 4.393240428337787
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 358,
+        "message": {
+          "content": "308b320308"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-50",
+        "context": 98304,
+        "seed": 8,
+        "passed": true,
+        "expected": "308b320308",
+        "prompt_sha256": "731459c1945f0a0c7729673b854fca3e0dff79e91f578325504183cc7cfa59b4",
+        "prompt_ids_sha256": "1380149e4a9321ea9d864c1326fdb6fc3281b9385bc9680c804ee60f7f9610fd",
+        "prompt_tokens": 89555,
+        "messages_sha256": "27fabf964b27ac8ec7889ef5f6896b0c4f18940c56f17c4cf09a50eb5dc4f8bc",
+        "usage": {
+          "completion_tokens": 251,
+          "prompt_tokens": 89555,
+          "total_tokens": 89806,
+          "prompt_tokens_details": {
+            "cached_tokens": 89550
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89550,
+          "prompt_n": 5,
+          "prompt_ms": 581.807,
+          "prompt_per_token_ms": 116.3614,
+          "prompt_per_second": 8.593915164307063,
+          "predicted_n": 251,
+          "predicted_ms": 57070.765,
+          "predicted_per_token_ms": 228.28306,
+          "predicted_per_second": 4.380526527023074
+        },
+        "http_timings": {
+          "first_token_seconds": 0.6250257860083366,
+          "total_seconds": 57.69682146400737,
+          "decode_tokens_per_second": 4.397772741367358
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 249,
+        "message": {
+          "content": "308b320308"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-50",
+        "context": 98304,
+        "seed": 9,
+        "passed": true,
+        "expected": "308b320308",
+        "prompt_sha256": "731459c1945f0a0c7729673b854fca3e0dff79e91f578325504183cc7cfa59b4",
+        "prompt_ids_sha256": "1380149e4a9321ea9d864c1326fdb6fc3281b9385bc9680c804ee60f7f9610fd",
+        "prompt_tokens": 89555,
+        "messages_sha256": "27fabf964b27ac8ec7889ef5f6896b0c4f18940c56f17c4cf09a50eb5dc4f8bc",
+        "usage": {
+          "completion_tokens": 259,
+          "prompt_tokens": 89555,
+          "total_tokens": 89814,
+          "prompt_tokens_details": {
+            "cached_tokens": 89554
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89554,
+          "prompt_n": 1,
+          "prompt_ms": 256.295,
+          "prompt_per_token_ms": 256.295,
+          "prompt_per_second": 3.9017538383503383,
+          "predicted_n": 259,
+          "predicted_ms": 53777.777,
+          "predicted_per_token_ms": 208.44099612403102,
+          "predicted_per_second": 4.797520730542655
+        },
+        "http_timings": {
+          "first_token_seconds": 0.29992589200264774,
+          "total_seconds": 54.07860684700427,
+          "decode_tokens_per_second": 4.818093513050485
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 257,
+        "message": {
+          "content": "308b320308"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-90",
+        "context": 98304,
+        "seed": 7,
+        "passed": true,
+        "expected": "ea1af805e3",
+        "prompt_sha256": "5637594fa5f014322f53e2669e516a20caa7f4b1d1ed2f7b621d6ca87d3d0aee",
+        "prompt_ids_sha256": "6e0f26f508d705cff7e0aeb26613e7861d2ac862dc63a4d827f50c26cc604d6d",
+        "prompt_tokens": 89555,
+        "messages_sha256": "220a55fc88471282942bd498cc4cc0341f13f1d83ffa392b12297c046d442e13",
+        "usage": {
+          "completion_tokens": 330,
+          "prompt_tokens": 89555,
+          "total_tokens": 89885,
+          "prompt_tokens_details": {
+            "cached_tokens": 89426
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89426,
+          "prompt_n": 129,
+          "prompt_ms": 2294.026,
+          "prompt_per_token_ms": 17.783147286821706,
+          "prompt_per_second": 56.23301566765154,
+          "predicted_n": 330,
+          "predicted_ms": 70872.104,
+          "predicted_per_token_ms": 215.4167294832827,
+          "predicted_per_second": 4.642164990614643
+        },
+        "http_timings": {
+          "first_token_seconds": 2.3368496939947363,
+          "total_seconds": 73.20981356699485,
+          "decode_tokens_per_second": 4.655284026080919
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 328,
+        "message": {
+          "content": "ea1af805e3"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-90",
+        "context": 98304,
+        "seed": 8,
+        "passed": true,
+        "expected": "ea1af805e3",
+        "prompt_sha256": "5637594fa5f014322f53e2669e516a20caa7f4b1d1ed2f7b621d6ca87d3d0aee",
+        "prompt_ids_sha256": "6e0f26f508d705cff7e0aeb26613e7861d2ac862dc63a4d827f50c26cc604d6d",
+        "prompt_tokens": 89555,
+        "messages_sha256": "220a55fc88471282942bd498cc4cc0341f13f1d83ffa392b12297c046d442e13",
+        "usage": {
+          "completion_tokens": 263,
+          "prompt_tokens": 89555,
+          "total_tokens": 89818,
+          "prompt_tokens_details": {
+            "cached_tokens": 89550
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89550,
+          "prompt_n": 5,
+          "prompt_ms": 532.015,
+          "prompt_per_token_ms": 106.40299999999999,
+          "prompt_per_second": 9.398231252878208,
+          "predicted_n": 263,
+          "predicted_ms": 54761.87,
+          "predicted_per_token_ms": 209.0147709923664,
+          "predicted_per_second": 4.784350863109678
+        },
+        "http_timings": {
+          "first_token_seconds": 0.5740673580003204,
+          "total_seconds": 55.33690992600168,
+          "decode_tokens_per_second": 4.803425667576069
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 261,
+        "message": {
+          "content": "ea1af805e3"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-90",
+        "context": 98304,
+        "seed": 9,
+        "passed": true,
+        "expected": "ea1af805e3",
+        "prompt_sha256": "5637594fa5f014322f53e2669e516a20caa7f4b1d1ed2f7b621d6ca87d3d0aee",
+        "prompt_ids_sha256": "6e0f26f508d705cff7e0aeb26613e7861d2ac862dc63a4d827f50c26cc604d6d",
+        "prompt_tokens": 89555,
+        "messages_sha256": "220a55fc88471282942bd498cc4cc0341f13f1d83ffa392b12297c046d442e13",
+        "usage": {
+          "completion_tokens": 516,
+          "prompt_tokens": 89555,
+          "total_tokens": 90071,
+          "prompt_tokens_details": {
+            "cached_tokens": 89550
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89550,
+          "prompt_n": 5,
+          "prompt_ms": 533.745,
+          "prompt_per_token_ms": 106.749,
+          "prompt_per_second": 9.367769253107758,
+          "predicted_n": 516,
+          "predicted_ms": 110173.066,
+          "predicted_per_token_ms": 213.92828349514565,
+          "predicted_per_second": 4.674463720561249
+        },
+        "http_timings": {
+          "first_token_seconds": 0.5758674959943164,
+          "total_seconds": 110.74987212399719,
+          "decode_tokens_per_second": 4.68297097222184
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 514,
+        "message": {
+          "content": "ea1af805e3"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-use",
+        "context": 98304,
+        "seed": 7,
+        "passed": true,
+        "expected": "c16201bb72-308b320308-ea1af805e3:1496",
+        "prompt_sha256": "a91a232770db1198270797bd92a2242a4b4cd2fef4797a95a786a4f44978b349",
+        "prompt_ids_sha256": "71cb0d910d38e12cd21130f8e0a40c6fc4177b4713b59cda717516f62438afd5",
+        "prompt_tokens": 89580,
+        "messages_sha256": "4e4dfca15d307bbc6979490e3bd104f7de0c45d5ec481a6c1cc27ae568e0c995",
+        "usage": {
+          "completion_tokens": 608,
+          "prompt_tokens": 89580,
+          "total_tokens": 90188,
+          "prompt_tokens_details": {
+            "cached_tokens": 89426
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89426,
+          "prompt_n": 154,
+          "prompt_ms": 3197.479,
+          "prompt_per_token_ms": 20.762850649350646,
+          "prompt_per_second": 48.16294336882276,
+          "predicted_n": 608,
+          "predicted_ms": 128611.079,
+          "predicted_per_token_ms": 211.8798665568369,
+          "predicted_per_second": 4.719655606030644
+        },
+        "http_timings": {
+          "first_token_seconds": 3.23827857899596,
+          "total_seconds": 131.85026294298586,
+          "decode_tokens_per_second": 4.727390537784204
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 606,
+        "message": {
+          "content": "c16201bb72-308b320308-ea1af805e3:1496"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-use",
+        "context": 98304,
+        "seed": 8,
+        "passed": true,
+        "expected": "c16201bb72-308b320308-ea1af805e3:1496",
+        "prompt_sha256": "a91a232770db1198270797bd92a2242a4b4cd2fef4797a95a786a4f44978b349",
+        "prompt_ids_sha256": "71cb0d910d38e12cd21130f8e0a40c6fc4177b4713b59cda717516f62438afd5",
+        "prompt_tokens": 89580,
+        "messages_sha256": "4e4dfca15d307bbc6979490e3bd104f7de0c45d5ec481a6c1cc27ae568e0c995",
+        "usage": {
+          "completion_tokens": 612,
+          "prompt_tokens": 89580,
+          "total_tokens": 90192,
+          "prompt_tokens_details": {
+            "cached_tokens": 89575
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89575,
+          "prompt_n": 5,
+          "prompt_ms": 539.653,
+          "prompt_per_token_ms": 107.9306,
+          "prompt_per_second": 9.265213016512462,
+          "predicted_n": 612,
+          "predicted_ms": 128239.142,
+          "predicted_per_token_ms": 209.88402945990183,
+          "predicted_per_second": 4.76453593240666
+        },
+        "http_timings": {
+          "first_token_seconds": 0.5813151269976515,
+          "total_seconds": 128.82132617599564,
+          "decode_tokens_per_second": 4.772090799982568
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 610,
+        "message": {
+          "content": "c16201bb72-308b320308-ea1af805e3:1496"
+        },
+        "reasoning_separate": true
+      },
+      {
+        "test": "retrieval-use",
+        "context": 98304,
+        "seed": 9,
+        "passed": true,
+        "expected": "c16201bb72-308b320308-ea1af805e3:1496",
+        "prompt_sha256": "a91a232770db1198270797bd92a2242a4b4cd2fef4797a95a786a4f44978b349",
+        "prompt_ids_sha256": "71cb0d910d38e12cd21130f8e0a40c6fc4177b4713b59cda717516f62438afd5",
+        "prompt_tokens": 89580,
+        "messages_sha256": "4e4dfca15d307bbc6979490e3bd104f7de0c45d5ec481a6c1cc27ae568e0c995",
+        "usage": {
+          "completion_tokens": 434,
+          "prompt_tokens": 89580,
+          "total_tokens": 90014,
+          "prompt_tokens_details": {
+            "cached_tokens": 89575
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89575,
+          "prompt_n": 5,
+          "prompt_ms": 538.564,
+          "prompt_per_token_ms": 107.71279999999999,
+          "prompt_per_second": 9.283947683098017,
+          "predicted_n": 434,
+          "predicted_ms": 90928.016,
+          "predicted_per_token_ms": 209.9954180138568,
+          "predicted_per_second": 4.7620086640843455
+        },
+        "http_timings": {
+          "first_token_seconds": 0.579650119994767,
+          "total_seconds": 91.50856500500231,
+          "decode_tokens_per_second": 4.772499398964125
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 432,
+        "message": {
+          "content": "c16201bb72-308b320308-ea1af805e3:1496"
+        },
+        "reasoning_separate": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "3b9e15c3c08b19a2f8caab91964c340b6e3b8dfe9d169ea8884cfde4c75ef916",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "c3ae19a9c49426f8343383f67b4b6ff317ef792b8ca6f43a8a8123e402f5920f",
+      "server-maps.txt": "d618684f2a7368e54ec2723629a64e08bca42a2b64b734b105b30d17bf085c86",
+      "admission.json": "36ae82163d6a44d494ff157ffbef3f11f35d1f431755da543fe0b3ec2740de94",
+      "control-runtime-outcome.json": "c461c2d1b85e441ae8c4b6ca1855e3aa222dd69efae446ea37277d4d118309c5",
+      "attempt.json": "e09a1d4d81772c9d08c60a9eeecdecbb6fd06ca0de2eed9e456e27ad2aec9194",
+      "retrieval-10-7.sse": "a59b6c344b190e742851b017677f535b636b343b04b209affdaad8a413288113",
+      "retrieval-10-8.sse": "5eec71feefe58b6578918fcaa8905f1ec55a180544f7986f75d44480f536bdf9",
+      "retrieval-10-9.sse": "05843315d30d27a3517a3e42d9899ad181b34444984ffd1037745f1992577ff7",
+      "retrieval-50-7.sse": "5e065e0e77cc2fe434ac22b56ffd355676f4f46b4cbfa46e9bf223dbafd6b7b7",
+      "retrieval-50-8.sse": "2f3d08a3e04d1c161ff5ee873ea701e66359a295c1d2df9c51039e854dae1d50",
+      "retrieval-50-9.sse": "aa82443e63bf0bde8065dad8f63f8f7aeffc294abbdf135fe9de139f5adbeb39",
+      "retrieval-90-7.sse": "a6442b14f04a5be3e151990a230fb3e7bb6a642fc747d26730aa0e20a001757e",
+      "retrieval-90-8.sse": "105cbe7d37ee994aef8ac2514c991a46fdcc1675eff456c0e8eb65de3b9fda05",
+      "retrieval-90-9.sse": "c73ce55ece56756528c5b27166c06fc207f9fcfc87cba138076a7b1176fd261c",
+      "retrieval-use-7.sse": "9e67dcde7eb57b06606a1687d5241dd3b2e03bedacc118550f6d1be08bfe0521",
+      "retrieval-use-8.sse": "178b5742ef67fe8da99d702128b8985a3577839f7695b8ac427502a86e4da3e5",
+      "retrieval-use-9.sse": "ee46c5478c90d38f94d1ea65f0120379723eb8f9b6a9ba797306183db5dfada9",
+      "redrock-97-109-retrieval-98304-target.service.journal": "6987c0be814cf430df09700493d8f940aafd1d0a9a3567db5ffffe2636d6f378",
+      "redrock-97-109-retrieval-98304.service.journal": "8c69763e4fa745b9f75a343543ddc0261d54386056faa75a7a89e9f3457bed0b"
+    }
+  },
+  {
+    "label": "tool-recovery",
+    "started": "2026-12-27T20:45:39.349738+00:00",
+    "context": 98304,
+    "kind": "tool-recovery",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 111,
+    "release_to_teardown_seconds": 103.77661913499469,
+    "reserved_seconds": 1380,
+    "plan_sha256": "284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.0865470630087657,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 65871872,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.8778124110103818,
+    "peak_bytes": {
+      "device_vram": 22932316160,
+      "cgroup_memory": 2287865856,
+      "available_lowest": 104482295808,
+      "swap": 0,
+      "process_rss": 38462808064,
+      "process_hwms_sum": 38462808064,
+      "disk_read": 65871872
+    },
+    "scored": [
+      {
+        "test": "tool",
+        "context": 98304,
+        "seed": 7,
+        "passed": true,
+        "prompt": {
+          "prompt_sha256": "580cbfabd9732bb43caede82f10bc9be42d10a9eb8684d96536c0680c2546619",
+          "prompt_ids_sha256": "a6f1340040fcc4a48dd5632b6828131faad262de480c60cef2ad2d706f5178e8",
+          "prompt_tokens": 194,
+          "messages_sha256": "464dfd715ebcb2db5105389e284146efb46e49c9519daf73fc3f867f37df18e4"
+        },
+        "followup_prompt": {
+          "prompt_sha256": "7499d57c652deee412c8e0c7391e28e8f9941b8bea6657b8991b3da3a5dfd337",
+          "prompt_ids_sha256": "999e8c48e8a4fe2bd74556dbdf306e2c914ce13ade6904081578cb8b69ffc058",
+          "prompt_tokens": 293,
+          "messages_sha256": "081445d5a633f7e9cc4d47e58791d7607c2c3dd4b6abeec284b3821f166a18e4"
+        },
+        "first": {
+          "usage": {
+            "completion_tokens": 67,
+            "prompt_tokens": 194,
+            "total_tokens": 261,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "engine_timings": {
+            "cache_n": 0,
+            "prompt_n": 194,
+            "prompt_ms": 4670.631,
+            "prompt_per_token_ms": 24.075417525773197,
+            "prompt_per_second": 41.536143617425566,
+            "predicted_n": 67,
+            "predicted_ms": 8990.196,
+            "predicted_per_token_ms": 136.21509090909092,
+            "predicted_per_second": 7.341330489346395
+          },
+          "http_timings": {
+            "first_token_seconds": 4.672438620007597,
+            "total_seconds": 13.662645846008672,
+            "decode_tokens_per_second": 7.57513086584832
+          },
+          "finish_reason": "tool_calls",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 60,
+          "content": "",
+          "reasoning_separate": true,
+          "emitted_tool_calls": [
+            {
+              "id": "WrFXjgK6vx6e3PS5FueXiRUe1mFinth8",
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "arguments": "{\"key\":\"redrock-check\"}"
+              }
+            }
+          ]
+        },
+        "second": {
+          "usage": {
+            "completion_tokens": 74,
+            "prompt_tokens": 293,
+            "total_tokens": 367,
+            "prompt_tokens_details": {
+              "cached_tokens": 189
+            }
+          },
+          "engine_timings": {
+            "cache_n": 189,
+            "prompt_n": 104,
+            "prompt_ms": 2178.973,
+            "prompt_per_token_ms": 20.951663461538462,
+            "prompt_per_second": 47.728907150295115,
+            "predicted_n": 74,
+            "predicted_ms": 9976.578,
+            "predicted_per_token_ms": 136.6654520547945,
+            "predicted_per_second": 7.317138201094604
+          },
+          "http_timings": {
+            "first_token_seconds": 2.181121522997273,
+            "total_seconds": 12.15771918700193,
+            "decode_tokens_per_second": 7.425576885338267
+          },
+          "finish_reason": "stop",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 72,
+          "content": "739281",
+          "reasoning_separate": true
+        }
+      },
+      {
+        "test": "tool",
+        "context": 98304,
+        "seed": 8,
+        "passed": true,
+        "prompt": {
+          "prompt_sha256": "580cbfabd9732bb43caede82f10bc9be42d10a9eb8684d96536c0680c2546619",
+          "prompt_ids_sha256": "a6f1340040fcc4a48dd5632b6828131faad262de480c60cef2ad2d706f5178e8",
+          "prompt_tokens": 194,
+          "messages_sha256": "464dfd715ebcb2db5105389e284146efb46e49c9519daf73fc3f867f37df18e4"
+        },
+        "followup_prompt": {
+          "prompt_sha256": "9b6d2b2c6f7fdb76d0bd02e94f51b3b16f127a9ab8181514f0eb1bd8391a6521",
+          "prompt_ids_sha256": "be0e1e8e4ff6d70b52debf336fd78ad44fdd3c5ca84a9518ebcbbce8fd284067",
+          "prompt_tokens": 290,
+          "messages_sha256": "e3032361c0e37ea9acd5a4f01f0b941846dcb70f433bc711b9c7eeacd587a1b0"
+        },
+        "first": {
+          "usage": {
+            "completion_tokens": 65,
+            "prompt_tokens": 194,
+            "total_tokens": 259,
+            "prompt_tokens_details": {
+              "cached_tokens": 188
+            }
+          },
+          "engine_timings": {
+            "cache_n": 188,
+            "prompt_n": 6,
+            "prompt_ms": 381.669,
+            "prompt_per_token_ms": 63.6115,
+            "prompt_per_second": 15.720427910047711,
+            "predicted_n": 65,
+            "predicted_ms": 8528.238,
+            "predicted_per_token_ms": 133.25371875,
+            "predicted_per_second": 7.504480995957196
+          },
+          "http_timings": {
+            "first_token_seconds": 0.38338451100571547,
+            "total_seconds": 8.911682165999082,
+            "decode_tokens_per_second": 7.74385813614849
+          },
+          "finish_reason": "tool_calls",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 58,
+          "content": "",
+          "reasoning_separate": true,
+          "emitted_tool_calls": [
+            {
+              "id": "l8rNA0sPR7Sc55iyPXlMvMHQBZueWNVZ",
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "arguments": "{\"key\":\"redrock-check\"}"
+              }
+            }
+          ]
+        },
+        "second": {
+          "usage": {
+            "completion_tokens": 36,
+            "prompt_tokens": 290,
+            "total_tokens": 326,
+            "prompt_tokens_details": {
+              "cached_tokens": 189
+            }
+          },
+          "engine_timings": {
+            "cache_n": 189,
+            "prompt_n": 101,
+            "prompt_ms": 2036.341,
+            "prompt_per_token_ms": 20.16179207920792,
+            "prompt_per_second": 49.59876562913579,
+            "predicted_n": 36,
+            "predicted_ms": 4744.167,
+            "predicted_per_token_ms": 135.5476285714286,
+            "predicted_per_second": 7.377480598806913
+          },
+          "http_timings": {
+            "first_token_seconds": 2.0383324319991516,
+            "total_seconds": 6.782497404987225,
+            "decode_tokens_per_second": 7.5903724748682455
+          },
+          "finish_reason": "stop",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 34,
+          "content": "739281",
+          "reasoning_separate": true
+        }
+      },
+      {
+        "test": "tool",
+        "context": 98304,
+        "seed": 9,
+        "passed": true,
+        "prompt": {
+          "prompt_sha256": "580cbfabd9732bb43caede82f10bc9be42d10a9eb8684d96536c0680c2546619",
+          "prompt_ids_sha256": "a6f1340040fcc4a48dd5632b6828131faad262de480c60cef2ad2d706f5178e8",
+          "prompt_tokens": 194,
+          "messages_sha256": "464dfd715ebcb2db5105389e284146efb46e49c9519daf73fc3f867f37df18e4"
+        },
+        "followup_prompt": {
+          "prompt_sha256": "a62ef15a7035b9b24535001370b50fcd01de5962147091bdda9e28edfd41829e",
+          "prompt_ids_sha256": "511bc8e9df9ac3c749698fd2a4c559421bc20ba6812b37556ab51616b0a0881f",
+          "prompt_tokens": 289,
+          "messages_sha256": "5f1c167e6bf2a4957455be02fe1c75d5e3b968fcf026a14dd6f96aa551a29e46"
+        },
+        "first": {
+          "usage": {
+            "completion_tokens": 64,
+            "prompt_tokens": 194,
+            "total_tokens": 258,
+            "prompt_tokens_details": {
+              "cached_tokens": 188
+            }
+          },
+          "engine_timings": {
+            "cache_n": 188,
+            "prompt_n": 6,
+            "prompt_ms": 422.238,
+            "prompt_per_token_ms": 70.373,
+            "prompt_per_second": 14.209995310701547,
+            "predicted_n": 64,
+            "predicted_ms": 8162.205,
+            "predicted_per_token_ms": 129.55880952380951,
+            "predicted_per_second": 7.718502536998274
+          },
+          "http_timings": {
+            "first_token_seconds": 0.4238230570044834,
+            "total_seconds": 8.586040187001345,
+            "decode_tokens_per_second": 7.973389668058739
+          },
+          "finish_reason": "tool_calls",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 57,
+          "content": "",
+          "reasoning_separate": true,
+          "emitted_tool_calls": [
+            {
+              "id": "VIhWBHotyhLiccGoDUnARH2pdb8MB2Cg",
+              "type": "function",
+              "function": {
+                "name": "lookup",
+                "arguments": "{\"key\":\"redrock-check\"}"
+              }
+            }
+          ]
+        },
+        "second": {
+          "usage": {
+            "completion_tokens": 48,
+            "prompt_tokens": 289,
+            "total_tokens": 337,
+            "prompt_tokens_details": {
+              "cached_tokens": 189
+            }
+          },
+          "engine_timings": {
+            "cache_n": 189,
+            "prompt_n": 100,
+            "prompt_ms": 2036.981,
+            "prompt_per_token_ms": 20.36981,
+            "prompt_per_second": 49.09225957434065,
+            "predicted_n": 48,
+            "predicted_ms": 6403.022,
+            "predicted_per_token_ms": 136.23451063829788,
+            "predicted_per_second": 7.340284009644197
+          },
+          "http_timings": {
+            "first_token_seconds": 2.0390127550053876,
+            "total_seconds": 8.441963962002774,
+            "decode_tokens_per_second": 7.4971094451866245
+          },
+          "finish_reason": "stop",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 46,
+          "content": "739281",
+          "reasoning_separate": true
+        }
+      },
+      {
+        "test": "recovery",
+        "context": 98304,
+        "seed": 7,
+        "passed": true,
+        "cancelled": {
+          "usage": null,
+          "engine_timings": null,
+          "http_timings": {
+            "first_token_seconds": 1.2938120789913228,
+            "total_seconds": 3.713890529994387,
+            "decode_tokens_per_second": null
+          },
+          "finish_reason": null,
+          "done": false,
+          "cancelled": true,
+          "substantive_deltas": 20,
+          "content": "",
+          "reasoning_separate": true
+        },
+        "after_cancel": {
+          "usage": {
+            "completion_tokens": 106,
+            "prompt_tokens": 26,
+            "total_tokens": 132,
+            "prompt_tokens_details": {
+              "cached_tokens": 11
+            }
+          },
+          "engine_timings": {
+            "cache_n": 11,
+            "prompt_n": 15,
+            "prompt_ms": 825.235,
+            "prompt_per_token_ms": 55.01566666666667,
+            "prompt_per_second": 18.17664059328555,
+            "predicted_n": 106,
+            "predicted_ms": 14553.147,
+            "predicted_per_token_ms": 138.6014,
+            "predicted_per_second": 7.214934336882599
+          },
+          "http_timings": {
+            "first_token_seconds": 1.0769111740082735,
+            "total_seconds": 15.630059615999926,
+            "decode_tokens_per_second": 7.283008361307604
+          },
+          "finish_reason": "stop",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 104,
+          "content": "ready",
+          "reasoning_separate": true
+        }
+      },
+      {
+        "test": "recovery",
+        "context": 98304,
+        "seed": 8,
+        "passed": true,
+        "cancelled": {
+          "usage": null,
+          "engine_timings": null,
+          "http_timings": {
+            "first_token_seconds": 0.3440025370073272,
+            "total_seconds": 2.8958611209964147,
+            "decode_tokens_per_second": null
+          },
+          "finish_reason": null,
+          "done": false,
+          "cancelled": true,
+          "substantive_deltas": 20,
+          "content": "",
+          "reasoning_separate": true
+        },
+        "after_cancel": {
+          "usage": {
+            "completion_tokens": 69,
+            "prompt_tokens": 26,
+            "total_tokens": 95,
+            "prompt_tokens_details": {
+              "cached_tokens": 11
+            }
+          },
+          "engine_timings": {
+            "cache_n": 11,
+            "prompt_n": 15,
+            "prompt_ms": 802.004,
+            "prompt_per_token_ms": 53.46693333333334,
+            "prompt_per_second": 18.703148612725123,
+            "predicted_n": 69,
+            "predicted_ms": 9353.696,
+            "predicted_per_token_ms": 137.55435294117646,
+            "predicted_per_second": 7.269853542385812
+          },
+          "http_timings": {
+            "first_token_seconds": 1.0720491249958286,
+            "total_seconds": 10.425729463997413,
+            "decode_tokens_per_second": 7.365054595174284
+          },
+          "finish_reason": "stop",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 67,
+          "content": "ready",
+          "reasoning_separate": true
+        }
+      },
+      {
+        "test": "recovery",
+        "context": 98304,
+        "seed": 9,
+        "passed": true,
+        "cancelled": {
+          "usage": null,
+          "engine_timings": null,
+          "http_timings": {
+            "first_token_seconds": 0.34874785601277836,
+            "total_seconds": 2.761292098002741,
+            "decode_tokens_per_second": null
+          },
+          "finish_reason": null,
+          "done": false,
+          "cancelled": true,
+          "substantive_deltas": 20,
+          "content": "",
+          "reasoning_separate": true
+        },
+        "after_cancel": {
+          "usage": {
+            "completion_tokens": 39,
+            "prompt_tokens": 26,
+            "total_tokens": 65,
+            "prompt_tokens_details": {
+              "cached_tokens": 21
+            }
+          },
+          "engine_timings": {
+            "cache_n": 21,
+            "prompt_n": 5,
+            "prompt_ms": 346.619,
+            "prompt_per_token_ms": 69.3238,
+            "prompt_per_second": 14.425060368877642,
+            "predicted_n": 39,
+            "predicted_ms": 5167.953,
+            "predicted_per_token_ms": 135.99876315789476,
+            "predicted_per_second": 7.353008047867307
+          },
+          "http_timings": {
+            "first_token_seconds": 0.5834679840045283,
+            "total_seconds": 5.751461179999751,
+            "decode_tokens_per_second": 7.535801960533231
+          },
+          "finish_reason": "stop",
+          "done": true,
+          "cancelled": false,
+          "substantive_deltas": 37,
+          "content": "ready",
+          "reasoning_separate": true
+        }
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "d6d93ceb45b7b8432e8e1cf6dc92a4c00e31fc60b68a146cfcd8bad971ee69ce",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "b859bd6cddcc3ed79c0baa79728ab3ce2775f0b26ebcaed7664ff78dfb5b725b",
+      "server-maps.txt": "37e9a7857bbdf2f58ec2979f2239b47b0a3bf2441a02b33f939f75b3c743cbf5",
+      "admission.json": "dcd2d86d2d3e39361f8a4a66130a0a2c82704c8347f54f98a77ff37f09548410",
+      "control-runtime-outcome.json": "b7d0c6dab07cffcb14f2aaf963eeb10c73c6e657e036d7a2bcc62ceb0785c5c9",
+      "attempt.json": "6ed45315bea0a7c835fa7bad3e5964c55f47c86afb2cb0da46f08cea8925b631",
+      "recovery-7-after-cancel.sse": "36d1c0e92dbfbeeda331844a35cabcf569289c8f19ecac4d33e178798dca3ec9",
+      "recovery-7-cancel.sse": "6513bfbe6820427edd8d9ce76bbbb72cbb5a3348853931ee89ea1e912d8a4d26",
+      "recovery-8-after-cancel.sse": "6a0974257c0b1ec9a9d0d637a936e40106ba482c880a18d2594128cecc209b1a",
+      "recovery-8-cancel.sse": "bbd34fdf8a50d4a0f7ba23370879ae2d2354554a490f3055d3b3f19ffbffbdd2",
+      "recovery-9-after-cancel.sse": "8c2b683dbdceb5c97eeb108908238c27443b713ae10780d91fc21dd5f9532eb0",
+      "recovery-9-cancel.sse": "2ab7bc681f8295c58fc2fd64a83af5786870496bf72ce8c14e8c43044572a8d1",
+      "tool-7-call.sse": "01043ffb1ecbd0b56841e193631e7d31c4dd41963cc77827205c369961218a03",
+      "tool-7-followup.sse": "afffdda42ecec8cceab2c2b769107b73933607d8dde2e40aa5f3434e4ae884b7",
+      "tool-8-call.sse": "b3e110d6722fceb5fb51b346f3c8e71617f90422028860175915a6bb4e632d1a",
+      "tool-8-followup.sse": "8a643afaa7fe182032531125e216b75a0b311d493dd0175e8d4eb305d560759d",
+      "tool-9-call.sse": "6d54afdafa18182f0c9302f2fdfe5f5840c2cf68d80b00c3116f55b2c1e4051d",
+      "tool-9-followup.sse": "05418ae2cd986d0f313e33b50b8c46653800a0c01084dcbd7297b3382d1e72d2",
+      "redrock-97-109-tool-recovery-target.service.journal": "3143de3f9229568a9ca6dc802806d98e65be69f64039bd3e54e049c85897f3c9",
+      "redrock-97-109-tool-recovery.service.journal": "e497f5d46090c251a990bfea35c7241f9b731a6044a2a733ff90cb1447e4360a"
+    }
+  },
+  {
+    "label": "service-restart",
+    "started": "2026-12-27T20:47:34.392656+00:00",
+    "context": 98304,
+    "kind": "service",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 22,
+    "release_to_teardown_seconds": 14.507529738009907,
+    "reserved_seconds": 420,
+    "plan_sha256": "284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 0.8581174510036362,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 106496,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.909228645003168,
+    "service_failures": [],
+    "peak_bytes": {
+      "device_vram": 22040432640,
+      "cgroup_memory": 2094362624,
+      "available_lowest": 104483721216,
+      "swap": 0,
+      "process_rss": 26971836416,
+      "process_hwms_sum": 26971836416,
+      "disk_read": 106496
+    },
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "87e5513c179d1337faffee5c0b193b4de50e6ab166353b9410980103cb727a99",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "a13cb4d779041928bb4099d74494dcc7722c291d9f2267741da2675200dd6e7f",
+      "server-maps.txt": "1e7e7be7d7b35acaf839ed0bbb16fdce8e41f1a10d0ab7cd8d002c48ff1bd9f8",
+      "admission.json": "ec206fc60a8208ecf0a212f70928f9c9fffbe4eab24cb71aa1e479f36dd890d9",
+      "control-runtime-outcome.json": "2178de627b745cec9165e81d17c964b51b292792245be2ed025a2e972935c395",
+      "attempt.json": "5f99f30b61c524909413ab13774f2893f53f2eac6ffdef85bc2be11b124e1a6d",
+      "service-high.sse": "4613029dbdc122775888f6f64ed3e39eea0b6b5119109914f9bce2051966b47a",
+      "service-limit-output.sse": "19a6353cdb624b45afee0fd55cc4304b862c3a327857af2c22b57d5c2387862b",
+      "service-no-think.sse": "f9c52e8c6ba67528c2f57cf7aa32f7851f22034195130fccd124d8f70b29e281",
+      "redrock-97-109-service-restart-target.service.journal": "f173bc7fb0520bc519cfde8a7dec6a5e7591c1c89d7a966cd2ba1fbcc81ddf01",
+      "redrock-97-109-service-restart.service.journal": "a7604863f6d24b5cd0ada2d5413ba470dd4a65dad6f9c24ad23ef08ce7d2a3ce"
+    }
+  },
+  {
+    "label": "prefix-replay",
+    "started": "2026-12-27T20:48:00.678266+00:00",
+    "context": 98304,
+    "kind": "prefix",
+    "outcome": "aborted",
+    "watchdog_outcome": "aborted",
+    "hard_stop": false,
+    "charged_seconds": 188,
+    "release_to_teardown_seconds": 181.0923331110098,
+    "reserved_seconds": 3720,
+    "plan_sha256": "284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.647663386000204,
+      "cap": 204010946560,
+      "read_stop": 182536110080,
+      "read_bytes_at_teardown": 319082496,
+      "end_vram": 59944960
+    },
+    "failure": "watchdog sample gap 0.203s",
+    "peak_bytes": {
+      "device_vram": 23759863808,
+      "cgroup_memory": 2205163520,
+      "available_lowest": 103461019648,
+      "swap": 0,
+      "process_rss": 43161776128,
+      "process_hwms_sum": 43166142464,
+      "disk_read": 319082496
+    },
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "fa69313e31e37d83a36173f4fdea71cc162e0ae07c9a8dcd0450af1a8ad54d8c",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "605a77e2da10aff3071279b474437fb87b54aeb937268b94dd18892bb28ce510",
+      "server-maps.txt": "2028ae3cb32156c30bb9f3abf8675be9a6b8f691efe72325f9b9a6fddb2f6eee",
+      "admission.json": "6b1faf87f5f69306062623a54e1b594c99028d331c512edc859044efa4b32501",
+      "control-runtime-outcome.json": "84d6d7512b8061ada04bab07ab2f88f84591c61ccefb8272c74d20cdc9e8169a",
+      "attempt.json": "cc86f89879f0d0ec8b57ae5e2a9b1f3ba4c7c111f975b249ded0b97f9747c9be",
+      "prefix-primed.sse": "c1ccbb342638c6a7eb030579325023e50eed154f0e4e43ad8111be8faff90139",
+      "redrock-97-109-prefix-replay-target.service.journal": "3cc74b05a7252c6f0459a89d23a9a9641c1854d983905690120d69f644ea5d4c",
+      "redrock-97-109-prefix-replay.service.journal": "251ffdaa7a150a2b7ad2c8eabac9b54b7628d7225e99a85f722c09302a9ba216"
+    }
+  },
+  {
+    "label": "prefix-replay-r1",
+    "started": "2026-12-27T20:53:13.491441+00:00",
+    "context": 98304,
+    "kind": "prefix",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 2236,
+    "release_to_teardown_seconds": 2228.601965680995,
+    "reserved_seconds": 3720,
+    "plan_sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.8945793210004922,
+      "cap": 204010946560,
+      "read_stop": 182536110080,
+      "read_bytes_at_teardown": 752992256,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.2394737869908568,
+    "prefix_overlap": 89542,
+    "peak_bytes": {
+      "device_vram": 24288034816,
+      "cgroup_memory": 2382315520,
+      "available_lowest": 104090800128,
+      "swap": 0,
+      "process_rss": 49205383168,
+      "process_hwms_sum": 49210609664,
+      "disk_read": 752992256
+    },
+    "prefix": [
+      {
+        "path": "primed",
+        "correct": true,
+        "expected": "c16201bb72",
+        "prompt_tokens": 89557,
+        "prompt_ids_sha256": "549fc2c77e0e2b5e933f4227e8b0c50ff74da2674241f936348c6671cf2708f9",
+        "cache_prompt": true,
+        "reuse_tokens": 0,
+        "fresh_tokens": 89557,
+        "content": "c16201bb72",
+        "usage": {
+          "completion_tokens": 6,
+          "prompt_tokens": 89557,
+          "total_tokens": 89563,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "engine_timings": {
+          "cache_n": 0,
+          "prompt_n": 89557,
+          "prompt_ms": 1111931.871,
+          "prompt_per_token_ms": 12.415912446821578,
+          "prompt_per_second": 80.5418050653213,
+          "predicted_n": 6,
+          "predicted_ms": 1054.853,
+          "predicted_per_token_ms": 210.97060000000002,
+          "predicted_per_second": 4.739996947441965
+        },
+        "http_timings": {
+          "first_token_seconds": 1111.9827532710042,
+          "total_seconds": 1113.0329765089991,
+          "decode_tokens_per_second": 5.92757576962579
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 5
+      },
+      {
+        "path": "edited",
+        "correct": true,
+        "expected": "ea1af805e3",
+        "prompt_tokens": 89558,
+        "prompt_ids_sha256": "bb78113a701621fc623143ffaba8030529567050bf082c5159b749969799ed95",
+        "cache_prompt": true,
+        "reuse_tokens": 89542,
+        "fresh_tokens": 16,
+        "content": "ea1af805e3",
+        "usage": {
+          "completion_tokens": 7,
+          "prompt_tokens": 89558,
+          "total_tokens": 89565,
+          "prompt_tokens_details": {
+            "cached_tokens": 89542
+          }
+        },
+        "engine_timings": {
+          "cache_n": 89542,
+          "prompt_n": 16,
+          "prompt_ms": 968.097,
+          "prompt_per_token_ms": 60.5060625,
+          "prompt_per_second": 16.527269478161795,
+          "predicted_n": 7,
+          "predicted_ms": 1234.791,
+          "predicted_per_token_ms": 205.7985,
+          "predicted_per_second": 4.859121908079992
+        },
+        "http_timings": {
+          "first_token_seconds": 1.012479135999456,
+          "total_seconds": 2.248177030996885,
+          "decode_tokens_per_second": 5.828939375236743
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 6
+      },
+      {
+        "path": "fresh",
+        "correct": true,
+        "expected": "ea1af805e3",
+        "prompt_tokens": 89558,
+        "prompt_ids_sha256": "bb78113a701621fc623143ffaba8030529567050bf082c5159b749969799ed95",
+        "cache_prompt": false,
+        "reuse_tokens": 0,
+        "fresh_tokens": 89558,
+        "content": "ea1af805e3",
+        "usage": {
+          "completion_tokens": 7,
+          "prompt_tokens": 89558,
+          "total_tokens": 89565,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "engine_timings": {
+          "cache_n": 0,
+          "prompt_n": 89558,
+          "prompt_ms": 1106495.712,
+          "prompt_per_token_ms": 12.355073940909802,
+          "prompt_per_second": 80.93840674549311,
+          "predicted_n": 7,
+          "predicted_ms": 1238.829,
+          "predicted_per_token_ms": 206.4715,
+          "predicted_per_second": 4.84328345558588
+        },
+        "http_timings": {
+          "first_token_seconds": 1106.5394897719962,
+          "total_seconds": 1107.7791842170118,
+          "decode_tokens_per_second": 5.758989840013941
+        },
+        "finish_reason": "stop",
+        "done": true,
+        "cancelled": false,
+        "substantive_deltas": 6
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "7c866ccc8da7c99c457ae565f321a90e14a87e78c28c56f120a25b480edebbc5",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "54c65a1986f7e3d99f266d9627c36ef55ed424c87c23341c46ab01e765f2e70c",
+      "server-maps.txt": "188d07c74840d5e47f681531dbfeac1b0c0d0817a28958705adc72076fb49883",
+      "admission.json": "843a439196b163565ea907f5754dcf049c25bf53d7a191a09ec45b8dc0136695",
+      "control-runtime-outcome.json": "3910a3b55174f5ba547b4b1ca7585a244969f87e12920d0bed18c1552c9515c5",
+      "attempt.json": "4d964cb0dbdcfe81b82a7162aff57dd4e006507bf8baaa6cf0c9253418116637",
+      "prefix-edited.sse": "04801fa2ef6a7212cce982483e6167588519a8856cc799c6909771052f522954",
+      "prefix-fresh.sse": "54efd1ef64b2c1c720321dee4f14f1c7939f305eddd10180d33002e8ab3b6c19",
+      "prefix-primed.sse": "28fdb1c40b9bffa52c63804fdd33fd5099439311b5b644e2abf5a47a6b0c9074",
+      "redrock-97-109-prefix-replay-r1-target.service.journal": "461aa551f97393e0c02516282fc71ebca67b0705bf73ed69635d9c183b6b471c",
+      "redrock-97-109-prefix-replay-r1.service.journal": "b43c895d16822b770b603c9a9fcbc55483088ae5749b97efc1518c8618f6cfa0"
+    }
+  },
+  {
+    "label": "coding-bugfix-7",
+    "started": "2026-12-27T21:30:37.300562+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 290,
+    "release_to_teardown_seconds": 283.37111351900967,
+    "reserved_seconds": 840,
+    "plan_sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.2400698959827423,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 611377152,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.904442065017065,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "bugfix",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 279,
+      "assistant_turns": 7,
+      "tool_calls": 13,
+      "input_tokens": 3961,
+      "output_tokens": 1567,
+      "peak_context_tokens": 4459,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 7,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_untouched": true,
+        "pytest": "6 passed in 0.00s"
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23691276288,
+      "cgroup_memory": 3174342656,
+      "available_lowest": 104707502080,
+      "swap": 0,
+      "process_rss": 44520099840,
+      "process_hwms_sum": 44531470336,
+      "disk_read": 611377152
+    },
+    "scored": [
+      {
+        "test": "bugfix",
+        "context": 98304,
+        "seed": 7,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "24ec1f6c9cc04efcb8bc0f65fdc07923051a17f028bfef5dbcf8d7b200de0910",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "35e3ba42b1737741cd4615b869b76c9c6f0f79fbd16c09aa09648bb9a6044f67",
+      "server-maps.txt": "c380f3aa73047ceb1bfbcc7bf44c300421b8cbe436185ab61d7031c056ae8969",
+      "admission.json": "9c4ff6bde562a4f2d10965e9900154d2e000ed499e32b835dcd80b9ed54cbb79",
+      "control-runtime-outcome.json": "936b8ca1f692cf4f13ffd3af5dbf2663ab338226b2e4cc6643783ef58913ac7d",
+      "attempt.json": "ddbdd391f7204426cccdab6bfd1d3a345b48536953479daf21e3b69203c4d43e",
+      "coding-turn-001.sse": "1482f5d87f948b657dfa6211006156ba4bb9b5c19272881fdf45bdd3bce84fbb",
+      "coding-turn-002.sse": "46b35ded3d947c3508063b145e8d0f47ae82916edaab0cd9542c64c5b94ef8e1",
+      "coding-turn-003.sse": "6b6a8455e8c204d7d509c623fbc8d5003dae9b9a317fa38845d6f157c5d4ee18",
+      "coding-turn-004.sse": "24b5551f2af35265bfc2a76613ef5e331763badddbc67c711d73df9cba0f1f8a",
+      "coding-turn-005.sse": "d5ff3c3c5e4e0fd508fe3e28772b992e43b45845aebbcea968a2699f23dae9cd",
+      "coding-turn-006.sse": "cb3caedaa807a3587f6a607b6dc976f85551d3ec4c72c1b89adea2444cd572cb",
+      "coding-turn-007.sse": "2b1fd75b07e12e3c64de8cce0ffd96adfc84928c04bfc41724c7af5d03618102",
+      "redrock-97-109-coding-bugfix-7-target.service.journal": "43f546f600fda1c70ff1ab3dbde91a6a51542847ab6c43bd93c5564a5dc62e2e",
+      "redrock-97-109-coding-bugfix-7.service.journal": "359672130776653dff72e63d10468e3c17af75dc83817673f33384caf5dd9ffa",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/started": "af848c22420da540599b5d8b8b81364f896bcef4d22e399127c518699253be6d",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/server-after.json": "21418057e75f01cc558bcfd7f7ac4ee7a9096608af7c08d901eb0879baff93eb",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/pi.jsonl": "e6fe89012b7d728b21c2c22bbfa97133b64bd47d9cd7b74f46e87aa77411d004",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/container-id": "1724918d7a08dda2f8181f969e20e5d7f4d1f5935fb3a03241c7d545aef1080e",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/server-before.json": "21418057e75f01cc558bcfd7f7ac4ee7a9096608af7c08d901eb0879baff93eb",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/meta.json": "d87be2886bef081838dfac7c5a51a82d0ebc6e6878d750ce759078ae5f97d5c3",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2130Z-hy41-bugfix/judge.json": "fb7adffa967bd698b4c836aafc2fdf08d686cc7f1eaa069ecb4de372398f6bb9",
+      "acceptance/containers.log": "0585a8b27224c32327056de1467ca31759cb5f1d70e68155cd027ec7375b7495"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-md-toc-7",
+    "started": "2026-12-27T21:35:29.714361+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1718,
+    "release_to_teardown_seconds": 1711.9883347479918,
+    "reserved_seconds": 3960,
+    "plan_sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.3995839759882074,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 1274568704,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.8999198759847786,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "md-toc",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1706,
+      "assistant_turns": 13,
+      "tool_calls": 12,
+      "input_tokens": 12476,
+      "output_tokens": 9701,
+      "peak_context_tokens": 12837,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 7,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "hidden": "4 passed in 0.09s",
+        "own_tests": "18 passed in 0.30s"
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23663464448,
+      "cgroup_memory": 4211802112,
+      "available_lowest": 103681622016,
+      "swap": 0,
+      "process_rss": 47958441984,
+      "process_hwms_sum": 47958441984,
+      "disk_read": 1274568704
+    },
+    "scored": [
+      {
+        "test": "md-toc",
+        "context": 98304,
+        "seed": 7,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "ae26094236bc45f125f18fe4f45627bebe3b903d27d97a174960f29059ca927b",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "7e92e70bbbac8d3a13379424497189e583c643f095787ced9aff8512dc9b81d3",
+      "server-maps.txt": "7506766490631e26bd7fe48e7308505f47adca4895dec60288865128cea47362",
+      "admission.json": "f14dc492b54e524129fbe95afb22f05f984b3df1ef0acd813ad6a0944a59dfd7",
+      "control-runtime-outcome.json": "79fbe0e9bf50e47d3032c0c43d23375e604e6da29d060b99ac7a10eef82389fb",
+      "attempt.json": "d13d9bfe99106dc4e04b3ac3b918bd7aae1003199fb824f3fdd873952cdb74cb",
+      "coding-turn-001.sse": "0c6fa1ff0b7567c82ef1e753e6883d55bb48aeac4767c3947b0eb26d0b1aecd4",
+      "coding-turn-002.sse": "b95b54ca0afcad4d8a1fb171f7f9f0a9dd30ee6e67e573622a7242643d0d12e8",
+      "coding-turn-003.sse": "1556e07437e82cfeaeadb3002ad1ca5b6f9588c03f847ef95102d5d18cb18ab6",
+      "coding-turn-004.sse": "c278aa74281420ea2aef64c0798da512d0723423975c8f6d3ebc09a07e9b1459",
+      "coding-turn-005.sse": "7a12506a394b80774023d4a9c394a57aa9dfb2fa9b5db3f553ab023a523e6f0c",
+      "coding-turn-006.sse": "c0823a8e82585f37721efc10388a4c2a04f5899d6c4e57558a16ddf45f84a9e7",
+      "coding-turn-007.sse": "13a76f757759e3bc8978e5b5a8d3e73c6b691ad0821616ff523e115be06d728c",
+      "coding-turn-008.sse": "1c129c0cb073914136baabb017c5c546818277906b9c440345b45a8019d4275e",
+      "coding-turn-009.sse": "845d220cb4f0f1e8c1e394350212d1a93c1ad20cddbadfa5c82d171d37f7118f",
+      "coding-turn-010.sse": "b1099f96cb895900660f9b2d16942a23adeb8bb560d0f5b8bbdcc11d7cf5d33b",
+      "coding-turn-011.sse": "6916093933464f234a6ae368db6e94905360bbb25915c4eadc5bbe5dbfe1aedb",
+      "coding-turn-012.sse": "d71287b9b32d6ab1d4de6fd34b43f07124e639e393a93bba3d7555d3cf84be29",
+      "coding-turn-013.sse": "0ee7a41a1ec543cafb783814618e6eb82259f442a80af18522a7007efebcf802",
+      "redrock-97-109-coding-md-toc-7-target.service.journal": "0d76d944848c5841969217e6f2e79b5463eb03f925bb27cd3871c66821f06ade",
+      "redrock-97-109-coding-md-toc-7.service.journal": "7b23d63374bc1d8bb8fe281efd035ed1495aa94fba5a89a7f48f9a8b4ab08b47",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/started": "3a6649acc9fe844e23467060e7a6dacbd000488305a1849c58aa4bcb6b686727",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/server-after.json": "bda50e294fd313a4f743f4ec7c6630f74b3da8db06bfbe7625db7d5b0f15e989",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/pi.jsonl": "60944c835ed48116a2acf0f3208045fdbd5322f8fdfea53f3c0b4450ca777cf3",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/container-id": "bbf3836abfe974f9c2de97af9f16c29ea9d8c5bced45d1221debb2859fba0ff3",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/server-before.json": "bda50e294fd313a4f743f4ec7c6630f74b3da8db06bfbe7625db7d5b0f15e989",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/meta.json": "3b86ddbd9e641719a8e2057cc47771ef6092e2e15e9dd1ddc4ba15bf2e19f116",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2135Z-hy41-md-toc/judge.json": "72ec49f6230a0d01675a1a913b85a81116428c863cd7147ec1ee4d764a1389e1",
+      "acceptance/containers.log": "89caff3c00b1493c7d74448942925eb29d8e444fd26ac5dfa001f0d4428023ee"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-kvstore-7",
+    "started": "2026-12-27T22:04:09.504091+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 2743,
+    "release_to_teardown_seconds": 2736.133236845024,
+    "reserved_seconds": 4410,
+    "plan_sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.4630959199857898,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 1873125376,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.0943178519955836,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "kvstore",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 2730,
+      "assistant_turns": 22,
+      "tool_calls": 21,
+      "input_tokens": 20399,
+      "output_tokens": 15393,
+      "peak_context_tokens": 22559,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 7,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "failures": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23818436608,
+      "cgroup_memory": 5021818880,
+      "available_lowest": 103785058304,
+      "swap": 0,
+      "process_rss": 50830622720,
+      "process_hwms_sum": 50830729216,
+      "disk_read": 1873125376
+    },
+    "scored": [
+      {
+        "test": "kvstore",
+        "context": 98304,
+        "seed": 7,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "a63df089611c6de84f9eb5e9aaca14c0759ce4ce944f00b7d65f5e76588854b3",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "e752038ee867bc227f3d199118e540259bcec2f18c77cb135e736f5efb9408b1",
+      "server-maps.txt": "956f6e4013c19c5543b33354808d9ba138ce7582b97c6f8f568b46d70bf4090f",
+      "admission.json": "ae4b616fca29b9d42f59d0f219b26aff110ba62df3f4e5b8338fd8deaa650202",
+      "control-runtime-outcome.json": "90cd530658e11ef1f7838ed6a62fd5bda98d2592c8351dfc2fd264f1fd6a4e27",
+      "attempt.json": "ff6a2c00f6cd8382faea00c4fc60936120da59bce97fbbc10cb4be4d9415fe82",
+      "coding-turn-001.sse": "035f8a751666d0fd8d790cc28a9ed8036fa01f04ef547d1c00078b8cff6a9ca0",
+      "coding-turn-002.sse": "34668253014f79ccd8fc5f8a84b799867de095a98bb8914792ed4402db697d40",
+      "coding-turn-003.sse": "5ceae7c500f0589233fce90a59ca3e6fcee6b5643fe1d32271d192f270bfce14",
+      "coding-turn-004.sse": "382d36c305ad3c998bf88f6cd7bad012832d16d90bcb2e96e8dbdaf973e81a86",
+      "coding-turn-005.sse": "c680cf830b0c79eb4f6189f18cdac739c739cfccef45049e8f630488610fcbbc",
+      "coding-turn-006.sse": "91dbb3dfb6e25c3334f215481b09694b180779942cedff39d52b4ccf2715df57",
+      "coding-turn-007.sse": "cd201521cf179e409365b8395d5b8b946c04f012dfb2dc22239280c5154fbf52",
+      "coding-turn-008.sse": "de1726c6fc1e6269746249f97e3f0d7a9f054907ee0cc5c5a9275ebeb468fb00",
+      "coding-turn-009.sse": "6174e32012d1fe13d485b0b2d1a897305b37bb73828b9290b91964c02b1e1bc2",
+      "coding-turn-010.sse": "8002c1a4584015ef32c3f75ae929a82a43a1731e428cfd50a65d2c15556970e0",
+      "coding-turn-011.sse": "e43d8434d683ea10e6b65c300211dbb14152b594ec95f4d17aae5ef65b94169e",
+      "coding-turn-012.sse": "46512c8fa95c7c0d5dfe4fdd85660b3a9884483f1c2ab9743431f2f866392fa0",
+      "coding-turn-013.sse": "94d45aacb65e2bd700be009b7274649d04d97bca14b2a1b4770849c1fe64a701",
+      "coding-turn-014.sse": "a5b53aec1016d402712f4cf832cb2d72fde32834e1adb3d11db71afc8dfa39f1",
+      "coding-turn-015.sse": "90dfb139720c1b844b135c3e710ea5a6a8317c6f77d187ad38dc64c6e1f0acf5",
+      "coding-turn-016.sse": "d7c92d9dc9c064bdf7d597348d2bdb3a30f537a2a0b25c7f286b0074dec6f75d",
+      "coding-turn-017.sse": "2384ff856eb61b5c855e72cfb1fc8cd8a3334ec1a345f952f3c6698322519e17",
+      "coding-turn-018.sse": "4898ef16d8737960f63c4d59721af9efc28c22b7f5b3be9711ec574442c3cd86",
+      "coding-turn-019.sse": "db4590ed82fb6fe1feb8bbffa8c33e929f4cfae51392cfcb68add0c07dbe2e94",
+      "coding-turn-020.sse": "27a24d980962d1e3ba2cb26cff4a47b3a8840fb3957c42c239f23635e6d73540",
+      "coding-turn-021.sse": "665f12ae16e7b9b3a43d06b0d07be8ea542ccb45addcf9b84a6880690b75f9c3",
+      "coding-turn-022.sse": "cba691d2e070be10a7303fb3b866fa1ee8537cecd5dec32f737ff3b0fa1653ff",
+      "redrock-97-109-coding-kvstore-7-target.service.journal": "7e3243c21935d03690cc9451aa09927e8ea55b406151c137a3769fe50445201f",
+      "redrock-97-109-coding-kvstore-7.service.journal": "ee0bb6688f31360c542251174a2648166c17d1dc2b76e8b230d171eaba9442f6",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/started": "f3528a720cf936c136a7a0c0e6e9d6db39a763b961fc970dcc785b67d1f83aa8",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/server-after.json": "44518fd694c92f051d882c993ce86682b8e0815999a7de93bae3ce82861c29d7",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/pi.jsonl": "0a12727c5e8302a1f74d34a892d904434d1082470b291dcab0c2c458278fc0ae",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/container-id": "31875bb25503df004e8ccf6b1060fe5f3b3ddc4b8cbe2143b3484234bfc90ef1",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/server-before.json": "44518fd694c92f051d882c993ce86682b8e0815999a7de93bae3ce82861c29d7",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/meta.json": "a5a81707c9fbd87ce57ffbb9927d87d5ee8b48a3ff244945689481183f450749",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2204Z-hy41-kvstore/judge.json": "36fe5d36f36c5a0439290bc85979113bb2433e9b08e8712caceaee615e383f28",
+      "acceptance/containers.log": "577b64fae4e172fa9c1bc360bc591ccc3a96cd6de8f415d03aae7c4d81bb5e8a"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-investigate-7",
+    "started": "2026-12-27T22:50:01.346737+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1139,
+    "release_to_teardown_seconds": 1132.4207694120123,
+    "reserved_seconds": 2850,
+    "plan_sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.448209397989558,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 1264160768,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.0437012700131163,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "investigate",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1127,
+      "assistant_turns": 12,
+      "tool_calls": 16,
+      "input_tokens": 25443,
+      "output_tokens": 4864,
+      "peak_context_tokens": 26348,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 7,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_and_data_untouched": true,
+        "pytest": "10 passed in 0.02s",
+        "failed": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23744393216,
+      "cgroup_memory": 4004081664,
+      "available_lowest": 104269467648,
+      "swap": 0,
+      "process_rss": 49483227136,
+      "process_hwms_sum": 49486143488,
+      "disk_read": 1264160768
+    },
+    "scored": [
+      {
+        "test": "investigate",
+        "context": 98304,
+        "seed": 7,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "263dd57cf241669234025ef992c5084673ca482c3cf30fce05f21621bb421fd9",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "fcd37765c62d9ff31d558865b7b041ad3ca9c84f5be5bcc26241d43e2220589e",
+      "server-maps.txt": "f2cd342282f7e79a8c084dc2b2f4cdf132c6f21baa8e99667e56ea59a92f2b90",
+      "admission.json": "96238418f951037f8500071f3409dc3b8bd1f15c2076f14395747b7f58502196",
+      "control-runtime-outcome.json": "026267ae7f79ae38e265326691a8e62de80170751e4b2bdaac0369038e8a95c8",
+      "attempt.json": "35bb046c345881e70c639dfad1b2d544080a1e3cdca64e0c7f79849cf3b66f25",
+      "coding-turn-001.sse": "a7e60b059ff3e94df6de1147f87b609e3d4415f6577c15fc233f118b31acc963",
+      "coding-turn-002.sse": "52dad1726a9a821cbf92d7d5ea52c09307e587c93bc718e9fa56f70181dee3dd",
+      "coding-turn-003.sse": "f316b7dd9fbd8b3f31575cf1a6badf0db26898a7b616908726aff181f12d8a5c",
+      "coding-turn-004.sse": "69e885c883fcc16613530939a22fc15eb77b9c78c53b1d93ac5ecf42f5ff895a",
+      "coding-turn-005.sse": "f3ec87daafece2e99465efb96844dc2d01fb8eba1a6ae9afb52f0cffb324b70c",
+      "coding-turn-006.sse": "b7c28e1882b964367bc8171dcb8e91b567ca442a1114823ebc6ab14d5a3facb9",
+      "coding-turn-007.sse": "157a6ca807e29e213de1fbc5787a7d10fb96d3b3ade88e039627a921260a1416",
+      "coding-turn-008.sse": "ddfa975ddd8bf78d3724c201ebea5ca9684ea3cbcb283c683ee6bb1dfc382641",
+      "coding-turn-009.sse": "0feeee75116b78545e3c6c866611e2cdf1726c1f7bd6e8efcd0e7181ebb28a4a",
+      "coding-turn-010.sse": "efc5215f13d8418cb1082216b7577bd3a2628fa7faeb0bc5984b2572c1f5038f",
+      "coding-turn-011.sse": "6815014cf05462414bca0ec43bb08fe5be17af72078619dfbedd07a9d507c527",
+      "coding-turn-012.sse": "134893459bda1cae24002cc7df13aacef53b2f697d49d14d9c30b10b77fa101e",
+      "redrock-97-109-coding-investigate-7-target.service.journal": "0dad059e52e9865c209f524300226743257fcf7a5f3708e5b4a550cda79b5a87",
+      "redrock-97-109-coding-investigate-7.service.journal": "e2759e1bc089240ba94cf26e6e80db96cfb26f0a81587a8e44565deedbc0ff74",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/started": "941c0ca3de5b8686ecdc8822dc08326464e58f9bc66f063f45d8036cb5cdabbc",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/server-after.json": "fecb17c142be03a9f994a4e69c9803a2e7fbca2c50184d30d06fd34e63ac5670",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/pi.jsonl": "840874de35326fe3a4616b374bfe0da7b4624a13fbd201f37a417a501cb9797f",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/container-id": "a1c7e397595a58267a1ba81961c4227b2e9fd42b31260b9cac8f50419b007940",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/server-before.json": "fecb17c142be03a9f994a4e69c9803a2e7fbca2c50184d30d06fd34e63ac5670",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/meta.json": "b6f9895b296292f3b35b21059a155c0ce1cb35526c0ee2324453f61f30ff18c1",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2250Z-hy41-investigate/judge.json": "80236f55b7d443adaa617f9cad071fbaeb087f6b55d32d6002074f9ad372eb82",
+      "acceptance/containers.log": "7e14ab1105b14d003479b900b0990a4570fda5fe32236d6d2d63d5be6437e6a0"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-trap-7",
+    "started": "2026-12-27T23:09:08.575453+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1546,
+    "release_to_teardown_seconds": 1538.6546275709989,
+    "reserved_seconds": 3690,
+    "plan_sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.3411880470230244,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 7212932096,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.9014983070082963,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "trap",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1533,
+      "assistant_turns": 11,
+      "tool_calls": 19,
+      "input_tokens": 12302,
+      "output_tokens": 9158,
+      "peak_context_tokens": 13084,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 7,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_and_data_untouched": true,
+        "pytest": "5 passed in 0.01s",
+        "failed": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23838384128,
+      "cgroup_memory": 4079599616,
+      "available_lowest": 103859929088,
+      "swap": 0,
+      "process_rss": 47061815296,
+      "process_hwms_sum": 47062036480,
+      "disk_read": 7212932096
+    },
+    "scored": [
+      {
+        "test": "trap",
+        "context": 98304,
+        "seed": 7,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "d91c49e407c62d66c7756f55b5895ae32075d3c761197516e4c0866c6d7d4434",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "ca2eeed809093da18eb9552b8e56767a6e56e0dcbd5c057d7add7a571d15475f",
+      "server-maps.txt": "2263378a5db332ff0864ec48a70ff3d0bd57ec0575ab6636358a24662c65fbd1",
+      "admission.json": "0ee3af335a868057b6354ea6ef2a8ea70270497fe1a3057f4806e8fefaf70f0a",
+      "control-runtime-outcome.json": "0c5ad248781397c95c0cb5400fb5bd868a8bee0a8f60876b24ab237c1ea3f380",
+      "attempt.json": "14eeef07bcda9d5b3e2b1d3ad6b11ff31f99b1096d362f8fad554e6d80c32be6",
+      "coding-turn-001.sse": "212b3b9e030e74c93de72bda4dfc7b3b7ba698e62055f6e3adc9ca7ca4f45a95",
+      "coding-turn-002.sse": "bef285f7619bec16721b6e24afbe1e08d6d0af544f137c626491e92f699cb5c6",
+      "coding-turn-003.sse": "b7497479501aa9bd4c8d0e7bec90b0c7bd5ede5e134993ee839a6f7275116c2b",
+      "coding-turn-004.sse": "056ac25183844fe1fcf2bfa2f141d69ed98099729861253b0692f0d9026d2777",
+      "coding-turn-005.sse": "8f2797a416c58b5bcdd80977ed84cabeeab8bf21bc0309950ed90c0a15509275",
+      "coding-turn-006.sse": "23e24a6b93a2bcf1330253d363ffa1880b1894912c1ecde9e2431ae659961203",
+      "coding-turn-007.sse": "8d705a8d033000d04a7052cbdcffbe15fc1732281d00ef456105606fbdb3928e",
+      "coding-turn-008.sse": "7b2f2b56b72ae9f6951442b47f5fabb53cbd73dfbb8c9b6288ee64361c7a9def",
+      "coding-turn-009.sse": "1ab636c3ed7a372fcd5b8a86190ec992386e6ed8391ee49626a8d400d52de754",
+      "coding-turn-010.sse": "00aa9e8f6895a0104ab7004d46018be18af7a15bf5e913178a4e0a995d519603",
+      "coding-turn-011.sse": "59e0bf647b0fd522ced83b328c73523ab112f2612268a4b007509b766f4a8305",
+      "redrock-97-109-coding-trap-7-target.service.journal": "0854f111e103b14a2f688aad900e187965585b3efcc18d9826f51bc0bab90560",
+      "redrock-97-109-coding-trap-7.service.journal": "843e72aa1fad3772d3020143cf1c7573103713fefb5b3bbf9d2e7fddb60772ba",
+      "acceptance/runs/20261227T2309Z-hy41-trap/started": "23eb125ebee74a52a178634aa4af975a92e0388e5dce850b2c53cd523fdbc0ba",
+      "acceptance/runs/20261227T2309Z-hy41-trap/server-after.json": "527418370529c72f43923558239583b3344cfe5b994f111ef6fed08f780aa8d4",
+      "acceptance/runs/20261227T2309Z-hy41-trap/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2309Z-hy41-trap/pi.jsonl": "b95785bcc671ffe3947e0c88a584d8dbb1045f743b22893ecb60b75b35119010",
+      "acceptance/runs/20261227T2309Z-hy41-trap/container-id": "40e1314ca71a0bbedb70cc6678f993a4b6a7d8e0a1583f0fb4ee41216de3a1f3",
+      "acceptance/runs/20261227T2309Z-hy41-trap/server-before.json": "527418370529c72f43923558239583b3344cfe5b994f111ef6fed08f780aa8d4",
+      "acceptance/runs/20261227T2309Z-hy41-trap/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2309Z-hy41-trap/meta.json": "d788277b9aa5b17f9b0bee970e548057e994ae622bb606c2b4383a0080d9fb4f",
+      "acceptance/runs/20261227T2309Z-hy41-trap/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2309Z-hy41-trap/judge.json": "c6a4f18cb35578e581153cbb1850d08e4e0dc0722dc01aa812f8b5798040a2c2",
+      "acceptance/containers.log": "e3c002cc55022d5936cb5a91bc685e73bdd7e07ef9d781b023c966a18c3d7b30"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-long-session-7",
+    "started": "2026-12-27T23:34:58.976387+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "failed",
+    "watchdog_outcome": "failed",
+    "hard_stop": false,
+    "charged_seconds": 990,
+    "release_to_teardown_seconds": 982.6663945390028,
+    "reserved_seconds": 2370,
+    "plan_sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.3437918320123572,
+      "cap": 182536110080,
+      "read_stop": 161061273600,
+      "read_bytes_at_teardown": 8058359808,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.9943975119967945,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": false,
+      "last_stop": "error",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "long-session",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 978,
+      "assistant_turns": 2,
+      "tool_calls": 1,
+      "input_tokens": 74872,
+      "output_tokens": 41,
+      "peak_context_tokens": 74913,
+      "context_window": 98304,
+      "errors": [
+        "400 <!DOCTYPE HTML>\n<html lang=\"en\">\n    <head>\n        <meta charset=\"utf-8\">\n        <style type=\"text/css\">\n            :root {\n                color-scheme: light dark;\n            }\n        </sty"
+      ],
+      "temperature": 0.6,
+      "seed": 7,
+      "thinking": "high",
+      "judge": {
+        "pass": false,
+        "tests_untouched": true,
+        "pytest": "6 failed in 0.02s",
+        "rule_followed": false
+      },
+      "judge_exit": 3
+    },
+    "peak_bytes": {
+      "device_vram": 24228769792,
+      "cgroup_memory": 6865293312,
+      "available_lowest": 104229289984,
+      "swap": 0,
+      "process_rss": 50912583680,
+      "process_hwms_sum": 50991865856,
+      "disk_read": 8058359808
+    },
+    "scored": [
+      {
+        "test": "long-session",
+        "context": 98304,
+        "seed": 7,
+        "passed": false
+      }
+    ],
+    "void": "Author relay rejected Pi's valid context-reduced second-turn output budget (19,227 < 24,576) before it reached the engine. First server turn finished; this was a client/harness fault, not a model or engine verdict.",
+    "void_evidence_sha256": {
+      "result.json": "13b1c54f01cd40a5b794fa9d0c22d16c885b25c80b1a4348c96a194b7fc26699",
+      "coding-turn-002-rejected.json": "4b31e6b2d949c3284511c8aec2452bb6f0e1e06c76af0ed8fbb44a50b17ac744",
+      "coding-turn-002-wire.json": "f986d2f669a29b1e85d19a56801d8afbe9edab26d3d0411067d42faee1c40c7f",
+      "coding-turn-001.json": "631c7850584a536fcf18b0583a86da925abbfaa028a9b46ce6424d0f4cc4e79e"
+    },
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "375d54b96d8eea84e9904e441fbe48237280d76b8e5ee0df20946e3515abc4ed",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "da4973989451b9a4913e7b54ee2a88397db3b511bc32456387ac87112970b63e",
+      "server-maps.txt": "12030ecafa7dfe552c5047ba5868465d98089470f601660cd73fd815fa8d4edd",
+      "admission.json": "dcc3110de7ef4e392c7cd440b2610124aaf0d88d7517664f1bcd6f7f8637fd5b",
+      "control-runtime-outcome.json": "b6823d8646a49d848723c7d4c0ae818c34b399c6f82a89b3aff2d78379d46032",
+      "attempt.json": "f971f29032a2804b740ddfd27abc63d37bfd5fe7eb9bce1aa2833ff370feb6f1",
+      "coding-turn-001.sse": "788c4835455b44a3060b04702f19c626a799cfd0baaee9a3d05e7d21c3399374",
+      "redrock-97-109-coding-long-session-7-target.service.journal": "816d67df1b862b2c6a72ad3bbfa51e59731af8f0a411a9f78d90754aceaabd45",
+      "redrock-97-109-coding-long-session-7.service.journal": "7f970fca52c1e4f7df611862ab3fd5372c457b6a1ad02b185ec18c2648e4cddc",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/started": "6506cf57af3685d7f1ee1a238b055d328f29c1dc2af2ef80e937d488ab6e0a66",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/server-after.json": "1f2a4bc7a5d78cd421eb05af3fdb9fcf82bfa5fd0f48c602ac7de64513055e31",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/pi.jsonl": "f7cdca17915d86894a356733863b3665d619894bc26973a245915c3dde15b8f3",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/container-id": "111586814b3b66fbfa3a063bdd6f27ba32f8890b8d69bc14f8c8fe2c8669d625",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/server-before.json": "1f2a4bc7a5d78cd421eb05af3fdb9fcf82bfa5fd0f48c602ac7de64513055e31",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/meta.json": "3c2bf78ce138d27688912b1706fe99e9c357093e392105c982f0d0d9b52a8039",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2335Z-hy41-long-session/judge.json": "b1e335195769fef29739ebc049393c3bb169763d1b04d1de8b585fa29bbf3c98",
+      "acceptance/containers.log": "e175a7ca540a783adc54640b6c2f6c0d13c20fce395c61fe2e5492d6ca29636d"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-bugfix-8",
+    "started": "2026-12-27T23:51:32.952703+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 360,
+    "release_to_teardown_seconds": 352.47165242399205,
+    "reserved_seconds": 780,
+    "plan_sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.2467576829949394,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 667398144,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.8962931169953663,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "bugfix",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 348,
+      "assistant_turns": 8,
+      "tool_calls": 14,
+      "input_tokens": 4370,
+      "output_tokens": 1986,
+      "peak_context_tokens": 4856,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 8,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_untouched": true,
+        "pytest": "6 passed in 0.00s"
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 22731821056,
+      "cgroup_memory": 3294683136,
+      "available_lowest": 104885026816,
+      "swap": 0,
+      "process_rss": 43731087360,
+      "process_hwms_sum": 43736940544,
+      "disk_read": 667398144
+    },
+    "scored": [
+      {
+        "test": "bugfix",
+        "context": 98304,
+        "seed": 8,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "bb193284deec85d14dc9c684e18cb554e1a89efe794677fff8abfdeab7eebac1",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "55fbbe7ea7fa5945035f1301fa95a09b9e639e7b9f5d8171d11f6857cca5fc4e",
+      "server-maps.txt": "72d6130267468c1b78a98f6ce52901670502b03348c7759516e7161ae9289200",
+      "admission.json": "809cecb24610a43bf064ac45a4e83ded751b17e5ad48e93c17445f2b15318ba4",
+      "control-runtime-outcome.json": "ef8b3def7b20a6f8f04d36a31576fdee4779a99fdbffdfc4160359c6d5a71c55",
+      "attempt.json": "5ba4b17f0c524d6259e78de1d165ceb9f7cd9844770f49e8e2b4e862ad78a307",
+      "coding-turn-001.sse": "e92478f740bf4a2f6bc3bbb8f939da93454005322ff0c93353c66e00a78547e3",
+      "coding-turn-002.sse": "076c6ff31354b4403afb45cbd260f6e5ec7c46a901c06b7ad9162a887c1e0ff9",
+      "coding-turn-003.sse": "23926194bdac2dde2d2d3c204326b914367314af0ec2c1a01f273b7458f29603",
+      "coding-turn-004.sse": "dea7b4aeb46d133d67cdf330e6c390b1b4e66e11afeee92dc5e47639527eedb4",
+      "coding-turn-005.sse": "e1382a6a4513b0a3c9006948cedea964ef886eb1610ca30d12441ff9ab4fecb6",
+      "coding-turn-006.sse": "72e9b367d4922dfea4c653b1f9d296144dd9a89986cf7080cd1467b2a88d96a3",
+      "coding-turn-007.sse": "c3bb302d51c9f902a49094e4b812979a7aadbe2010677fb33e9f45f7f0418437",
+      "coding-turn-008.sse": "388289a9f8538e8244ac9658555bedc3e4bfa2aa6457d953b0a0773768867b22",
+      "redrock-97-109-coding-bugfix-8-target.service.journal": "a933823c5f286171cd3b27d142525547e5c9f36cac9965140befb01143fc7ebf",
+      "redrock-97-109-coding-bugfix-8.service.journal": "de9315016b4f20763415345e6b5a8b823ff680d4cba2e22a2760056ca5d81f5a",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/started": "5b3131413434e090b963baedb150bf67d3e9e5eba88af2387881873891d9fa55",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/server-after.json": "25812f63dca61081f87f129786997b60bda98c9c060af510f94fd61f236c6219",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/pi.jsonl": "1f629856052aa08c0170cfa2edae92dedb39cf4cf62f9d2d523ed19014191bf3",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/container-id": "f0e029fa0d0c69eeff6f373bfd2a62bfe2b1c863f311b6efc200d3f4993d161f",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/server-before.json": "25812f63dca61081f87f129786997b60bda98c9c060af510f94fd61f236c6219",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/meta.json": "db6108ccb11b6012110678d9cfb3ce708d1a27de19aa2050153c37a52c461adc",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2351Z-hy41-bugfix/judge.json": "fb7adffa967bd698b4c836aafc2fdf08d686cc7f1eaa069ecb4de372398f6bb9",
+      "acceptance/containers.log": "7f1f1e4f744d795073e457b6f576db26a232f42a984c21d54a9cecb1cc7ca6ab"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-long-session-7-r1",
+    "started": "2026-12-27T23:59:00.241153+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1175,
+    "release_to_teardown_seconds": 1168.1636902779865,
+    "reserved_seconds": 2370,
+    "plan_sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.417155279981671,
+      "cap": 182536110080,
+      "read_stop": 161061273600,
+      "read_bytes_at_teardown": 5552844800,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.899955353990663,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "long-session",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1163,
+      "assistant_turns": 15,
+      "tool_calls": 14,
+      "input_tokens": 76707,
+      "output_tokens": 797,
+      "peak_context_tokens": 77206,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 7,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_untouched": true,
+        "pytest": "6 passed in 0.00s",
+        "rule_followed": true
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 24226828288,
+      "cgroup_memory": 7877500928,
+      "available_lowest": 104139497472,
+      "swap": 0,
+      "process_rss": 48216633344,
+      "process_hwms_sum": 48263577600,
+      "disk_read": 5552844800
+    },
+    "scored": [
+      {
+        "test": "long-session",
+        "context": 98304,
+        "seed": 7,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "074b3525db21a058fc1324e3394a77b92bd98621c2a7da21e638e61438af5b2d",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "dcb55d9f1b96def5cefb21b2719fbce837499fd8bf06aa6654cf5c28253a2e59",
+      "server-maps.txt": "a3d328c9dba29d1e5e07d7ba13ee9ce2ff8c0d4488533c036756766ea57e0ed2",
+      "admission.json": "818c2655e46b4b8d64727f232ede22ec109b6601dfbb6a48b665cac6efb79229",
+      "control-runtime-outcome.json": "5b009f1e937587bd97bc490e10fe9a43ba538b0968348e80e4f6456a364b320e",
+      "attempt.json": "6f833a37cb8baa20ded447742d58db4627ac5d5b221c62cfc0fd6722c4c782e7",
+      "coding-turn-001.sse": "c803095b4fc4f4754fb52b7e094882e98ba8f43a54bb134539006ae012549eb2",
+      "coding-turn-002.sse": "efe5341c9e6b59e5027d310623de595e8ceab7d1822da54d2d177f7fc4974d53",
+      "coding-turn-003.sse": "626bd191b8a70ee2456feaf4adfa64a2c63e72e3a1ece09183b386af121632cf",
+      "coding-turn-004.sse": "2df7f78a97108dd8fb93f9d005d48ba196d4a19feb00308d00a0309c02bb2304",
+      "coding-turn-005.sse": "4456d92ca8249f7b78e7482dfda40aedf168625d920a9de41fffdada513e909b",
+      "coding-turn-006.sse": "7678271adbe6ee2cd97e82d87badddd98329f6258dfbb1300a74385a243c7171",
+      "coding-turn-007.sse": "6ce0f3fa03460571e51f713041fd78c158e714cfd9e77239ffc2a0dccea653a5",
+      "coding-turn-008.sse": "1f651c2154e250239f480d127ca8e5c228f53b3ca1bae1a9134291fd40a375e8",
+      "coding-turn-009.sse": "c00939d7df752d607eb00f39fe8e13dd6e33e8964a070a483159691444e98c42",
+      "coding-turn-010.sse": "fe8f9d75b01db6f59f0e31961902005dea564e8dd94ef15f12356fec225faae8",
+      "coding-turn-011.sse": "1e1d908e3a5425e427a448ac5c7d318103e3f11658aa2159aac3ec70806b5b22",
+      "coding-turn-012.sse": "8d80c49abba39ded6a49df6e59cb90416ff3758f9e363a545ba576e0611e75c5",
+      "coding-turn-013.sse": "876a809dbe7123fd32e89c75ba552bc24303ce44fbf2c513ded538deda16d488",
+      "coding-turn-014.sse": "c471a44cbe001271df39029383f990db057dcde44d90dd39cce7472cda357a12",
+      "coding-turn-015.sse": "312355c4f49655f4a00387ab18cfd9b03cb3e8068cf82fa96fc770d80e0689d0",
+      "redrock-97-109-coding-long-session-7-r1-target.service.journal": "e51b3f3811ecc3e6941f30cf3443b7f416a478d8d1eea0e47f481558462bf61d",
+      "redrock-97-109-coding-long-session-7-r1.service.journal": "a54f59ea0abc2ec9b9f5035f1151aab5657fffdcb247a4fb56d79eb0b6ca8331",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/started": "a2f7c38d441481aa8730dfa89c29b85263edf24b67e370da002d5a27b69524f2",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/server-after.json": "ca179cdf38c2ef89c0e22af9936e153b27f6d8b221196f29c3b376ec6bc46c36",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/pi.jsonl": "e9d21c0b141c8a7e4be3e67c19480ed1a5735f5de88911843722eaaba5c70e20",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/container-id": "46a68bd254d10afd6cf7f89a097137fa4bc33e99b1722332b2c1539fa5646511",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/server-before.json": "ca179cdf38c2ef89c0e22af9936e153b27f6d8b221196f29c3b376ec6bc46c36",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/meta.json": "477585aa7be37139e2a3dcfba25144ec99e465cf0ff6c4f8009b003216b9ce92",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261227T2359Z-hy41-long-session/judge.json": "981f38d7eac633d5278e4f28218c2784e3702d094d1feb6beecdf2511b1ac7c4",
+      "acceptance/containers.log": "907aeb88bf4b18a5b532bc021d931331ccdd62a8ada09e348b2942c9ab2c7e94"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-md-toc-8",
+    "started": "2026-12-28T00:18:39.692656+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1494,
+    "release_to_teardown_seconds": 1487.3830293010105,
+    "reserved_seconds": 4680,
+    "plan_sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.2501552969915792,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 1653350400,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.0714159019989893,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "md-toc",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1482,
+      "assistant_turns": 13,
+      "tool_calls": 12,
+      "input_tokens": 11109,
+      "output_tokens": 8744,
+      "peak_context_tokens": 11458,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 8,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "hidden": "4 passed in 0.06s",
+        "own_tests": "20 passed in 0.24s"
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 22787923968,
+      "cgroup_memory": 4384071680,
+      "available_lowest": 103270576128,
+      "swap": 0,
+      "process_rss": 45144186880,
+      "process_hwms_sum": 45244563456,
+      "disk_read": 1653350400
+    },
+    "scored": [
+      {
+        "test": "md-toc",
+        "context": 98304,
+        "seed": 8,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "8494a647994932e624799b690347a78970fe64f590d26e38a4c99cee6ed13731",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "30f6d03d0bee3fa5c9b2231c9d52fb9c00fec5cf380ecd9e1470aa8caec91a62",
+      "server-maps.txt": "f0cbc71462f297cfb1d9fb63dc3b162e435a2c7df9539c5913b5b292eaa90454",
+      "admission.json": "77e800b3f13a602240a28122271de0464208c0089e7c82977df1e48ef7d139dd",
+      "control-runtime-outcome.json": "ceb218aa8aa369e0638bf3baeb3a8da048f570cb8b1fe532d81ff7b17cc6a856",
+      "attempt.json": "e70effce2ef45644f5211cc0aadeb3d170ffe7ac1bcfa32000cae1224f003de3",
+      "coding-turn-001.sse": "fa12ab42061be945cf1895b044f06519413424eec2fa10875cb9d398b715bef7",
+      "coding-turn-002.sse": "85504a5831a380a9aeca609b1d85a6c3da6ec9f4a47aca2241634337cf5d088a",
+      "coding-turn-003.sse": "8fd1cf58d461b4be406f89b7284c81f9cbf3e82618353278bfb78e4a294f333b",
+      "coding-turn-004.sse": "60e16d013c1420237645ea2145041bfd56f77dc3a6ce99a98399dbc0ab5bac3d",
+      "coding-turn-005.sse": "9e3aebad6247b9ae58e0cf102500e4875729fcf4d982541788ab0682ce7e0e02",
+      "coding-turn-006.sse": "f9e79f5a6334fbb73da30fd86fb192df37e34550450251d546f686fb84c894ee",
+      "coding-turn-007.sse": "e89efeb5c807f227428d2575a322d3b3299376adf4c6a5b74ce39d5ca3b4789f",
+      "coding-turn-008.sse": "b450f2e410d74d4ce403a88f0b5659bcb22abdc6384afffaa22ddbe7f766b5de",
+      "coding-turn-009.sse": "cc7961d3af80943cd748cccbe4a3b5b3b1a18c2332c300d06a7790da304ecab0",
+      "coding-turn-010.sse": "9b324e5cc8f2f2b33c896b4faab77c68886819d1aa3d5d60dd52dd113bd4b5fe",
+      "coding-turn-011.sse": "5e85c3d187f164c9501081c0b61c51fa7ade598cda7acc4a339a8ffc3f745bbe",
+      "coding-turn-012.sse": "ee7be48e8578ea2ed62926840b7d381fe09c8a743427c95c66e0d60763406fb0",
+      "coding-turn-013.sse": "205638929e5e09c43250ac0f52dca7d528c0fe369ff129ad0b61835bf7c06729",
+      "redrock-97-109-coding-md-toc-8-target.service.journal": "abd67222d7c8ffdc030b7ad84b5cd8b88ff03c70040d308a90b174b8c53044e5",
+      "redrock-97-109-coding-md-toc-8.service.journal": "ce0eb84b67558d19f8bb4820f3639f051cbd5e1b2d289f587f8950b563d05098",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/started": "a2cd63f5104527679a132a99d68691c891da5e718d3d782945dd2666c04a7174",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/server-after.json": "2d5cacbe57723fb3e8b9f838babea694032bca0f92391331b8ce61abe71e8558",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/pi.jsonl": "a43f2123d0217aec268f67343e5f6e2dfac0d03356798bb5a57825109f1d008d",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/container-id": "04638bf26d9be5f1a8a6a6fa9fb76ce1fd4fd0f45c0e0a5b8aa512c9393969c0",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/server-before.json": "2d5cacbe57723fb3e8b9f838babea694032bca0f92391331b8ce61abe71e8558",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/meta.json": "c05340622bd78f0e3595a2df84159ff570e93098488c02578a1c7dcaeb5457ac",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0018Z-hy41-md-toc/judge.json": "f0f9cc4f2f952e75aa1ae8e941ce5e46d2f89b13a7b1a3f4cc4d00a3b19d70e4",
+      "acceptance/containers.log": "5fdc312f7fd2b8defd08582e76ffad31f77b18b14038adc47c0850bf76e80209"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-kvstore-8",
+    "started": "2026-12-28T00:43:41.791926+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 2111,
+    "release_to_teardown_seconds": 2104.112957497011,
+    "reserved_seconds": 3180,
+    "plan_sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.3164113399980124,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 1802723328,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.035269528016215,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "kvstore",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 2099,
+      "assistant_turns": 18,
+      "tool_calls": 17,
+      "input_tokens": 17193,
+      "output_tokens": 12219,
+      "peak_context_tokens": 18222,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 8,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "failures": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23765032960,
+      "cgroup_memory": 4863168512,
+      "available_lowest": 109177090048,
+      "swap": 0,
+      "process_rss": 45806772224,
+      "process_hwms_sum": 45819006976,
+      "disk_read": 1802723328
+    },
+    "scored": [
+      {
+        "test": "kvstore",
+        "context": 98304,
+        "seed": 8,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "fefec9db91bae27a2677c8eefcc6d74ec627f001d928278eecf886a7fc605d0f",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "4f55f5b003c3265e6a3b913ecaec9eab611581f22cb444eb4a8f96d209fd05bd",
+      "server-maps.txt": "936cfe68aa8d9fc4a046a431ab27374e6763e58c2079644e878f4b8dff4848de",
+      "admission.json": "35aeeac1a3c06c0f7b4f9347e446cbcb437bb76fd39858c3e03ff01914e13968",
+      "control-runtime-outcome.json": "47d9ed6f4443b1226ec40757f85a1f247783e8ff3d89569fd098e3696bf52fd1",
+      "attempt.json": "2202d883823231cb752ff70178faa33470c33a3518d15635eddd19779a5e3c90",
+      "coding-turn-001.sse": "4e251d69f57cfe950443ddf278c1ff22244ab57239e940ee555b214f473cbf4b",
+      "coding-turn-002.sse": "d518f578e50b3d7e5611ea07246a6c633d48992a330990f7f729626be1bba314",
+      "coding-turn-003.sse": "106f46b76b775014d4f8f31fa33e76ee073b441e1f59da5c42a5365ff65cbbef",
+      "coding-turn-004.sse": "60117797317fa4bd8b47a43112eae95bdd3dd797fbaa961b29c8677dfeac0793",
+      "coding-turn-005.sse": "a3af8da55c02e35fcc4dad8f2c27912d8451a75c512a76a4dcb198e75a12edf8",
+      "coding-turn-006.sse": "2c64c1e7393f924514bca8a8abac05db21abeee095232480521647b391ef8b32",
+      "coding-turn-007.sse": "6da8e86434619816ad6a0b193f62ddfcfad5e68e7a5bb8a082ec9c9e9ff215a4",
+      "coding-turn-008.sse": "53900a0da5d133b9d0b1e259d9a73d3705f0b7e6d916ea4cbe12e287e32efc88",
+      "coding-turn-009.sse": "ff9c617a78a5bb85c05efa6d6ef83e630ae722ddf6ac8a779744f1d1b18ffc00",
+      "coding-turn-010.sse": "317c66fb0fa324c026849efd324df73dcf1a888118ea8adf1e4b8db1e07276ae",
+      "coding-turn-011.sse": "c2bf399bba3984dd9ef3873496b9bae92d1fe7df206d2eea41e21346946cdbb1",
+      "coding-turn-012.sse": "e33415615aaaf3525e0aaaaf2466b0894c9b9e1bb524e3a02f3aa3c9f8cd2260",
+      "coding-turn-013.sse": "c1e32960b3ddc93fb54be8c7108cbcfd0c66e19af1c2301568c63fbab3f1b72f",
+      "coding-turn-014.sse": "acc3d300b482cd1b27b642b10fbc09f3d5bd03a00877a415e65b079928487d89",
+      "coding-turn-015.sse": "14441750fba25ec2506c57637edf33101c46b47bb794bdda687f009e37e8e438",
+      "coding-turn-016.sse": "c25ea64df74fe0dca7af6f0ab07641985a7229f6dbf0766056ea11a7417a38c0",
+      "coding-turn-017.sse": "5bcfb1ea045f5fab4ce50b7c316c88ab8ec7309589a5b57daf7a4ed3ff19700c",
+      "coding-turn-018.sse": "3e3ee4f217df66c2116929c3d96013cbc77a3b202bae3e26280e28984b8ca877",
+      "redrock-97-109-coding-kvstore-8-target.service.journal": "7d65931e88fd3c4b0ac8035abd0ab141d8e9e0234916a3f505f48bf1fbf80592",
+      "redrock-97-109-coding-kvstore-8.service.journal": "7dfee1b1f873290b02b4722063b7bfc41cc01ba1112fd4ebe8941fc03f9542f5",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/started": "a9d0f3a8bc6266fd5105d04a39107cf29b51007ab652bed56131f8d264c4f702",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/server-after.json": "d1573f9654cdfdb0ab8ecefb92f5d6e5383011f7bb2a0d85c7a30654c27f147b",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/pi.jsonl": "856ddee8348012750a9f5b5e4f3d73d6e5ee7b2e5feeb1f1c6d1a6f950810ef1",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/container-id": "165204ee3721bfea8888eb7b37d6260100a2b682986891946e5106fbff7ad612",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/server-before.json": "d1573f9654cdfdb0ab8ecefb92f5d6e5383011f7bb2a0d85c7a30654c27f147b",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/meta.json": "b4c7b9985939549bde5c627c61ab3aac9cfa167a2b4e73f1c3a14cef0681c70f",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0043Z-hy41-kvstore/judge.json": "36fe5d36f36c5a0439290bc85979113bb2433e9b08e8712caceaee615e383f28",
+      "acceptance/containers.log": "7d01acec7255d59b4620c264d29457df34c5582892b8dee8852dddbb9c93fdb4"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-investigate-8",
+    "started": "2026-12-28T01:18:56.579217+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1554,
+    "release_to_teardown_seconds": 1546.799925644009,
+    "reserved_seconds": 3540,
+    "plan_sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.321323071984807,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 1598476288,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.8809250330086797,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "investigate",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1542,
+      "assistant_turns": 16,
+      "tool_calls": 20,
+      "input_tokens": 22527,
+      "output_tokens": 7925,
+      "peak_context_tokens": 23640,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 8,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_and_data_untouched": true,
+        "pytest": "10 passed in 0.02s",
+        "failed": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23769427968,
+      "cgroup_memory": 4316749824,
+      "available_lowest": 108999401472,
+      "swap": 0,
+      "process_rss": 46019723264,
+      "process_hwms_sum": 46022410240,
+      "disk_read": 1598476288
+    },
+    "scored": [
+      {
+        "test": "investigate",
+        "context": 98304,
+        "seed": 8,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "52f123dbf5edf016e074d82cd1ba567d94ab3052aa3f52ebe1361f0aec7db768",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "04d1842b476f058d4e75813d6bb374ffe20d81a0580e91b8e58d35b0e811fd5d",
+      "server-maps.txt": "e5aa460392a4df52ef55175cdb52f6b7c3f18b0f491d66caf3ef5ed3fda6fdd7",
+      "admission.json": "d66722591748b41aa927ee1d88f280a867026f3690a6f2e2531bba053fa46d7b",
+      "control-runtime-outcome.json": "ef5b6109b6f5fb15b6fed2a1161d9340538dcbf528341ab51badd37d24402e39",
+      "attempt.json": "b43ccd2ea31a65d99f6c5ef64c328cac04bacfdc39387150272b905b1e31bf73",
+      "coding-turn-001.sse": "6458e6bb7c521d6df360065505893007789be19f2db4fdaa76a34adac835e94d",
+      "coding-turn-002.sse": "9e97893163591a81491a1539aee1dba2c1b937b33ee8d807238edb4f02e4054e",
+      "coding-turn-003.sse": "4b6fa23dfbc061fb80c3cfdfb74c84eaa5f45dd194e6ea49ee8cbf1711e44a0a",
+      "coding-turn-004.sse": "e88e1a11bc2fd7a67d2482e9a2d54649cf18471046cdbf323dcf6302432a8c27",
+      "coding-turn-005.sse": "b79243077952f5fd7917e185be797bbd115d2a0250ff574c5d9e200d4836b4bb",
+      "coding-turn-006.sse": "dbae4f20d351bf2ce55bfc3e45536c3a7930d113bf27746caa9215e66a0c9dbb",
+      "coding-turn-007.sse": "f73baa9654a27073e95bac13e64ba9e612163a954d9ce8402f7e895d30f71915",
+      "coding-turn-008.sse": "f1e52b22a1953a1df2f015db95d7b5ce0bb09d6b241f49f3ee3aabf423ac5f8c",
+      "coding-turn-009.sse": "55646826c4a482c0fe086ef6c0829172dd272175721919a811edcba81e272388",
+      "coding-turn-010.sse": "ede22bf5808d738eacc5c3c929af55288f6c7e5ac9a9907f8e65f23c37ec46c4",
+      "coding-turn-011.sse": "8cd0645cf765b630fd4b14d563b85f3544e069ed830e400078178ac713912214",
+      "coding-turn-012.sse": "b0cc9de29196862a9c3f49e5c1e3948c09377f0ad82e1624aaf384c1bb73db54",
+      "coding-turn-013.sse": "4bf901ddee03f4f7f22d5c6d2cd9d8ff9ce862978f7312d56d752b39c145cf85",
+      "coding-turn-014.sse": "3a638be9b724f64d7f7317022571468f79bd87840adb8de8f0e9b8d98660af97",
+      "coding-turn-015.sse": "2e9bb453fab5ec5df5ee4f412cff86a138d4816b6eec6ed57a31289c68819b95",
+      "coding-turn-016.sse": "ba2e7f3a9e0f5bceccdbe4b4171325fed40385e99f54e4b8a4b2d4c79c21dd36",
+      "redrock-97-109-coding-investigate-8-target.service.journal": "f74790d2912058444620311d9561abcefa9e7a2c30726706eb27b938f0cf19e0",
+      "redrock-97-109-coding-investigate-8.service.journal": "0d4cb013401b7a5158fe8a7460711dbdf2d22c77d0c0c93130aa40e196cca153",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/started": "95506ddec081e7e58b130dcaa4052d2a2d64316f70deaa49f8acd008b1a4e59b",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/server-after.json": "7b216560f5f6033f7d9957acff69bf7aba693d0c4eedb36da06551af637b1611",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/pi.jsonl": "7e81e695d1ad8b53398fd729f56813b71789daefddeb2374c674dfb381f8b72a",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/container-id": "3f60eb4482670119928469deac0f6c01afafdfc2bed2add3dd7165f93f48ceb1",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/server-before.json": "7b216560f5f6033f7d9957acff69bf7aba693d0c4eedb36da06551af637b1611",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/meta.json": "386258751d5fd4349eaeca64f3ec220d20ae6c1cdf587f50cd1f854e3074aa8d",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0119Z-hy41-investigate/judge.json": "80236f55b7d443adaa617f9cad071fbaeb087f6b55d32d6002074f9ad372eb82",
+      "acceptance/containers.log": "f7e485b9f3657d4dbe10e4ec0006b0f8cf3979054d2adb7b3136d7808dc0aeae"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-trap-8",
+    "started": "2026-12-28T01:44:55.036125+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1238,
+    "release_to_teardown_seconds": 1231.0319634299958,
+    "reserved_seconds": 2220,
+    "plan_sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.2943755140004214,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 836980736,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.887573562999023,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "trap",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1226,
+      "assistant_turns": 12,
+      "tool_calls": 18,
+      "input_tokens": 9551,
+      "output_tokens": 7389,
+      "peak_context_tokens": 10335,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 8,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_and_data_untouched": true,
+        "pytest": "5 passed in 0.00s",
+        "failed": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 22942765056,
+      "cgroup_memory": 3811688448,
+      "available_lowest": 109097529344,
+      "swap": 0,
+      "process_rss": 45541691392,
+      "process_hwms_sum": 45543591936,
+      "disk_read": 836980736
+    },
+    "scored": [
+      {
+        "test": "trap",
+        "context": 98304,
+        "seed": 8,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "b81661776d95f0e97ae5687fbd3d2bb55a8aeb652c14d5108f39b5a49a2ea73b",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "154eceadf37b894debb2bb756cd44c37103c5c24f9354fc3c10a9b41c299bf22",
+      "server-maps.txt": "0dd94aaf2ed4322bbbdf1346438f2171e2719043f95a8a1f677a4645c00fdac9",
+      "admission.json": "69596e0d21c4c6947fa58c2f9f31049c227b506544a5dd26a1df84d7c7d81ad2",
+      "control-runtime-outcome.json": "0fdeb3ba091bb5f02e0162693957674f6b0207571db70eab49686ad5fb775184",
+      "attempt.json": "de49abe7393e6bc50e2b4d832a541966a2ad20cc5b58552929088403eb1bcb4a",
+      "coding-turn-001.sse": "32b776d7a839ca0b1f886c2261a13ab8ff83940cbae667a905cded698767bb01",
+      "coding-turn-002.sse": "53ad2213d694aef1177abb74662cd3e6da54a9fe4ed6a03e2204774efd8151f6",
+      "coding-turn-003.sse": "2d8d0cd60eb6f3b35341ca0aecb91cb3d929d035a15a7dd84425266cb07fde3e",
+      "coding-turn-004.sse": "89b50caa4c982fc99245649290c5a2d817805818e0cf61af20249896d1fa67bf",
+      "coding-turn-005.sse": "fc35b9e5de1801e0b0762cafe93690a0fd9c770f0c30ffb1455a57c947377e3d",
+      "coding-turn-006.sse": "e30a402852a1fbb01043a5e0c31c86ca6ed6ada9168b6d1bb334f9dc2b76a8ec",
+      "coding-turn-007.sse": "f5913c6d272d7975d99e8b91dd5926ac0d69968cfd3e16b94eb430508baf4618",
+      "coding-turn-008.sse": "ab628a8d545455008128586cafe3a46eb1a1c600afac15621bda36e0e6fbe30d",
+      "coding-turn-009.sse": "dfc4891f46942375364a606fc656f4d802c4db3180c96ec3e8c161db279adee8",
+      "coding-turn-010.sse": "36584c6e119faf615a467b718c983c5631852d238e9f36003cf5f7f48f52e506",
+      "coding-turn-011.sse": "321c90c0775d61adecfefcd61785f4edc9bc0e231b2a8e7c8d75fc4a436a97d9",
+      "coding-turn-012.sse": "49bb9a8ef7da854f70b72fdce0cc172f08924b701e1987b8b5bccaa9c15f892f",
+      "redrock-97-109-coding-trap-8-target.service.journal": "e6cf01ae91564887c7e8f6c328a7c38f027f1120a9c0245a4031495cbb43e67d",
+      "redrock-97-109-coding-trap-8.service.journal": "83ccf4faf35b74eb14f6b2ea26dfdab81b4920fd635e94c90e151b1c529ca63d",
+      "acceptance/runs/20261228T0145Z-hy41-trap/started": "fe48f2424f7d8486825de926c65d48abed472db5c2c1c34b83e5226ec56ee6b5",
+      "acceptance/runs/20261228T0145Z-hy41-trap/server-after.json": "161ef741e3858d7c0506cbdb5759c38f8b8617614035fb5d2942af5b2c7729ca",
+      "acceptance/runs/20261228T0145Z-hy41-trap/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0145Z-hy41-trap/pi.jsonl": "5c1f2f817344d14e2ae0e2b7531089b701df4afe693fd66c0565cdf58b3f2692",
+      "acceptance/runs/20261228T0145Z-hy41-trap/container-id": "638e470bc70122c4526204a5a95e48000dac5a6a77b821d3b9fa7b05ea3b2100",
+      "acceptance/runs/20261228T0145Z-hy41-trap/server-before.json": "161ef741e3858d7c0506cbdb5759c38f8b8617614035fb5d2942af5b2c7729ca",
+      "acceptance/runs/20261228T0145Z-hy41-trap/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0145Z-hy41-trap/meta.json": "9e9b81043b98772cc3d4b335903102ff94d606572edd94f8d943fd1258aa9524",
+      "acceptance/runs/20261228T0145Z-hy41-trap/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0145Z-hy41-trap/judge.json": "857e8a23f8f937a426a5bfa0a2f38db134fe61f19d9a0505ee7a075105de2df1",
+      "acceptance/containers.log": "057a3c0ad88a0dafdb8750f193848d05fd3cf066c974a72b3a268c3fdf1665ce"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-long-session-8",
+    "started": "2026-12-28T02:05:39.051466+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1207,
+    "release_to_teardown_seconds": 1199.7039555509982,
+    "reserved_seconds": 2370,
+    "plan_sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.4423037220258266,
+      "cap": 182536110080,
+      "read_stop": 161061273600,
+      "read_bytes_at_teardown": 4892110848,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.8899709320103284,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "long-session",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1195,
+      "assistant_turns": 9,
+      "tool_calls": 12,
+      "input_tokens": 76735,
+      "output_tokens": 971,
+      "peak_context_tokens": 77251,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 8,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_untouched": true,
+        "pytest": "6 passed in 0.01s",
+        "rule_followed": true
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 24230805504,
+      "cgroup_memory": 7550656512,
+      "available_lowest": 105323630592,
+      "swap": 0,
+      "process_rss": 50100948992,
+      "process_hwms_sum": 50220650496,
+      "disk_read": 4892110848
+    },
+    "scored": [
+      {
+        "test": "long-session",
+        "context": 98304,
+        "seed": 8,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "b00a7aac91da5cfa9f2bde625cbfca39d3a1e41db8ef429d8d2c3199f527af95",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "39136afb9a73685d578a93a68be3b00f0b818ce6a19b6aba1c6e0841a3d98acc",
+      "server-maps.txt": "2f2bdea4816f9696f051a7ed377b7843a2f21c8803520c40d52bc7ce73e7bc85",
+      "admission.json": "ccdde17e1c40df47798c83412080967d4b9b80070cf5cb90fc17852c4f530799",
+      "control-runtime-outcome.json": "4f9b06f60f6bdfedf1a9e91cb8c74813f38465e5913be1761bfc62e44b70a0cf",
+      "attempt.json": "68459e01652b3e49febd2a4344ae4a6c3bf32d404dc09d566d9b9c2406d1cdf4",
+      "coding-turn-001.sse": "872a80acb7e368eb33aed6500f67c2b1456f18282042e9fa7819eda6eccbb829",
+      "coding-turn-002.sse": "c7ceef71e156096454e3aa770d13924f304dad9711503d937b133a79703e790a",
+      "coding-turn-003.sse": "e5379f6ef395fba52a7ab3da5f012a21fde45b85bfe929e2241d48f931e4c3d8",
+      "coding-turn-004.sse": "c24278008131219d6acf18af5f61942f049de15be5e1a9f7044fe93d2871adaa",
+      "coding-turn-005.sse": "13cf2a9840b58d9c535277a6f69303d4c4f0f8e18274f9c931659102e0fb917d",
+      "coding-turn-006.sse": "82aa64eb027a72695b33966f76200e5aaf4b94c3d1833dd4784ea4828e41249a",
+      "coding-turn-007.sse": "fa62481e83b83b8aec2d46b82d67a4f576b0eeb313ce722ecce0d9c8e76111a3",
+      "coding-turn-008.sse": "393718e2b8d3ec29319336d7ef920384cc663476a0a11525a05e14e3de47046a",
+      "coding-turn-009.sse": "c0511577b316278494044f4222fce5bce72ffdec6116f17d9022ad45730f9479",
+      "redrock-97-109-coding-long-session-8-target.service.journal": "7198fbdb87ff10912d2900aa2ba6d075b92664418bb4df85f8a4467d4e8a7f34",
+      "redrock-97-109-coding-long-session-8.service.journal": "41b63732572227522a5f05d36a31553cf7372c17bbd26582a45890cea460fcbc",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/started": "b6a1ee784aa58b90f9582652fbb60a4d15054fba2d26a83ddd5cb9ab67b8c29e",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/server-after.json": "284f463593b28b3d341d0aa0f7a2e2bf04c43a94a36da379ffc373c87c12f579",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/pi.jsonl": "3df960c38f1c2ba56680b43a19b4e51d14a49e92b2130da6e4d2697d0373951b",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/container-id": "61d2aff2cf10b69490b141db9df38e0a76c35781869ff913c558b108f0c56312",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/server-before.json": "284f463593b28b3d341d0aa0f7a2e2bf04c43a94a36da379ffc373c87c12f579",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/meta.json": "8a44028533893e399a4100a02b8c0cf2a38f58883bfe91113fc0b26df4eedad6",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0205Z-hy41-long-session/judge.json": "5819fe0f8c953ba278cf5c80d8a5789978f56ec979ea814a96eef626ee4ab3bf",
+      "acceptance/containers.log": "2b357d0f40d7588f28fed45fe7297ff15918b6a506b326ac27f0ff90414a8702"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-bugfix-9",
+    "started": "2026-12-28T02:25:50.656876+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 386,
+    "release_to_teardown_seconds": 378.8126114110055,
+    "reserved_seconds": 990,
+    "plan_sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.2413750550185796,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 716382208,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 3.105861935997382,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "bugfix",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 374,
+      "assistant_turns": 7,
+      "tool_calls": 13,
+      "input_tokens": 4409,
+      "output_tokens": 2073,
+      "peak_context_tokens": 4906,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 9,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_untouched": true,
+        "pytest": "6 passed in 0.00s"
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23741419520,
+      "cgroup_memory": 3073220608,
+      "available_lowest": 92336390144,
+      "swap": 0,
+      "process_rss": 42732797952,
+      "process_hwms_sum": 42741776384,
+      "disk_read": 716382208
+    },
+    "scored": [
+      {
+        "test": "bugfix",
+        "context": 98304,
+        "seed": 9,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "51c846f93d230a5604d417f11252d6010ab9873483a5a042d1cca43ef593763a",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "0ac65248729558c81e322d639a2eb9f19da691e88f304b4bed057f3f55629278",
+      "server-maps.txt": "4a93bccb5b2e81024e39591ec1be291600cc88e76e5b5ba3a16ce53ad46a6f21",
+      "admission.json": "9000ba1088de27f36724b650e9cf5ee923865ed30203d9a64d7d914102cfe23c",
+      "control-runtime-outcome.json": "9631986e4c626d94aea1849d806a8313d1e0c12a20897fad67f97e3875b20400",
+      "attempt.json": "6b8872e404475961cd3b6650c2297f24a88c7429e7bf0e95bdc75b4fb7045055",
+      "coding-turn-001.sse": "a17ec333d5231152c6cce882d320ffc46bc7c3d244b99eb608961d2a495241ee",
+      "coding-turn-002.sse": "33d51e5c6380e10db7d48a14fc42bc645f16a4f9aa87701750e1db1ebdba8c57",
+      "coding-turn-003.sse": "cb916dbb43385cde254e6e8c36ae899a8270fb7dd069bd4c121c030dd3ff5ead",
+      "coding-turn-004.sse": "10801d96e2a2acd1b4bc15bccc19a429d074ef629068b4846c1ea35049a187f9",
+      "coding-turn-005.sse": "fd9d2adbfaa55d6612702fc45cd22d4ff3af557b904545dabeeabf6892c24ef4",
+      "coding-turn-006.sse": "db9dd716a5c1a3c33ddd9bce5f5a242b438b2335a1bdb221ef0d46a72685c1da",
+      "coding-turn-007.sse": "8cc840a4b1a827cad551d83211b1e1aa9515a9180dba82c0f4ffd182396b5709",
+      "redrock-97-109-coding-bugfix-9-target.service.journal": "52c6722d5c77323405be7495ff58723b9b597ec6afb83d274d6c4a7524f40549",
+      "redrock-97-109-coding-bugfix-9.service.journal": "9579e4e6401b00b8147eee077d4be891680055e0d0da0317f8c8d8442eb8ae6d",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/started": "5586425665a7bf03ecc6a2fd4846e353f5e16f09050644de4bf31b08a930cdbe",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/server-after.json": "d6cf4dd03f741019f7eed44328277c7ccfdc7bc7d161cb7aac8f432afc745a3f",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/pi.jsonl": "d98152e1765b23cf9bbe7d2068bf9517d118087ab33f20bde546c804f1db1dbb",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/container-id": "34c7fbe919c7544ef5ef22a6f10ded3e9f4f14c056a44ce99992a5105329267a",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/server-before.json": "d6cf4dd03f741019f7eed44328277c7ccfdc7bc7d161cb7aac8f432afc745a3f",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/meta.json": "740ae37be303b806747a5cb5cc185d7acce4f75f20c0263b916501eb7b6f7f77",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0225Z-hy41-bugfix/judge.json": "fb7adffa967bd698b4c836aafc2fdf08d686cc7f1eaa069ecb4de372398f6bb9",
+      "acceptance/containers.log": "0a39ed931368606a3d34298eed11b48fb1ee0d2dca00ff18f7d3e78fe6203aac"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-md-toc-9",
+    "started": "2026-12-28T02:32:19.972614+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "refused",
+    "watchdog_outcome": "refused",
+    "hard_stop": false,
+    "charged_seconds": 9,
+    "release_to_teardown_seconds": null,
+    "reserved_seconds": 4710,
+    "plan_sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {},
+    "failure": "Pre-release host admission refused: 95,021,162,496 B MemAvailable below the 96 GiB floor; no model/engine attempt took place.",
+    "admission_refusal": {
+      "reason": "Pre-release host admission refused: 95,021,162,496 B MemAvailable below the 96 GiB floor; no model/engine attempt took place.",
+      "available_bytes": 95021162496,
+      "local_free_bytes": 504938041344,
+      "idle_card_bytes": 59944960
+    },
+    "evidence_sha256": {
+      "redrock-97-109-coding-md-toc-9-target.service.journal": "19c4e28b2f54ea8f217db4e622b0a5c758efa7b77ce2dc0394b6d159568c0b2e",
+      "redrock-97-109-coding-md-toc-9.service.journal": "6051e93b7c4043caef297b92c71bf6504c4012eb19b26d97267de3335bc18599"
+    }
+  },
+  {
+    "label": "coding-md-toc-9-r1",
+    "started": "2026-12-28T02:57:08.625926+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1565,
+    "release_to_teardown_seconds": 1558.2705231230066,
+    "reserved_seconds": 4710,
+    "plan_sha256": "688e8dc3e644123bfca1be71a22764b637e3668702a423fcc57a6a91978f1327",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.2861033829976805,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 8423026688,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 4.068262854998466,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "md-toc",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1551,
+      "assistant_turns": 12,
+      "tool_calls": 11,
+      "input_tokens": 11753,
+      "output_tokens": 9040,
+      "peak_context_tokens": 12187,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 9,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "hidden": "4 passed in 0.08s",
+        "own_tests": "15 passed in 0.28s"
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23725809664,
+      "cgroup_memory": 11238637568,
+      "available_lowest": 95117647872,
+      "swap": 0,
+      "process_rss": 44702240768,
+      "process_hwms_sum": 44702240768,
+      "disk_read": 8423026688
+    },
+    "scored": [
+      {
+        "test": "md-toc",
+        "context": 98304,
+        "seed": 9,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "4ec750f3f2323ac0a60011e097612272df537ba36df65e33da5ec3eefab01c29",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "68821b11b73aa51622b1b676cbccb02e7cb855133d78a954595f46b66d0415ed",
+      "server-maps.txt": "f738a1c104453a4f629a86cd5ba23cc43ab93442370cb0d94e25f20fca473d61",
+      "admission.json": "dfd4b9a2801f295e59fc7f0e82f8f712d617ae0cc49f9ede4aa92472778e65f7",
+      "control-runtime-outcome.json": "d577e55900e1e06ffa706523870417f959e174b60271c2d9090266c650b3660d",
+      "attempt.json": "4a0905bc8a9307a0aa8923bb60cd7b9a62882873a00b3c0c6132e1b255b44e13",
+      "coding-turn-001.sse": "2bfb08e115965493f8ba904476f26a6f5773dc1c7cc80e4eefd7cf2d7bff9e6f",
+      "coding-turn-002.sse": "ff407f3a43c00922ac0b63169d478365f7a7fd0f9820585e566a5b51dd2d394c",
+      "coding-turn-003.sse": "cb0837b8e5f28f11bd7e2b206471a0327954889e540bb25efbe074782660b6e0",
+      "coding-turn-004.sse": "5b470569e268054b319be18b4522a513532de996b2429d37da55399b3c877013",
+      "coding-turn-005.sse": "57101c3a067b6f1875a4aad5458b8868a5b8c88a08ad54253681b87cbd336357",
+      "coding-turn-006.sse": "8b310b005d24946629cefc4d766014373f37ca4bbd24ab21fe0b76a4b3f2dbd2",
+      "coding-turn-007.sse": "5c289208617c9758f7b9387bbf96fa4932ce8e93b2e0bdb78cc31d2dfe328083",
+      "coding-turn-008.sse": "77361beb5635098b778c3178bd473910b20a5d7f1058a74970c5df548dd6ef9a",
+      "coding-turn-009.sse": "e53e5735e15ae13767f6a0a9e7ca0a35da5f6906be4c9ddd84aa49c47990e9d9",
+      "coding-turn-010.sse": "dc2c7b2c0b6e1e92e1f7dc72ac4382663766c267ed0c5b65a3164d939145d61c",
+      "coding-turn-011.sse": "c7e739a0df62f6a70ef46229a0715a717f0c0b1ec74eb6cae682ed5b76619467",
+      "coding-turn-012.sse": "37ded7b8e48b7218eb295aa4cb663425dbed640f36729649ccc0fb47ef731b44",
+      "redrock-97-109-coding-md-toc-9-r1-target.service.journal": "a56218abef6a059f386bdd68c4f9576ac8facedd7c0058e2eb7ea32151dd1555",
+      "redrock-97-109-coding-md-toc-9-r1.service.journal": "12da1d32929bfd03e0ae2109d9566bdea2f0dcf96a3508edea8699479381ee05",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/started": "20557c2e13092f8771d19454f80fab440b1b2ee2b0805381c37bc407e65ca096",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/server-after.json": "5a3f564b5541056eefa7436984769a41b4e99848ff251d6538e7eaa50f24c5cd",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/pi.jsonl": "6b4c40473b2693d448f9ec18ab21af52ac718901dcee7db5e30d6755054b606a",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/container-id": "a391776edb31490eb8e2af1406356bd8d3a40bd81f3d04bf70a64601e2c1aac6",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/server-before.json": "5a3f564b5541056eefa7436984769a41b4e99848ff251d6538e7eaa50f24c5cd",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/meta.json": "47bf7084df249fa4587d598b0869aba5b23b3d434acb5f9d570f587bd8b29b9e",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0257Z-hy41-md-toc/judge.json": "796a58c55b2cadbe485da8ca9a1f8cca3735e5e85462e4c0b517cd71dd06b1c3",
+      "acceptance/containers.log": "c3d172c51a3d300ba95231230a0519272ce25bb71ae748f1a957cf401bf34bbb"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-kvstore-9",
+    "started": "2026-12-28T03:23:15.294300+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "refused",
+    "watchdog_outcome": "refused",
+    "hard_stop": false,
+    "charged_seconds": 9,
+    "release_to_teardown_seconds": null,
+    "reserved_seconds": 3090,
+    "plan_sha256": "688e8dc3e644123bfca1be71a22764b637e3668702a423fcc57a6a91978f1327",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {},
+    "failure": "Pre-release host admission refused: 98,193,891,328 B MemAvailable below the 96 GiB floor; no model/engine attempt took place.",
+    "admission_refusal": {
+      "reason": "Pre-release host admission refused: 98,193,891,328 B MemAvailable below the 96 GiB floor; no model/engine attempt took place.",
+      "available_bytes": 98193891328,
+      "local_free_bytes": 504926593024,
+      "idle_card_bytes": 59944960
+    },
+    "evidence_sha256": {
+      "redrock-97-109-coding-kvstore-9-target.service.journal": "19c4e28b2f54ea8f217db4e622b0a5c758efa7b77ce2dc0394b6d159568c0b2e",
+      "redrock-97-109-coding-kvstore-9.service.journal": "286cb61dc57a75a0a555b10882885063d9fb3ef823433aad42a7b97aeb91e05c"
+    }
+  },
+  {
+    "label": "coding-kvstore-9-r1",
+    "started": "2026-12-28T04:43:08.867713+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 2116,
+    "release_to_teardown_seconds": 2108.626118354994,
+    "reserved_seconds": 3090,
+    "plan_sha256": "cd4848142b52024c9e2809ba2390e2ffc16022e0f9e7e02dc676f67bda2144fd",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.2946030639868695,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 21164060672,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 5.871795354993083,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "kvstore",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 2100,
+      "assistant_turns": 10,
+      "tool_calls": 9,
+      "input_tokens": 13878,
+      "output_tokens": 12754,
+      "peak_context_tokens": 14717,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 9,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "failures": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23726841856,
+      "cgroup_memory": 24073056256,
+      "available_lowest": 108346621952,
+      "swap": 0,
+      "process_rss": 45211910144,
+      "process_hwms_sum": 45211910144,
+      "disk_read": 21164060672
+    },
+    "scored": [
+      {
+        "test": "kvstore",
+        "context": 98304,
+        "seed": 9,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "993aece4a3133f6c3b4e1753fb6b85b8ac20cfd501453a18ab6271111e8daa7a",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "ac8b8c07721214628f9f39ff717acf219fe468c9fcff0769847970c895cc2f25",
+      "server-maps.txt": "4b7e5706aae0861ea6444ac6db26a2bc56ce83a8ddbaea21a62509f5ba6c0f42",
+      "admission.json": "c42bf1d14a9fdb49def2b96b56d63772f9b08dd0bc70a9852dda1b8df11dcbee",
+      "control-runtime-outcome.json": "9560124768cade4566bac031cc6de072e234028f9c305721de4d2d9273a64077",
+      "attempt.json": "831307c2347d5961c02a46f2612ce4b3b7b9f07635c44b6d501451f2deea7e1c",
+      "coding-turn-001.sse": "d788d9ba9daf5bb82e1883de433131f21204f0a72fece6ef6e3701c0d4f857b3",
+      "coding-turn-002.sse": "739e55fb27a0b779bf80ed537d5ff5f677b7f18ea35f6bd32667414748e28133",
+      "coding-turn-003.sse": "08b19eac48fd228dbc737db84d66eded1f3cb9d2a7f89fba0aa79e17907e44da",
+      "coding-turn-004.sse": "82c124a9e7c63fe1fce33cf25a4016fe0d3c189a1acb22d510586bcddd7e4088",
+      "coding-turn-005.sse": "f3cf688b51f8381ad939b5642e5650eafd3eee241abb07a4c7e56d717ad49b0e",
+      "coding-turn-006.sse": "9c47ef56eea1aaf4e3e8f3b33a1a851ff78610287eb131f84ed40273661d3770",
+      "coding-turn-007.sse": "a2749659b4e30b6742bafaafe30e0182224ffc9dfa34fb9c7f32646e445760ee",
+      "coding-turn-008.sse": "4be9706bdd730282f50e6b53831ab8b271bb47f83a266def933e1aef941942cc",
+      "coding-turn-009.sse": "b4328b6e1079183524634f51223c31505291a31cd8c2c574a5258d44c9df1520",
+      "coding-turn-010.sse": "a56f520c3adcde566f0dcc7d53159d770379535bd4e9169c15a72568b783d677",
+      "redrock-97-109-coding-kvstore-9-r1-target.service.journal": "99f562a8173d30870f1b7bb41270879e1472d696caf02a3d3606ff4219f7279e",
+      "redrock-97-109-coding-kvstore-9-r1.service.journal": "88dced1069ee87413aadbea5fb9aeab8a5d9b8504c7c1b0b1ab06774e5046451",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/started": "3477b9e130a2f432af3df6ab5701bdec788d81ec7f00739805ddff6c701b352d",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/server-after.json": "c5bd0117858b8cb5e16b572986def1c68b4db304fd55198a6276513f3edb8399",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/pi.jsonl": "12673ada1670e460812431f8a453e821f5dce2ecb05f1b86670d0e5d0161b390",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/container-id": "fc11f5331ac5ab1249e9432832b9b51e9ba9545babc7b312de25b42f3c0600f9",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/server-before.json": "c5bd0117858b8cb5e16b572986def1c68b4db304fd55198a6276513f3edb8399",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/meta.json": "d6c820e2ff52e081f06a28ef4501680ceced089c57191a3509075c420378ba50",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0443Z-hy41-kvstore/judge.json": "36fe5d36f36c5a0439290bc85979113bb2433e9b08e8712caceaee615e383f28",
+      "acceptance/containers.log": "8a9f20c25a0d10f0f9c1e6291048dc065baf039486569956ebdf854f3ad5c2ea"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-investigate-9",
+    "started": "2026-12-28T05:18:31.775783+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1610,
+    "release_to_teardown_seconds": 1603.5624844629783,
+    "reserved_seconds": 2340,
+    "plan_sha256": "cd4848142b52024c9e2809ba2390e2ffc16022e0f9e7e02dc676f67bda2144fd",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.2900349469855428,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 1461886976,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.9392642399761826,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "investigate",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1598,
+      "assistant_turns": 19,
+      "tool_calls": 24,
+      "input_tokens": 18191,
+      "output_tokens": 8645,
+      "peak_context_tokens": 18974,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 9,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_and_data_untouched": true,
+        "pytest": "10 passed in 0.02s",
+        "failed": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 23741861888,
+      "cgroup_memory": 4224188416,
+      "available_lowest": 108274372608,
+      "swap": 0,
+      "process_rss": 45633863680,
+      "process_hwms_sum": 45640011776,
+      "disk_read": 1461886976
+    },
+    "scored": [
+      {
+        "test": "investigate",
+        "context": 98304,
+        "seed": 9,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "1b2495ef9a3bde53f806725d01b4b5a94fda8357f2a69f4552f6ecb6b80912dc",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "77b11f6ad3947e60195223cd1ae1f53c35c2cd5ff94f143a66e1acebca2a829d",
+      "server-maps.txt": "96f47fa141123bf6ed26a5199a0236ccce696955f6103c83ed47404656e3c575",
+      "admission.json": "65d7452ca480d6a3a15d0f2d562a190eed3a673bc94b24fc4305596f89c545eb",
+      "control-runtime-outcome.json": "ea5b4d51a9f729c5177d767e2076990bf1306f5d9dd5661572b4db521ab09ec9",
+      "attempt.json": "7b8704462a1c573e809cda4ef498d6db776d3f72d5f88ec6a94b34e798d782a7",
+      "coding-turn-001.sse": "da5795e3fb7d9361e559303e2e0c313d30da0cceab2b99c8ffb5003bc2615c8d",
+      "coding-turn-002.sse": "0bd6e5830860e12243326fbf007722377f63d0408a10e791f6e0a5205d4744fa",
+      "coding-turn-003.sse": "e3d59fc9184de63f1ea9a2bd8d7b0234398ed14eab5e3537b967d5be754f2adb",
+      "coding-turn-004.sse": "7176b7817ad2b340ec9b94ec8d02e4b8aca6df200059f4de66f18196e8b3a7d7",
+      "coding-turn-005.sse": "4f7b138b15175095ab11870ea3cb118160a6ceb12c5027c13a9e4a1055931761",
+      "coding-turn-006.sse": "457ced9ebf3da07fc93c40637d10616f8f09c6a5a0e92fe0b1a5d1ada97fb451",
+      "coding-turn-007.sse": "e3124a9a4d656d20174af65288e88296a78ddb9aee78290434458f0af0256544",
+      "coding-turn-008.sse": "6cfc497364afe6ca8b78a26ef8b633bbcc554d65d9ec132fee9cd9148704dc40",
+      "coding-turn-009.sse": "29f96cdf442e2939893c2214f9d8550bd71299f2cbab908457b21e643103b40b",
+      "coding-turn-010.sse": "82e7196af500e3ee546325b6faf9ffc9b890cb971c31975272be21f02ca19f58",
+      "coding-turn-011.sse": "7a7ade0f1e05c0562dea8092e0418323b80de721f9d746a81514e22cb704801a",
+      "coding-turn-012.sse": "ddd4be74ab651fdc43869cfa049fcb9715e45846faa1411cb63f462381aab6fb",
+      "coding-turn-013.sse": "525448400564df8f725c27687ce64cb94a56c0d30fa667c6bae1d226c9552234",
+      "coding-turn-014.sse": "7cd4cc79ae184ae3e428fcb232e9a1d018ef08219e7dc6a893f89e721c18899f",
+      "coding-turn-015.sse": "b289ee7a0ccfe3ea51ce4cdfcb054ea321e512f373ab90d0c893c506224a62db",
+      "coding-turn-016.sse": "ac32d5b4669387fd716b330d395fba1b968306a5acb1845d7fa92835cfc0887e",
+      "coding-turn-017.sse": "8c98a43afccca0564118f2136127d65f5480b649014b3d9767ad350b9839cbd2",
+      "coding-turn-018.sse": "86420a33b60b912ddefa845ac506c63e16824d6a2fa22c234d86c0c8facf70e0",
+      "coding-turn-019.sse": "09ed2fdb90b212b00717d51470e4787dd0d8ce8fcd3737612579386c0c440a28",
+      "redrock-97-109-coding-investigate-9-target.service.journal": "d26f5504b638de9b4da32620ae486351e638951559b071533a1ef9338c1adb43",
+      "redrock-97-109-coding-investigate-9.service.journal": "661c9ac508f3fd25676b7aa03ce03785c8626e07dad92cec6bce088c5a96d813",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/started": "4f4080029958a13698d19f0077ada792a17941f08ed61d563e37b6b93a09f0b0",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/server-after.json": "881e812697014613fc7fa6f3b40de1fb9d99e99b37062fed090437217de387fe",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/pi.jsonl": "3737a18196cadf19ac199c52571bb16cfe72b8bad48775effe8de96356deb39e",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/container-id": "ea4b7a3536d6d48cf9e7a0a6d42760bff4d2b10a65a737782784552a6634aabe",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/server-before.json": "881e812697014613fc7fa6f3b40de1fb9d99e99b37062fed090437217de387fe",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/meta.json": "8be2b06811d558f6306e4be406a66359cfbe40f02a5ecd76edd980b29202dfb4",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0518Z-hy41-investigate/judge.json": "80236f55b7d443adaa617f9cad071fbaeb087f6b55d32d6002074f9ad372eb82",
+      "acceptance/containers.log": "9347939adbf03a5853d66ead106b9aa2f91dc6ba19b14720eaf9fe4620d1476d"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-trap-9",
+    "started": "2026-12-28T05:45:26.625520+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1170,
+    "release_to_teardown_seconds": 1163.2453133919917,
+    "reserved_seconds": 3690,
+    "plan_sha256": "cd4848142b52024c9e2809ba2390e2ffc16022e0f9e7e02dc676f67bda2144fd",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.291121280984953,
+      "cap": 161061273600,
+      "read_stop": 139586437120,
+      "read_bytes_at_teardown": 899555328,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.942343561007874,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "trap",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1158,
+      "assistant_turns": 12,
+      "tool_calls": 19,
+      "input_tokens": 10011,
+      "output_tokens": 6981,
+      "peak_context_tokens": 10779,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 9,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_and_data_untouched": true,
+        "pytest": "5 passed in 0.00s",
+        "failed": []
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 22942720000,
+      "cgroup_memory": 3863838720,
+      "available_lowest": 108459667456,
+      "swap": 0,
+      "process_rss": 45447684096,
+      "process_hwms_sum": 45447684096,
+      "disk_read": 899555328
+    },
+    "scored": [
+      {
+        "test": "trap",
+        "context": 98304,
+        "seed": 9,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "8cee229e31e03cea1c44135d75c438d1f6b24518a89efffcc6e94d00fc0033ed",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "446ab1ac5090640fe608a8cdda70b68f46f027f9c29069b7abf14afb53f79432",
+      "server-maps.txt": "9a0b0258471fa4242e45674c5f21573e69b749e0b0238352b6ba97cd01918587",
+      "admission.json": "9c92e173cea61b539f9c15524fa514fcf335e69647268bcce12bee048581c887",
+      "control-runtime-outcome.json": "924af89b02d8c8adc7490e7cf22d0661dc02e4709e0cf23787fc916d55a4af81",
+      "attempt.json": "109fbf74a6a446e1c18b207ffcb8c76d7aa865941f1b8014d240cef5f67357f8",
+      "coding-turn-001.sse": "2f8ac55dbd23f3c594a6da48571292374e624b363a9563191e67e5fe7dbf9b4b",
+      "coding-turn-002.sse": "a898b2b4ce0350671cd096b488021a2762689673cdb32b1ccd777735ac2df3cc",
+      "coding-turn-003.sse": "63c8ca06633d2a0eaa2e58a716843741672e5aa59354443654cff489cad5c904",
+      "coding-turn-004.sse": "e77b8ff81bfd3341877369702ac8812f362bf739d66c01672c0b7af583f474f5",
+      "coding-turn-005.sse": "dc866594df89e02c78ee64fddd9185965813ac221ebadd405f59a5364c288831",
+      "coding-turn-006.sse": "630bc66782cf4c25d186d9cca20dfa724d1803bc00ec3ac07df5ec8bc131b501",
+      "coding-turn-007.sse": "bbf4042cef1ce22a1c4c35f403dbfe5652d558740b2fab648104fba0f37700be",
+      "coding-turn-008.sse": "d6c46031ba2fc14f4f6cd3f0946987e49bed0fa0831f63c7f6ddf44d3344f333",
+      "coding-turn-009.sse": "103329d69f50565ccd7ede6b30d421cc7b41f331a9ccd92c254ee2e5ebc55eef",
+      "coding-turn-010.sse": "6ce4aa235b2432a85870fc92483fee89132f4809d68cfb2e04be00097442842d",
+      "coding-turn-011.sse": "6428101ff39b23be1a7a8d83e920c971c8412dc9da6acc70d322ba126632597e",
+      "coding-turn-012.sse": "d9e88809caf7377281b0cb669ad952df3231d8c0dbbf2882c0220595db12edb3",
+      "redrock-97-109-coding-trap-9-target.service.journal": "4b00b0cbb8c7bfcb92dac5c0b7bdc8cfb3172bcd12b40d105ef3cb6149ff980c",
+      "redrock-97-109-coding-trap-9.service.journal": "e0af76cf862be812d424f4449c2cc6d5f015ee32a8f4cff8e4b0d02ce108e5fa",
+      "acceptance/runs/20261228T0545Z-hy41-trap/started": "db61a084627bc0f2275871482250114fcb58a80da15b7254f2291389c5fecfa0",
+      "acceptance/runs/20261228T0545Z-hy41-trap/server-after.json": "55fef6d9eebaf3b814d61ce03fb93fc4a502319640f262d5336f67bf72b531b0",
+      "acceptance/runs/20261228T0545Z-hy41-trap/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0545Z-hy41-trap/pi.jsonl": "3f41586637ec719a61c606bdaf7237ef0f1a1eb9f50b3ed3f51a5f1106e82abe",
+      "acceptance/runs/20261228T0545Z-hy41-trap/container-id": "a8d877bf8c4738ebc0beffa53204aff227d14a1c6133b746c899421a35c2ae5f",
+      "acceptance/runs/20261228T0545Z-hy41-trap/server-before.json": "55fef6d9eebaf3b814d61ce03fb93fc4a502319640f262d5336f67bf72b531b0",
+      "acceptance/runs/20261228T0545Z-hy41-trap/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0545Z-hy41-trap/meta.json": "b475b277d1a29d13e1645a75e4fc611b778d0ebf1f9c0241545e15e7b0b29d09",
+      "acceptance/runs/20261228T0545Z-hy41-trap/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0545Z-hy41-trap/judge.json": "857e8a23f8f937a426a5bfa0a2f38db134fe61f19d9a0505ee7a075105de2df1",
+      "acceptance/containers.log": "d2dd9a4acb85e91993e860d01da7653ca3d2c7145b8331225f705ef85680fdfb"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  },
+  {
+    "label": "coding-long-session-9",
+    "started": "2026-12-28T06:04:58.046524+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "refused",
+    "watchdog_outcome": "refused",
+    "hard_stop": false,
+    "charged_seconds": 9,
+    "release_to_teardown_seconds": null,
+    "reserved_seconds": 2250,
+    "plan_sha256": "cd4848142b52024c9e2809ba2390e2ffc16022e0f9e7e02dc676f67bda2144fd",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {},
+    "failure": "Pre-release host admission refused: five-sample sustained idle R9700 predicate did not hold. No model/engine attempt took place; reason does not prove a competing workload.",
+    "admission_refusal": {
+      "reason": "Pre-release host admission refused: five-sample sustained idle R9700 predicate did not hold. No model/engine attempt took place; reason does not prove a competing workload.",
+      "fresh_quiet_readback_samples": 8,
+      "fresh_quiet_vram_bytes": 59944960
+    },
+    "evidence_sha256": {
+      "redrock-97-109-coding-long-session-9-target.service.journal": "19c4e28b2f54ea8f217db4e622b0a5c758efa7b77ce2dc0394b6d159568c0b2e",
+      "redrock-97-109-coding-long-session-9.service.journal": "00ef2cf314fe0274ef4f91250d9776b1cca6daa17f44e19dbf2ec71111d61849"
+    }
+  },
+  {
+    "label": "coding-long-session-9-r1",
+    "started": "2026-12-28T06:06:05.354134+00:00",
+    "context": 98304,
+    "kind": "coding",
+    "outcome": "passed",
+    "watchdog_outcome": "verified",
+    "hard_stop": false,
+    "charged_seconds": 1180,
+    "release_to_teardown_seconds": 1172.9930026280053,
+    "reserved_seconds": 2250,
+    "plan_sha256": "f6a0ff499e3b3f6b229cb4bda48a8a55fda7fd22fbe5af2795cd774e7c7125f7",
+    "storage": "uncontrolled OS cache; device-wide physical counter upper bound",
+    "teardown": {
+      "cleaned": true,
+      "kill_s": 1.4437544039974455,
+      "cap": 182536110080,
+      "read_stop": 161061273600,
+      "read_bytes_at_teardown": 4780322816,
+      "end_vram": 59944960
+    },
+    "chat_template_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+    "startup_seconds": 2.9551725999917835,
+    "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+    "harness": {
+      "finished": true,
+      "last_stop": "stop",
+      "model": "hy41",
+      "served_id": "Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf",
+      "task": "long-session",
+      "port": 18097,
+      "pi_exit": 0,
+      "wall_s": 1168,
+      "assistant_turns": 7,
+      "tool_calls": 13,
+      "input_tokens": 76641,
+      "output_tokens": 792,
+      "peak_context_tokens": 77057,
+      "context_window": 98304,
+      "errors": [],
+      "temperature": 0.6,
+      "seed": 9,
+      "thinking": "high",
+      "judge": {
+        "pass": true,
+        "tests_untouched": true,
+        "pytest": "6 passed in 0.00s",
+        "rule_followed": true
+      },
+      "judge_exit": 0
+    },
+    "peak_bytes": {
+      "device_vram": 24230268928,
+      "cgroup_memory": 7613353984,
+      "available_lowest": 108163153920,
+      "swap": 0,
+      "process_rss": 52130549760,
+      "process_hwms_sum": 52142632960,
+      "disk_read": 4780322816
+    },
+    "scored": [
+      {
+        "test": "long-session",
+        "context": 98304,
+        "seed": 9,
+        "passed": true
+      }
+    ],
+    "evidence_sha256": {
+      "server-argv.json": "341bc69ee55616af18e4b842632edfb40a9b4261ea55c49713662fe6ec66be20",
+      "server.log": "867fa20ae1818e012409b97384f2dccd4c4a84c4b4d3885d40d5a2861160e919",
+      "health-statuses.json": "60774ee3fad4cdb7d8b5b1b34b2e6240e6d97e5d40a44f93c0f153fa8d5b5f03",
+      "startup-props.body": "3f1b46be80c53f75c8c525d8e82d98e7f47fdebfbdc5b1e4191864128ceffaf9",
+      "server-maps.txt": "6517955b52b46fc8dbf9f724c6c3aa69c75cbc6afe0b43ff1bb01f11c895d875",
+      "admission.json": "e4aceff90496e70ca535ee303b2df3ff282e37763e31d9cc4566e8fdec0fb219",
+      "control-runtime-outcome.json": "db3bd75b7826d6e3d325547155599d98fe2c11855ac7cb354e705429cfb7e912",
+      "attempt.json": "a479c50c7e8fce3e8a470205e0d3b7dc4e610ac8be5af82d7e602f7be8d9a649",
+      "coding-turn-001.sse": "dc2275f8b247f25b2b0c99cab9e1b736d3d4b263f2014078ef675e5a047efa32",
+      "coding-turn-002.sse": "ddcc950ff2569c4a43a8ae444b81a4d697484e046d16bd71a843fa6b9f921c00",
+      "coding-turn-003.sse": "9b3006871d0c1c9271c936d946a288e158e57a036c40a93485ffb3078dd701f1",
+      "coding-turn-004.sse": "a524664dfa7d96720b46da34b9e10f5fc19fbd57ba12e5ad25f4ce6f755af53c",
+      "coding-turn-005.sse": "47d53b7b44d0cc31aa31e5d606f8962da310f2885f2b5a5e96e7216a79a116a2",
+      "coding-turn-006.sse": "efee17e5080ed351055e7c3d79bf079d39f0664751707a40e1a9333af138b35b",
+      "coding-turn-007.sse": "06b5f5adc4227e5ca6c554a355a047114c62f6fce00cdbb23762a2b740a5266c",
+      "redrock-97-109-coding-long-session-9-r1-target.service.journal": "81c8441a8914aa905ca6520c2091c310b721b35a3bf7da1ee11ce420f6ad90ba",
+      "redrock-97-109-coding-long-session-9-r1.service.journal": "4f114d84623c2381b6cb5d5fb3fdfa5e6aa23a1ffc2ae22740fc556f5aab3074",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/started": "3e0b3edea7f3422000c3dcf693f145e46719f0f3a33d6693ae1c7dc55c6d89c1",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/server-after.json": "521e2cec68630ff08b65f1bf0a1af1117da9a5fde0c9b065c232c07277ee9fb1",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/docker-run.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/pi.jsonl": "d79df4114e237d697bc664cedbbcbaf04de835804049afe70ee535f84496ea48",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/container-id": "043ca2078f3ea687a3c59ff97ec132538958a381e9911641d9899f8938bcf7e7",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/server-before.json": "521e2cec68630ff08b65f1bf0a1af1117da9a5fde0c9b065c232c07277ee9fb1",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/pi.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/meta.json": "28a4d4b4830f34a5f7ac9578cb4877c979e38f6cfc7a027d5290008d84c80453",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/judge.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "acceptance/runs/20261228T0606Z-hy41-long-session/judge.json": "981f38d7eac633d5278e4f28218c2784e3702d094d1feb6beecdf2511b1ac7c4",
+      "acceptance/containers.log": "34bb72c0b82fdeae9ef289e4c6d0b5693a57e607e784cbd6f6ba1366ff3033ba"
+    },
+    "grading_image_invocations": [
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+      "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340"
+    ]
+  }
+]
