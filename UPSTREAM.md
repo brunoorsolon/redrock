@@ -1,6 +1,6 @@
 # Redrock upstream record
 
-Contents: [Official upstreams](#official-upstreams) · [Baselines](#redrock-baselines-and-review-boundaries) · [RDNA4 assessment](#initial-rdna4-dispositions) · [Update checks](#update-checks) · [Updates](#repeatable-update-procedure) · [Inherited sources](#inherited-unbiasedstrata-provenance) · [Inherited engine changes](#engine-source-src-include) · [Inherited removals](#removed).
+Contents: [Official upstreams](#official-upstreams) · [Capability inventory](docs/upstream-capabilities.md) · [Baselines](#redrock-baselines-and-review-boundaries) · [RDNA4 assessment](#initial-rdna4-dispositions) · [Update checks](#update-checks) · [Updates](#repeatable-update-procedure) · [Inherited sources](#inherited-unbiasedstrata-provenance) · [Inherited engine changes](#engine-source-src-include) · [Inherited removals](#removed).
 
 ## Official upstreams
 
@@ -145,6 +145,20 @@ The qualified ROCr adaptation is based on `ROCm/ROCR-Runtime` `4e4d7abeb786e903a
 The supported wrapper still packages only the engine, with static ggml and a matching CUDA K-quant sidecar where applicable. The qualified headless adapter is the retained same-tree `unbiased-strata` target over the token protocol (`frontend/engine.hpp`, `docs/PROTOCOL.md`), built separately. Release assembly must preserve that pair and its repaired runtime closure. No self-contained redistributable or managed installation/serving integration is established by the candidate tests.
 
 ## Update checks
+
+### 2026-12-28: five-feed capability inventory
+
+[The capability matrix](docs/upstream-capabilities.md) compares immutable upstream sources with [verified Redrock main `f606f627`](https://github.com/brunoorsolon/redrock/tree/f606f6278b69feb7d7631123c511d25962782604), including the selectable builder, connected adapter, inputs, and inherited evidence. This was a targeted source and public-metadata assessment, not incorporation, runtime verification, or a full commit-range review. No source, dependency or `reviewed_through` pin advances.
+
+| Feed | Previous observation | Observed main, 2026-12-28 | Checked scope and disposition |
+|---|---|---|---|
+| UnbiasedStrata | `84445bc744e9b513debde956de1e2bc61546efed` | [`84445bc744e9b513debde956de1e2bc61546efed`](https://github.com/robertkarl/UnbiasedStrata/tree/84445bc744e9b513debde956de1e2bc61546efed) | No new commits; frozen baseline is an ancestor (45 commits, no merges). Focused 1017 pack, V4 dispatch, Qwen4 and Inkling inputs/serving, unchanged gitlink and Qwen4 import tree. Reused #66; its [unread gap](#what-was-not-read) remains across the `9f751922` bookmark. |
+| Strata | First scoped observation | [`464a7bde8c67caf98a65a971fa8bc9856720941c`](https://github.com/Niko1221/Strata/tree/464a7bde8c67caf98a65a971fa8bc9856720941c) | Actual engine build/dispatch, native and GGUF inputs, current 1214/Hy4.1 and upstream Hy4 rewind; selected historical packer, removal and return commits only. No contiguous historical range claimed. |
+| PolyStrata | First scoped observation | [`de199322e3e839c69090258c755aca1f477e6943`](https://github.com/simplexai-labs/PolyStrata/tree/de199322e3e839c69090258c755aca1f477e6943) | GGUF factory/quant inputs, NemoChonk/Qwen/Inkling, V4.1 removal, cache, batch/multi-device and Qwen4 supersession checks. The two cited Qwen4 copy bases are ancestors; the intervening range and full copy equivalence are unreviewed. |
+| Project Maya | First scoped observation; `53885ce` is a slice pin, not a head bookmark | [`db0d0a23bd89298e04249e95fef00c9a44aa09bc`](https://github.com/mw00/project-maya/tree/db0d0a23bd89298e04249e95fef00c9a44aa09bc) | Selected DSV4.1, Inkling, Hy4, other model entry points, I/O, offload and license boundaries. `53885ce` is an ancestor (2,174 commits to head); no full range review. |
+| strata-rdna4 | `e128da05bb493796a51cab0c30aa331ba6648db1` | [`e128da05bb493796a51cab0c30aa331ba6648db1`](https://github.com/vectorweft/strata-rdna4/tree/e128da05bb493796a51cab0c30aa331ba6648db1) | No new commits. Compared selected dispatch/quant, dense/pointer, MTP and expert tiering paths; no new backport justified. The [40 first-parent commits](#review-bookmarks) after `7908212f` (143 across full ancestry) are not newly reviewed through. |
+
+Start any subsequent check at these observed heads, carry over the explicit unread/deferred gaps, and use the matrix to scope the next compatibility decision. The standalone llama.cpp observation is a reference, not a sixth engine feed or a build dependency update.
 
 ### 2026-12-22: UnbiasedStrata `9f75192..84445bc` (issue #66)
 
