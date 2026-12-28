@@ -885,27 +885,39 @@ def reconcile_refusal(path):
     return value
 
 
-def reconcile_watchdog(path, rows):
-    """Use a separate retained witness for the stopped 001, never alter its frozen verdict."""
+def reconcile_external_cleanup(path, rows):
+    """Verify an independent witness without changing the historical verdict."""
     receipt = json.loads((path / 'externally-observed-cleanup.json').read_text())
     original = next(row for row in rows if row['event'] == 'launch')
     admitted = next(row for row in rows if row['event'] == 'admitted')['sample']
     roles = next(row for row in rows if row['event'] == 'ready')['pair']
     controller = f'redrock111-{path.name}-controller.service'
     units = {controller, original['unit'], f'redrock111-{path.name}-replacement.scope'}
-    need(path.name == '001' and receipt['trace_sha256'] == g.historical.file_digest(path/'trace.jsonl')
-         and receipt['classification'] == 'incomplete-harness-telemetry' and receipt['stage'] == 'warmup'
+    need(receipt['trace_sha256'] == g.historical.file_digest(path/'trace.jsonl')
          and receipt['scope_states'].keys() == units and receipt['owned_pids_absent'] == roles
-         and any('Watchdog timeout' in line for line in receipt['journal'][controller])
-         and not any(row['event'] in ('window-start', 'injection', 'completed') for row in rows)
-         and sum(row['event'] == 'launch' for row in rows) == 1, 'unreconciled stopped first attempt')
+         and not any(row['event'] == 'completed' for row in rows)
+         and sum(row['event'] == 'launch' for row in rows) == 1, 'unreconciled prior scope')
+    if path.name == '001':
+        need(receipt['classification'] == 'incomplete-harness-telemetry' and receipt['stage'] == 'warmup'
+             and any('Watchdog timeout' in line for line in receipt['journal'][controller])
+             and not any(row['event'] in ('window-start', 'injection') for row in rows), 'unreconciled warm-up watchdog')
+        report = json.loads((path / 'replay-offline.json').read_text())
+        need(not report['interval']['passed'], 'unexpected successful first verdict')
+    else:
+        need(path.name == '003' and receipt['classification'] == 'replacement-admission-headroom'
+             and receipt['stage'] == 'original-cleanup' and sum(row['event'] == 'injection' for row in rows) == 1,
+             'unreconciled recovery admission')
+        report = json.loads((path / 'replay.json').read_text())
+        cleanup = report['cleanup_observations']['original']
+        need(report['interval']['passed'] and cleanup['cleaned'] is False and cleanup['monitor_error'] is None
+             and cleanup['sample']['available_bytes'] < rows[0]['plan']['admission']['available_bytes'],
+             'unreconciled failed recovery verdict')
     need(all(unit_state(u)['ActiveState'] in ('inactive', 'failed') and not unit_state(u)['ControlGroup'] for u in units)
          and not any(Path(f'/proc/{p["pid"]}').exists() for p in roles.values()), 'old controller/scope or PID alive')
     samples = receipt['post_cleanup_samples']
     need(len(samples) >= 10 and all(not row['busy'] and all(row[k] <= admitted[k] + g.TOLERANCE[k]
              for k in ('vram_bytes', 'gtt_bytes')) for row in samples), 'old device baseline not restored')
-    report = json.loads((path / 'replay-offline.json').read_text())
-    need(not report['interval']['passed'] and not report['recovery']['passed'], 'unexpected successful first verdict')
+    need(not report['recovery']['passed'], 'external cleanup cannot upgrade the recovery verdict')
 
 
 def prior_cleanup_confirmed(path, launched, cleaned):
@@ -929,7 +941,7 @@ def submit(expected):
                 continue
             rows = list(read_trace(path / 'trace.jsonl'))
             if (path / 'externally-observed-cleanup.json').exists():
-                reconcile_watchdog(path, rows)
+                reconcile_external_cleanup(path, rows)
                 continue
             launched = {r['unit'] for r in rows if r['event'] == 'launch'}
             cleaned = {r['unit'] for r in rows if r['event'] == 'cleanup' and r['cleaned'] and not r['failure']}

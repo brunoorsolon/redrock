@@ -35,14 +35,14 @@ ADAPTER = ARTIFACTS / 'build42-21/adapter-v1/unbiased-strata'
 ROCR = next(Path(p).parent for p in PIN['libraries'] if 'libhsa-runtime64' in p)
 MODEL, = [Path(p['path']) for p in PIN['inputs'] if 'SQ-64' in p['file']]
 ENGRAM, = [Path(p['path']) for p in PIN['inputs'] if 'Engram' in p['file']]
-TEMP = {'MemoryMax': 72*GIB, 'MemorySwapMax': 0, 'TasksMax': 256}
+TEMP = {'MemoryMax': 64*GIB, 'MemorySwapMax': 0, 'TasksMax': 256}
 CONTROLS = dict(zip(('memory.max', 'memory.swap.max', 'pids.max'), TEMP.values()))
 STOP = {'whole_vram_bytes': 24*GIB, 'candidate_upper_bytes': 24*GIB,
         'available_bytes': 20*GIB, 'scratch_bytes': 9*GIB, 'disk_free_bytes': 12*GIB,
         'rss_gtt_upper_bytes': 60*GIB}
-CAP = {'whole_vram_bytes': 28*GIB, 'candidate_upper_bytes': 25*GIB,
+CAP = {'cgroup_memory_bytes': 72*GIB, 'whole_vram_bytes': 28*GIB, 'candidate_upper_bytes': 25*GIB,
        'available_bytes': 16*GIB, 'scratch_bytes': 10*GIB}
-ADMISSION = {'seconds': 20, 'available_bytes': 92*GIB, 'whole_vram_bytes': 128*MIB, 'busy': 0}
+ADMISSION = {'seconds': 20, 'available_bytes': TEMP['MemoryMax'] + STOP['available_bytes'], 'whole_vram_bytes': 128*MIB, 'busy': 0}
 TOLERANCE = {'private_bytes': 768*MIB, 'rss_bytes': 768*MIB, 'mapped_file_shmem_rss_bytes': 128*MIB,
              'threads': 4, 'fds': 8, 'group_bytes': 1536*MIB, 'vram_bytes': 256*MIB, 'gtt_bytes': 256*MIB}
 TIMES = {'heartbeat_seconds': .1, 'heartbeat_gap_seconds': 1.0, 'external_watchdog_seconds': 2, 'detail_seconds': 1.0,

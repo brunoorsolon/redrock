@@ -26,11 +26,22 @@ class Guards(unittest.TestCase):
         g.guard(baseline)
         for field, value in {'vram_bytes': 24*g.GIB, 'available_bytes': 19*g.GIB, 'free_bytes': 10*g.GIB,
                              'scratch_bytes': 9*g.GIB, 'cgroup_swap_bytes': 1,
-                             'cgroup_peak_bytes': 72*g.GIB}.items():
+                             'cgroup_peak_bytes': 64*g.GIB}.items():
             with self.subTest(field=field), self.assertRaises(ValueError):
                 g.guard({**baseline, field: value})
         with self.assertRaises(KeyError):
             g.guard({k: v for k, v in baseline.items() if k != 'vram_bytes'})
+
+    def test_admission_reserves_tighter_full_cap_above_early_ram_trip(self):
+        self.assertEqual(g.CAP['cgroup_memory_bytes'], 72*g.GIB)
+        self.assertEqual(g.CONTROLS['memory.max'], 64*g.GIB)
+        self.assertEqual(g.CONTROLS['memory.swap.max'], 0)
+        self.assertEqual(g.ADMISSION['available_bytes'], g.CONTROLS['memory.max'] + 20*g.GIB)
+        sample = {'vram_bytes': 59944960, 'busy': 0, 'available_bytes': 84*g.GIB,
+                  'free_bytes': 20*g.GIB, 'scratch_bytes': 0}
+        g.guard(sample, admitted=True)
+        with self.assertRaises(ValueError):
+            g.guard({**sample, 'available_bytes': 84*g.GIB - 1}, admitted=True)
 
     def test_refused_or_truncated_trace_is_not_measurement(self):
         with tempfile.TemporaryDirectory() as st:
@@ -183,7 +194,7 @@ class Guards(unittest.TestCase):
             path = Path(st)/'attempt'
             path.mkdir()
             device_rows = iter([{'vram_bytes': 0, 'gtt_bytes': 0, 'busy': busy} for busy in (69, 0, 0)])
-            resources = iter({'available_bytes': ram*g.GIB, 'free_bytes': 100*g.GIB} for ram in (100, 91, 100))
+            resources = iter({'available_bytes': ram*g.GIB, 'free_bytes': 100*g.GIB} for ram in (100, 83, 87))
             device = SimpleNamespace(quick=lambda: next(device_rows))
             trace = s.Trace(path/'trace.jsonl')
             lease = SimpleNamespace(payload=lambda active: None)
@@ -197,7 +208,7 @@ class Guards(unittest.TestCase):
             trace.out.close()
             rows = list(read_trace(trace.path))
             self.assertEqual([r['busy'] for r in rows if r['event'] == 'cleanup-observation'], [69, 0, 0])
-            self.assertEqual(rows[-1]['sample']['available_bytes'], 100*g.GIB)
+            self.assertEqual(rows[-1]['sample']['available_bytes'], 87*g.GIB)
             self.assertTrue(rows[-1]['cleaned'])
 
     def test_only_verified_prelaunch_refusal_reconciles(self):
