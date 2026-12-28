@@ -146,6 +146,10 @@ The supported wrapper still packages only the engine, with static ggml and a mat
 
 ## Update checks
 
+### 2026-12-29: DeepSeek V4.1 Flash 1214 GGUF
+
+[The scoped 1214 decision](docs/DEEPSEEK41-1214.md) rechecked Strata (`464a7bde8c67caf98a65a971fa8bc9856720941c`, compared with v0.2.39) and Project Maya (`db0d0a23bd89298e04249e95fef00c9a44aa09bc`), both unchanged since the previous observation. It covers the direct loader and packed runner, named model/Engram inputs, Linux build and notice boundaries, selected correctness fixes and the headless adapter seam. Standalone llama.cpp is a reference for the ISTA pair, not a dependency update. Neither runner is imported, and no reviewed-through boundary advances.
+
 ### 2026-12-28: five-feed capability inventory
 
 [The capability matrix](docs/upstream-capabilities.md) compares immutable upstream sources with [verified Redrock main `f606f627`](https://github.com/brunoorsolon/redrock/tree/f606f6278b69feb7d7631123c511d25962782604), including the selectable builder, connected adapter, inputs, and inherited evidence. This was a targeted source and public-metadata assessment, not incorporation, runtime verification, or a full commit-range review. No source, dependency or `reviewed_through` pin advances.

@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-12-28 · [Redrock main at `f606f627`][redrock] · [ADR 0001](adr/0001-upstream-first.md) · [Observation and review checkpoints](../UPSTREAM.md#update-checks). This is a source inventory and recommendation, not a release support table or authorization to implement, acquire models, or use a GPU.
 
-> This inventory preserves the audited snapshot. For the first two recommendations, see the [DeepSeek V4.1 Flash 1017 text contract](DEEPSEEK41-1017.md) and [five existing Poly model paths](strata-poly-models.md). The [follow-up on Hy4 rewind](qualification/hy4-upstream-rewind.md) recommends deferring the third recommendation: consecutive rewinds can read overwritten sliding-window rows.
+> This inventory preserves the audited snapshot. For the first two recommendations, see the [DeepSeek V4.1 Flash 1017 text contract](DEEPSEEK41-1017.md) and [five existing Poly model paths](strata-poly-models.md). The [Hy4 rewind](qualification/hy4-upstream-rewind.md) and [DeepSeek V4.1 Flash 1214 GGUF](DEEPSEEK41-1214.md) follow-ups recommend deferring their integrations.
 
 ## Executive summary
 
@@ -117,7 +117,7 @@ Effort: **XS** build/config exposure · **S** small compatibility adaptation · 
 | **2 · Quick win** | Publish exact **existing `strata-poly` launch contracts** starting with V4 Flash 0731 and GLM 5.3 Flash, then Qwen3.6. Document Gemma/LFM only to available artifact evidence. | **XS/S**: see the [model support and launch reference](strata-poly-models.md) for all five artifact contracts, build and CPU fixture evidence. A Redrock real-model turn remains a separate runtime check. |
 | **3** | Evaluate a small **legacy Hy4 guarded rewind** slice from Strata rather than redesigning the cache. | **M** if ring/ownership/fallback assumptions map; return to defer if they don't. Start with one edited boundary/failed restore fixture plus one matched-ID native/HTTP replay if separately authorized. Preserve prior evidence and verdicts. |
 | **4 · Quick win if fixtures pass** | Expose one mainline **Inkling Mini `inkling2_loop`** text contract using the already packaged Poly loader. | **XS/S**: try the existing native executable first; verify exact shape/IDs and fix only the model-specific HTTP vocab/template join if needed. Keep the qualified `Old_Support`/`strata-ik2` route unchanged. Consider adapting the dedicated loader (**S/M**) only for a distinct need. |
-| **5** | Establish one **DeepSeek V4.1 1214 GGUF** route, starting with Strata's direct reader and comparing Maya's known working packed input. | **M/L**: choose one unchanged upstream input pair and backend; treat 1214 as a separate versioned path. First exact manifest/loader/adapter check, then targeted real text proof. Prefer standalone if it already solves the operator's problem and no Redrock-specific benefit remains. |
+| **5** | **Evaluated; defer** a Redrock **DeepSeek V4.1 1214 GGUF** route. See the [decision and exact input pairs](DEEPSEEK41-1214.md). | The direct Strata and packed Maya targets both require EXL3 code even for GGUF. Use standalone llama.cpp for the documented ISTA pair, or upstream Maya for the packed Maya-M configuration. Reopen for a maintained GGUF-only target and a distinct deployment need. |
 
 **Other meaningful gaps and deferrals.**
 
