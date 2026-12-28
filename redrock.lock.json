@@ -78,6 +78,7 @@
   "strata": {
     "url": "https://github.com/Niko1221/Strata",
     "ref": "refs/heads/main",
+    "imported_commits": ["464a7bde8c67caf98a65a971fa8bc9856720941c"],
     "last_observed": {"date": "2026-12-29", "commit": "464a7bde8c67caf98a65a971fa8bc9856720941c"}
   },
   "polystrata": {
