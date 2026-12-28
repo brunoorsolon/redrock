@@ -14,7 +14,18 @@
 
 All three met the 96K minimum. C3's `bugfix` seed 7 changed all three seeded package files, left tests intact and passed all six checks. The higher contexts are retrieval, not coding grades: both Hy4 setups went 4/4 at each upper rung. Hy4.1 ran the occupied ladder in descending order: **4/4 at 262,144** (up to 253,418 prompt tokens), **3/4 at 196,608**, **4/4 at 131,072**, then **12/12 at 98,304**. The first 262,144 probe took 3,348.34 s to first token. At 196,608 the pinned server hit a libstdc++ vector subscript assertion on the final `retrieval-use` stream, losing final content, usage and `[DONE]`; it was not voided or retried. The higher passing rung does not clear that failure.
 
-Standalone HTTP evidence covers streamed reasoning separation, a model-emitted tool call and use of its supplied result, limits, cancellation/recovery and restart. In the separate ungraded [matched edit](hy41-c3.md#matched-edited-tail-outside-the-grade), identical rendered IDs gave the correct answer both ways: 89,542 reused / 16 fresh tokens, 0.968 s prefill and 1.012 s client TTFT after priming, versus 0 / 89,558, 1,106.496 s prefill and 1,106.539 s TTFT without reuse. This is one matched pair, not a general latency bound or numerical parity. The three setups differ in weights, expert quantization, Engram layout, templates, placement, batching and reuse (the Hy4 llama.cpp floor probe reused 11 tokens); the scores and timings do not isolate an engine or rank model generations. [Hy4's independent diagnostics](hy41-c3.md#comparison-with-measured-hy4-setups) used other weights and do not establish numerical fidelity for this Hy4.1 file.
+The three setups differ in weights, expert quantization, Engram layout, templates, placement, batching and reuse (the Hy4 llama.cpp floor probe reused 11 tokens); the scores and timings do not isolate an engine or rank model generations.
+
+## Qualification results for the exact standalone Hy4.1 control
+
+These [four results](README.md#report-four-independent-results) apply to the pinned Hy4.1 XL Q2_K_XL GGUF and standalone llama.cpp/HIP build reconstructed below, not a native Redrock configuration.
+
+| Question | Bounded result and evidence |
+|---|---|
+| Numerical fidelity | **Unproven** for this exact GGUF and build. No independent same-weight operator or logit comparison with preset tolerances; [the Hy4 diagnostics](hy41-c3.md#comparison-with-measured-hy4-setups) used different weights. |
+| Engine and protocol correctness | **Pass on the exercised HTTP checks; broader correctness unproven.** [Passed checks](hy41-c3.md#occupied-retrieval-and-service) cover streaming and reasoning separation, a model-emitted tool call and use of its result, limits, cancellation/recovery and restart. The 196,608-token stream did not complete. In the separate ungraded [cache check](hy41-c3.md#matched-edited-tail-outside-the-grade), identical rendered IDs gave the correct answer both ways: 89,542 reused / 16 fresh tokens, 0.968 s prefill and 1.012 s client TTFT after priming, versus 0 reused / 89,558 fresh, 1,106.496 s prefill and 1,106.539 s TTFT without reuse. This establishes neither general cache correctness nor numerical parity. |
+| Operational stability | **Not passed:** the retained [196,608-token server crash](hy41-c3.md#occupied-retrieval-and-service) cut the stream short. [Resource and teardown receipts](hy41-c3.md#safety-and-accounting) record no sampled swap, hard-limit breach or leftover unit; the card returned to idle. The separate restart succeeded, but this was not a soak or proof of endurance. |
+| Model capability on this setup | **A 100.0/100** for the [complete frozen 98,304-token suite](report-cards/hy41-llama-hip.md): 36/36 counted first results, including 18/18 coding. The upper rungs tested retrieval only; the grade does not cover the crash or establish fidelity or stability. |
 
 ## Exact reconstruction trail
 
