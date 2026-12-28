@@ -22,7 +22,7 @@ python3 tools/redrock.py build --engine strata-dsv41 --backend cuda --arch 86 \
   --candidate /absolute/path/dsv41-cuda
 ```
 
-The runtime has `bin/strata-dsv41` (no K-quant sidecar), build metadata, licenses, and this guide, the packer, hashes and adapter template under `share/redrock/`. It does not contain model files or the separately built adapter. Pack from your local files; the upstream packer uses only the Python standard library. Point it at a dedicated shard directory without adjacent `vision/` or `dspark/` packs, which the retained packer would otherwise pick up automatically.
+The runtime has `bin/strata-dsv41` (no K-quant sidecar), build metadata, licenses, and this guide, the packer, hashes and adapter template under `share/redrock/`. It does not contain model files or the separately built adapter. Pack from your local files; the upstream packer uses only the Python standard library. Put the shard directory under an isolated parent containing no sibling `dspark-*.gguf`, `mmproj*.gguf`, `dspark/`, `vision/` or `Engram/`. The retained packer can discover companions there even with explicit `--shards`. If needed, create an isolated directory and symlink just the nine files; keep the links and their targets in place.
 
 ```bash
 runtime=/absolute/path/dsv41-hip/runtime   # or the CUDA runtime above
@@ -45,7 +45,7 @@ shards=(DeepSeek-V4.1-Flash-1017-UD-Q8_K_XL-0000{1..9}-of-00009.gguf)
 Native text run with your own comma-separated prompt token IDs (or `--ids @/path/to/ids.txt`, using the matching 1017 vocabulary):
 
 ```bash
-"$engine" --pack "$pack" --gpus 0 --max-context 4096 --dspark none --eos 1 \
+"$engine" --pack "$pack" --gpus 0 --max-context 4096 --dspark none --vision off --eos 1 \
   --ids "$ids" --n 32
 ```
 
@@ -61,10 +61,10 @@ cmake --build /absolute/path/dsv41-adapter --parallel 4 --target unbiased-strata
 /absolute/path/dsv41-adapter/unbiased-strata --engine "$engine" -m "$model/${shards[0]}" \
   --jinja --chat-template-file "$share/data/dsv41/chat_template-unsloth-1017.jinja" \
   --host 127.0.0.1 --port 8080 --alias deepseek-v4.1-flash-1017 \
-  -- --pack "$pack" --gpus 0 --max-context 4096 --dspark none --eos 1
+  -- --pack "$pack" --gpus 0 --max-context 4096 --dspark none --vision off --eos 1
 ```
 
-For this engine the adapter reads vocabulary metadata directly from shard 1 and overrides the architecture for that load. The pinned ggml cannot parse the MXFP8 tensor type, so the adapter must not follow the split into shard 8. The child gets `--pack` and the adapter adds `--serve`. Use the explicit template override: the [published Unsloth metadata](https://huggingface.co/api/models/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/revision/f924b94f19c1fea02c06a65c8475b0a45e2b88b1?expand%5B%5D=gguf) exposes the same template as the [Strata v0.2.4 fixture](https://github.com/Niko1221/Strata/blob/96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59/serve/fixtures/deepseek41/chat_template.jinja) (SHA-256 `06cada875e3a04665f9cf47deae9ef32e16ede2c6511205a4031c8b48140d01b`). Its Jinja `dict()` calls fail in the pinned minja. The bundled copy replaces those calls with object literals for the fields the renderer uses, preserving the spaced 1017 DSML tags needed by the adapter's V4.1 parser. Thinking is on by default; `chat_template_kwargs.enable_thinking: false` turns it off. The adapter handles one text request at a time. It can parse DSML tool output but does not constrain the child with a sampling grammar. Do not pass vision options.
+For this engine the adapter reads vocabulary metadata directly from shard 1 and overrides the architecture for that load. The pinned ggml cannot parse the MXFP8 tensor type, so the adapter must not follow the split into shard 8. The child gets `--pack` and the adapter adds `--serve`. Use the explicit template override: the [published Unsloth metadata](https://huggingface.co/api/models/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/revision/f924b94f19c1fea02c06a65c8475b0a45e2b88b1?expand%5B%5D=gguf) exposes the same template as the [Strata v0.2.4 fixture](https://github.com/Niko1221/Strata/blob/96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59/serve/fixtures/deepseek41/chat_template.jinja) (SHA-256 `06cada875e3a04665f9cf47deae9ef32e16ede2c6511205a4031c8b48140d01b`). Its Jinja `dict()` calls fail in the pinned minja. The bundled copy replaces those calls with object literals for the fields the renderer uses, preserving the spaced 1017 DSML tags needed by the adapter's V4.1 parser. Thinking is on by default; `chat_template_kwargs.enable_thinking: false` turns it off. The adapter handles one text request at a time. It can parse DSML tool output but does not constrain sampling with a grammar. `logit_bias`, `ignore_eos`, and repetition, frequency and presence penalties are not implemented by this runner; `top_k` is capped at 64 through the adapter. Do not pass `--mmproj`.
 
 ## Evidence and limits
 

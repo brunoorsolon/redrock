@@ -134,7 +134,7 @@ def adapter_check(adapter, folder, model, pack):
             time.sleep(.025)
         raise AssertionError("adapter or native protocol did not become ready")
 
-    options = ["--pack", str(pack), "--max-context", "4096", "--dspark", "none"]
+    options = ["--pack", str(pack), "--max-context", "4096", "--dspark", "none", "--vision", "off", "--eos", "1"]
     with (folder / "adapter.log").open("w+") as log:
         child = subprocess.Popen([adapter, "--engine", native, "-m", model, "--jinja", "--chat-template-file", TEMPLATE,
                                   "--port", str(port), "--", *options], stdout=log, stderr=log,
