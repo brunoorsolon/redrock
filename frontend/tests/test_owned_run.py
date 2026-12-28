@@ -32,8 +32,15 @@ while time.monotonic() < until:
         Path('scratch').write_bytes(b'x' * (2 * 1024**2))
     time.sleep(.01)
 '''
+finishing = False
+def request_finish(*_):
+    global finishing
+    finishing = True
+
+# The watchdog can see the engine before Popen returns; defer work until child is bound.
+signal.signal(signal.SIGTERM, request_finish)
 child = subprocess.Popen([sys.executable, '-c', engine_code], start_new_session=True)
-def finish(*_):
+def finish():
     if sys.argv[1] == 'write-on-term':
         for i in range(3):
             with open(f'teardown-{i}', 'wb') as f:
@@ -42,10 +49,11 @@ def finish(*_):
         child.terminate()
         child.wait(timeout=.5)
     sys.exit(0)
-signal.signal(signal.SIGTERM, finish)
 until = time.monotonic() + 15
-while time.monotonic() < until:
+while not finishing and time.monotonic() < until:
     time.sleep(.01)
+if finishing:
+    finish()
 """]
 LIMITS = Limits(seconds=5, startup_seconds=2, interval_seconds=.05, max_gap_seconds=.45,
                 grace_seconds=.25, kill_seconds=.75, rss_bytes=48 * MIB, address_space_bytes=128 * MIB,
@@ -111,8 +119,19 @@ class OwnedRunTests(unittest.TestCase):
         self.assertIn("systemd-run", wait_event(run, "refused")["reason"])
         self.assertFalse(any(r["event"] == "adapter-start" for r in records(run.trace)))
 
+    @contextmanager
+    def clean_fixture(self, run):
+        try:
+            with run:
+                yield
+        except RunFailed as exc:
+            summary = [(r["event"], r.get("reason"), r.get("guard_failure"), r.get("adapter_returncode"))
+                       for r in records(run.trace) if r["event"] in ("guard-failure", "teardown", "cleanup-unconfirmed")]
+            self.fail(f"{exc}; synthetic teardown summary: {str(summary[-4:])[:800]}")
+
     def test_clean_run_reports_guard_resources_and_ordered_workload(self):
-        with self.run_fixture() as run:
+        run = self.run_fixture()
+        with self.clean_fixture(run):
             identity = wait_event(run, "owned-pair")["identity"]
             self.assertEqual(identity["adapter"]["pid"], run.adapter_pid)
             self.assertEqual(identity["engine"]["ppid"], run.adapter_pid)
@@ -134,6 +153,44 @@ class OwnedRunTests(unittest.TestCase):
             for key in ("read_bytes", "write_bytes"):
                 self.assertGreaterEqual(process[key], 0)
             self.assertEqual(process["swap_bytes"], 0)
+
+    def test_clean_finish_during_engine_spawn(self):
+        run = self.run_fixture()
+        spawn = "child = subprocess.Popen([sys.executable, '-c', engine_code], start_new_session=True)"
+        run.command[2] = run.command[2].replace(spawn, """
+def spawn_engine():
+    engine = subprocess.Popen([sys.executable, '-c', engine_code], start_new_session=True)
+    until = time.monotonic() + 1
+    while not globals().get('finishing') and time.monotonic() < until:
+        time.sleep(.005)
+    assert globals().get('finishing'), 'no SIGTERM before child assignment'
+    return engine
+child = spawn_engine()
+""")
+        self.assertIn("child = spawn_engine()", run.command[2])
+        # Observe exit directly here; the existing clean case covers teardown sampling.
+        with fault_worker("""
+real_signal = owned_run._signal
+
+def observe_exit(owner, ident, sig):
+    if sig != owned_run.signal.SIGTERM:
+        return real_signal(owner, ident, sig)
+    fd = owned_run.os.pidfd_open(ident['pid'])
+    try:
+        sent = real_signal(owner, ident, sig)
+        assert sent and owned_run.select.select([fd], [], [], .2)[0], 'adapter did not exit'
+    finally:
+        owned_run.os.close(fd)
+    return sent
+
+owned_run._signal = observe_exit
+"""):
+            with self.clean_fixture(run):
+                wait_event(run, "owned-pair")
+        stop = wait_event(run, "teardown")
+        self.assertTrue(stop["cleaned"])
+        self.assertEqual(stop["adapter_returncode"], 0)
+        self.assertEqual(stop["leaked"], [])
 
     def test_trip_limits_and_reap(self):
         for label, marker, limits in [("memory", "grow", {}), ("time", None, {"seconds": 1, "startup_seconds": .8}),
