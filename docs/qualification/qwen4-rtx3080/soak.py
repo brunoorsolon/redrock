@@ -38,9 +38,10 @@ SYSTEMD_TIMEOUT = 15
 CAMPAIGN = Path.home() / '.local/share/redrock/evidence-108'
 PYTHON = [sys.executable, '-EsB', str(HERE / 'soak.py')]
 SHARD = '-00001-of-00002.gguf'
-CHECKOUT_BASE = 'd923fdf2cbe94331cca86bdafeacdfcd85a1bea8'
+CHECKOUT_BASE = '9c3aefef178201be0c097e9b1368d300d1ae7b6d'
+ce = e.ce
 RECORDED_LIBS = HERE.parent / 'qwen4-cuda-control/build.json'
-SOURCES = [HERE / name for name in ('soak.py', 'soak_evidence.py', 'soak_workload.py')] + [
+SOURCES = [HERE / name for name in ('soak.py', 'soak_evidence.py', 'soak_workload.py', 'corrected_endurance.py')] + [
     HERE.parent / 'comparison-tool-continuation.json', RECORDED_LIBS,
     ROOT / 'frontend/tests/mixed_turns.py', ROOT / 'frontend/tests/owned_run.py', HERE / 'memory-check/ram.c']
 
@@ -75,8 +76,13 @@ def compatible_diagnostic(plan, current):
     return plan.get('workload') == 'diagnostic-002' and plan.get('source') == expected
 
 
-def inputs():
+def inputs(qualified=None):
     pins = {k: (Path(p).expanduser(), sha) for k, (p, sha) in e.PIN.items()}
+    if qualified is not None:
+        exe = Path(qualified['binary'])
+        e.need(exe.resolve(strict=True) == exe and exe.is_file() and exe.stat().st_nlink == 1
+               and os.access(exe, os.X_OK), 'wrong canonical qualification executable')
+        pins['engine'] = (exe, qualified['sha256'])
     pins['ngram'] = (pins['model'][0].with_name(pins['model'][0].name.replace(SHARD, '-00002-of-00002.gguf')), e.TABLE)
     libraries = e.read_json(RECORDED_LIBS.read_bytes())['host_libraries']
     pins.update({k: (Path(v['path']), v['sha256']) for k, v in libraries.items()})
@@ -117,18 +123,29 @@ def cuda_nodes():
     return result
 
 
-def freeze(workload='endurance'):
+def freeze(workload='diagnostic-002'):
+    e.need(workload in ('diagnostic-002', ce.WORKLOAD), 'only corrected endurance may be newly frozen')
+    qualified = None
+    if workload == ce.WORKLOAD:
+        qualified = ce.engine_pin(e.PIN['engine'][1])
+        checkout = Path(qualified['source_checkout'])
+        argv = ['/usr/bin/git', '-C', str(checkout)]
+        e.need(checkout.resolve(strict=True) == checkout and command([*argv, 'rev-parse', '--show-toplevel']) == str(checkout)
+               and command([*argv, 'rev-parse', 'HEAD']) == qualified['source']
+               and not command([*argv, 'status', '--porcelain', '--untracked-files=normal']),
+               'qualification source checkout is not the exact clean reviewed head')
     e.need(not git('status', '--porcelain', '--untracked-files=normal'), 'freeze needs a clean executable head')
     git('merge-base', '--is-ancestor', CHECKOUT_BASE, 'HEAD')
-    pins = inputs()
+    pins = inputs(qualified) if qualified is not None else inputs()
     plan = {'schema': 1, 'mode': 'live', 'head': git('rev-parse', 'HEAD'), 'source': sources(), 'host': host(),
             'device': e.DEVICE, 'gpu': e.GPU, 'grant': e.GRANT, 'limits': e.limits(workload, e.VERIFY_FIRST), 'vram_policy': e.VRAM_POLICY, 'environment': ENV, 'inputs': pins,
             'command': e.command(pins), 'ram_command': e.ram_command(pins), 'cuda_nodes': cuda_nodes()}
     plan['workload'] = workload
     plan['cpu_closure'] = 1
     plan['admission'] = e.VERIFY_FIRST
-    if workload == 'diagnostic-002':
-        plan['historical'] = e.diagnostic_input(CAMPAIGN / '002', warm_chain=True)
+    plan['historical'] = e.diagnostic_input(CAMPAIGN / '002', warm_chain=True)
+    if qualified is not None:
+        plan.update(qualified_engine=qualified, prerequisite_receipts=ce.prerequisites(CAMPAIGN))
     e.validate_plan(plan)
     return plan
 
@@ -163,7 +180,7 @@ def verify_pins(job):
     plan, check = job.plan, job.check
     deadline = time.monotonic() + e.HASH_TIME
     pins = plan['inputs']
-    e.need(pins == inputs(), 'input inode/size/time changed since freeze')
+    e.need(pins == plan_inputs(plan), 'input inode/size/time changed since freeze')
     for role, item in pins.items():
         path = item['path']
         check()
@@ -180,7 +197,11 @@ def verify_pins(job):
             resolved = line.split(' => ')[-1].split(' (0x')[0]
             e.need(resolved.startswith('/') and str(Path(resolved).resolve(strict=True)) in allowed,
                    f'unpinned loaded dependency: {line}')
-    e.need(pins == inputs(), 'input identity changed during verification')
+    e.need(pins == plan_inputs(plan), 'input identity changed during verification')
+
+
+def plan_inputs(plan):
+    return inputs(plan['qualified_engine']) if plan.get('workload') == ce.WORKLOAD else inputs()
 
 
 def pmon_used(index, output):
@@ -326,7 +347,7 @@ class Job:
         pair, phase, proc = self.pair, self.phase, self.proc
         processes = []
         owned = []
-        if pair and phase in ('warmup', 'window', 'first-reply', 'diagnostic'):
+        if pair and phase in ('cache-preflight', 'warmup', 'window', 'first-reply', 'diagnostic'):
             for target in pair.values():
                 e.need(pidexe(target['pid']) == target and _cgroup(target['pid']) == self.group,
                        'adapter/engine identity or scope changed')
@@ -602,7 +623,7 @@ class Job:
             return self.proc
 
     def ram(self):
-        e.need(self.plan['inputs'] == inputs(), 'file identity changed before RAM check')
+        e.need(self.plan['inputs'] == plan_inputs(self.plan), 'file identity changed before RAM check')
         cmd = self.plan['ram_command']
         proc = self.launch('ram_command', sp.PIPE)
         try:
@@ -653,7 +674,7 @@ class Job:
                 'lines': lines, 'response': data, 'disconnect_ns': disconnect}
 
     def connect(self, log_name):
-        e.need(self.plan['inputs'] == inputs(), 'file identity changed before server launch')
+        e.need(self.plan['inputs'] == plan_inputs(self.plan), 'file identity changed before server launch')
         self.log = self.path / log_name
         with self.log.open('xb') as log:
             proc = self.launch('command', log)
@@ -921,9 +942,14 @@ def legacy_admission(job, start):
 
 
 def run_endurance(job, baseline, checkpoints):
+    corrected = job.plan.get('workload') == ce.WORKLOAD
+    if corrected:
+        entered = job.stage('cache-preflight')
+        job.workload(ce.challenge(job.plan['historical']))
+        job.witness(entered)
     job.stage('warmup')
     warmup = time.monotonic_ns()
-    job.workload(w.cycle(0, graded=True))
+    job.workload(w.cycle(0, graded=True, representative=corrected))
     e.need(time.monotonic_ns() - warmup <= e.CYCLE_LIMIT*e.NS, 'warmup limit')
     job.stage('window')
     cadence = job.plan['limits']['CADENCE']
@@ -932,7 +958,7 @@ def run_endurance(job, baseline, checkpoints):
     while True:
         n += 1
         began = job.emit('cycle-start', cycle=n, pair=job.pair)
-        occupancy = job.workload(w.cycle(n, graded=True))
+        occupancy = job.workload(w.cycle(n, graded=True, representative=corrected))
         idle = time.monotonic_ns()
         sample = job.witness(max(idle, began + cadence*e.NS), timeout=cadence+e.GAP)
         e.need(time.monotonic_ns() - began <= e.CYCLE_LIMIT*e.NS, 'cycle timeout')
@@ -1008,7 +1034,8 @@ def footprint(root):
         used = item.stat().st_blocks * 512
         for record in item.iterdir():
             st = record.lstat()
-            e.need(record.name in e.FILES and record.is_file() and not record.is_symlink()
+            allowed = ce.PINNED['009'][1] if item.name == '009' else e.FILES
+            e.need(record.name in allowed and record.is_file() and not record.is_symlink()
                    and st.st_nlink == 1 and st.st_size <= e.FILE_BYTES, 'unexpected retained evidence file')
             used += max(st.st_size, st.st_blocks * 512)
         e.need(used <= e.SLOT_BYTES, 'attempt allocation exceeds its bound')
@@ -1024,12 +1051,48 @@ def locked(root):
         yield
 
 
+def prior_units(dirs):
+    for old in dirs:
+        state = command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '--value', unit(old)])
+        e.need(state in ('inactive', 'failed'), 'previous batch service is still active or unknown')
+
+
+def corrected_capacity(root, dirs, used):
+    e.need(ce.FIRST_SLOT <= len(dirs)+1 <= ce.LAST_SLOT
+           and [d.name for d in dirs] == [f'{n:03d}' for n in range(1, len(dirs)+1)],
+           'corrected endurance requires all prior slots in order and a free corrected slot')
+    prior_units(dirs)
+    ce.prerequisites(root)
+    for old in dirs[:7]:
+        e.account(old, diagnostic_retry=True)  # schedule reconciliation only; does not regrade 001–007
+    for old in dirs[10:]:
+        e.account(old, require_failure=True)
+        previous = e.read_json((old/'plan.json').read_bytes())
+        e.need(previous.get('workload') == ce.WORKLOAD, 'foreign corrected attempt')
+    roots = (*ce.SCRATCH, *sorted(Path('/tmp').glob('redrock-108-*')))
+    e.need(all(p.is_dir() and p.resolve(strict=True) == p for p in roots), 'missing or aliased scratch root')
+    sizes = command(['/usr/bin/du', '--summarize', '--block-size=1', '--', *map(str, roots)]).splitlines()
+    e.need(len(sizes) == len(roots) and used + sum(int(line.split(None, 1)[0]) for line in sizes)
+           + e.SLOT_BYTES <= e.RETAIN, 'aggregate retained evidence and scratch exceed bound')
+
+
 def submit(root, plan_path, candidate_digest):
     e.need(root == CAMPAIGN, f'use the single cumulative campaign root: {CAMPAIGN}')
     root = private_directory(root)
     with locked(root):
         dirs, used = footprint(root)
-        e.need(len(dirs) < e.SLOTS and used + e.SLOT_BYTES <= e.RETAIN, 'no bounded record slot remains')
+        e.need(plan_path.stat().st_size <= e.MIB, 'oversize run plan')
+        candidate = e.read_json(plan_path.read_bytes())
+        corrected = candidate.get('workload') == ce.WORKLOAD
+        if corrected:
+            e.validate_plan(candidate)
+            e.need(candidate_digest == w.digest(candidate), 'exact plan/head digest mismatch')
+            corrected_capacity(root, dirs, used)
+            e.need(candidate == freeze(ce.WORKLOAD), 'exact plan/head digest mismatch')
+        else:
+            e.need(candidate.get('workload') == 'diagnostic-002' and len(dirs) < e.SLOTS
+                   and [d.name for d in dirs] == [f'{n:03d}' for n in range(1, len(dirs)+1)]
+                   and used + e.SLOT_BYTES <= e.RETAIN, 'no bounded stock diagnostic slot remains')
         path = root / f'{len(dirs)+1:03d}'
         path.mkdir(mode=0o700)
         trace = e.Trace(path / 'trace.jsonl')
@@ -1037,29 +1100,15 @@ def submit(root, plan_path, candidate_digest):
         reservation = None
         plan = None
         try:
-            e.need(plan_path.stat().st_size <= e.MIB, 'oversize run plan')
-            plan = e.read_json(plan_path.read_bytes())
+            plan = candidate
             e.atomic(path / 'plan.json', plan)
-            e.validate_plan(plan)
-            e.need(candidate_digest == w.digest(plan) and plan == freeze(plan['workload']), 'exact plan/head digest mismatch')
-            for old in dirs:
-                state = command(['/usr/bin/systemctl', '--user', 'show', '-p', 'ActiveState', '--value', unit(old)])
-                e.need(state in ('inactive', 'failed'), 'previous batch service is still active or unknown')
-            e.check_retention(len(dirs), used)
-            if plan['workload'] == 'endurance':
-                e.need(not any(old.name == '005' and e.retained_matches(old, e.RECONCILED_005) for old in dirs),
-                       'endurance held pending independent disposition of the reproduced 005 regression')
-                reports = []
-                for old in dirs[2:]:
-                    if (old/'plan.json').is_file():
-                        prior = e.read_json((old/'plan.json').read_bytes())
-                        if compatible_diagnostic(prior, plan['source']):
-                            reports.append(e.replay(old))
-                e.need(e.diagnostic_clears_endurance(reports),
-                       'trusted compatible diagnostic required; investigate any repeated reuse quality drop')
-            for old in dirs:
-                # Endurance reaches this point only after independently replaying a trusted diagnostic.
-                e.account(old, diagnostic_retry=True)
+            if not corrected:
+                e.validate_plan(plan)
+                e.need(candidate_digest == w.digest(plan) and plan == freeze(plan['workload']), 'exact plan/head digest mismatch')
+                prior_units(dirs)
+                e.check_retention(len(dirs), used)
+                for old in dirs:
+                    e.account(old, diagnostic_retry=True)
             reservation = trace.emit('reservation', attempt=path.name, plan=candidate_digest,
                                      boot=e.EPOCH.read_text().strip())
             e.need(time.monotonic_ns() - reservation < e.START_SLACK*e.NS, 'reservation expired before submission')
@@ -1091,6 +1140,7 @@ def submit(root, plan_path, candidate_digest):
 def worker(path, candidate_digest):
     e.need(path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path), 'invalid worker scope')
     plan = e.read_json((path / 'plan.json').read_bytes())
+    workload_slot(plan, path)
     trace = e.Trace(path / 'trace.jsonl')
     reserve, = e.rows(trace.path)
     e.need(reserve['event'] == 'reservation'
@@ -1111,11 +1161,19 @@ def worker(path, candidate_digest):
     return int(bool(reason) or not clean)
 
 
+def workload_slot(plan, path):
+    workload = plan.get('workload')
+    e.need(ce.slot(path.name) if workload == ce.WORKLOAD else workload == 'diagnostic-002'
+           and path.name in {f'{i:03d}' for i in range(1, e.SLOTS+1)},
+           'workload may not execute in this evidence slot')
+
+
 def pre_exec(path, offset, chain):
     e.need(path.parent == CAMPAIGN and _cgroup(os.getpid()).name == unit(path),
            'refusing non-campaign or unadmitted executable')
     plan = e.read_json((path / 'plan.json').read_bytes())
     e.validate_plan(plan)
+    workload_slot(plan, path)
     trace = e.rows(path / 'trace.jsonl')
     try:
         reserve, start = next(trace), next(trace)
@@ -1161,7 +1219,7 @@ def main():
     subs = parser.add_subparsers(dest='operation', required=True)
     freeze_parser = subs.add_parser('freeze', help='stat-only candidate and workload manifest')
     freeze_parser.add_argument('plan', type=Path)
-    freeze_parser.add_argument('--workload', choices=['diagnostic-002', 'endurance'], default='diagnostic-002')
+    freeze_parser.add_argument('--workload', choices=['diagnostic-002', ce.WORKLOAD], default='diagnostic-002')
     launch = subs.add_parser('launch', help='submit exactly one independently authorized batch')
     launch.add_argument('root', type=Path)
     launch.add_argument('plan', type=Path)
@@ -1172,6 +1230,7 @@ def main():
     if arg.operation != 'replay':
         signal.alarm(105)  # interrupted submission leaves an unsealed, non-retryable reservation
     if arg.operation == 'freeze':
+        e.need(not arg.plan.resolve().is_relative_to(CAMPAIGN), 'save proposed plans outside the campaign')
         plan = freeze(arg.workload)
         e.atomic(arg.plan, plan)
         print(w.digest(plan))
@@ -1184,6 +1243,10 @@ def main():
     elif arg.operation == 'stop':
         e.need(arg.attempt.absolute().parent == CAMPAIGN and arg.attempt.is_dir()
                and arg.attempt.name.isdecimal() and not arg.attempt.is_symlink(), 'invalid attempt')
+        plan = e.read_json((arg.attempt / 'plan.json').read_bytes())
+        workload_slot(plan, arg.attempt)
+        e.need(plan['source'] == sources() and not (arg.attempt / 'receipt.json').exists(),
+               'only an unsealed attempt from this guard can be stopped')
         if not (arg.attempt / 'stop').exists():
             e.atomic(arg.attempt / 'stop', {'requested_ns': time.monotonic_ns()})
     else:

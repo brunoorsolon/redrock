@@ -265,7 +265,7 @@ CODING_CASES = (
 )
 
 
-def cycle(number, *, graded=False):
+def cycle(number, *, graded=False, representative=False):
     def turn(*args, **kwargs):
         return exchange(*args, match_terminal=graded, **kwargs)
 
@@ -355,11 +355,24 @@ def cycle(number, *, graded=False):
     final = yield from request('after-decode', 'finished')
     if graded:
         for name, question, answer, followup, expected in CODING_CASES:
-            yield from turn(name, CHAT, chat(question), 'chat', answer=answer, graded=True)
-            # Gold assistant turn isolates the follow-up from a bad prior answer.
-            messages = [{'role': 'user', 'content': question}, {'role': 'assistant', 'content': answer},
+            if representative:
+                request = turn(name, CHAT, chat(question), 'chat', answer=answer, graded=True)
+                raw = yield next(request)
+                try:
+                    request.send(raw)
+                except StopIteration:
+                    pass
+                else:
+                    raise ValueError('incomplete coding exchange')
+                prior = raw['response']['choices'][0]['message'].get('content') or ''
+                need(isinstance(prior, str), 'invalid coding reply content')
+            else:
+                yield from turn(name, CHAT, chat(question), 'chat', answer=answer, graded=True)
+                prior = answer
+            messages = [{'role': 'user', 'content': question}, {'role': 'assistant', 'content': prior},
                         {'role': 'user', 'content': followup}]
-            yield from turn(name+'-gold-followup', CHAT, chat('', messages=messages), 'chat', answer=expected, graded=True)
+            suffix = '-followup' if representative else '-gold-followup'
+            yield from turn(name+suffix, CHAT, chat('', messages=messages), 'chat', answer=expected, graded=True)
         # A fixed one-token output keeps idle comparison independent of answer length.
         body = completion_body([9707])
         body['response_fields'].append('stop_type')

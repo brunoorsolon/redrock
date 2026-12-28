@@ -62,7 +62,7 @@ class Fixture:
 
     def tick(self, increment=500_000_000, *, busy=False):
         self.ns += increment
-        p = self.pair if self.phase in ('warmup', 'window', 'first-reply', 'diagnostic') else None
+        p = self.pair if self.phase in ('cache-preflight', 'warmup', 'window', 'first-reply', 'diagnostic') else None
         s = sample(self.ns-2, p)
         if self.plan.get('cpu_closure'):
             if self.phase in e.CPU_CLOSURE_PHASES:
@@ -116,7 +116,7 @@ class Fixture:
                     answer += f' {self.number:03d}'
                 if 'rubric' in spec:
                     answer = spec['rubric'] or 'not scored'
-                if wrong:
+                if wrong or self.plan.get('workload') == e.ce.WORKLOAD and turn == 'format':
                     answer = 'wrong'
                 if mode == 'completion':
                     count = len(body['prompt'])
@@ -124,7 +124,15 @@ class Fixture:
                     if turn.startswith('reused-'):
                         reuse = 33000
                     produced = min(produced, body['n_predict'])
-                    chunks = [{'content': answer, 'tokens': [14, 3][:produced]}, {'stop': True, 'tokens': [],
+                    ids = [14, 3][:produced]
+                    if turn in ('pin-cold-edit', 'pin-rewind-edit'):
+                        ids = e.ce.EDIT_REFERENCE
+                        produced, answer = len(ids), 'revised 001'
+                    if turn == 'pin-rewind-extension':
+                        reuse = 33850
+                    if turn == 'pin-rewind-edit':
+                        reuse = 0 if self.plan.get('test_cold_fallback') else 32768
+                    chunks = [{'content': answer, 'tokens': ids}, {'stop': True, 'tokens': [],
                                'tokens_evaluated': count, 'tokens_predicted': produced, 'stop_type': 'eos'}]
                 elif mode == 'prefill':
                     produced, count, finish, disconnected = 0, 62000, 'cancel', True
@@ -141,7 +149,7 @@ class Fixture:
                 else:
                     message = {'role': 'assistant', 'content': answer}
                     choice = {'finish_reason': 'stop', 'message': message}
-                    if mode == 'tool' and 'rubric' not in spec:
+                    if mode == 'tool' and ('rubric' not in spec or self.plan.get('test_tool_call')):
                         message['tool_calls'] = [{'id': 'tool-test', 'type': 'function', 'function': {
                             'name': 'lookup', 'arguments': '{"key":"redrock-check"}'}}]
                         choice['finish_reason'] = 'tool_calls'
@@ -240,15 +248,20 @@ class Fixture:
         e.atomic(self.path / 'receipt.json', {'hash': self.trace.tail, 'seq': self.trace.index-1})
 
     def endurance(self, wrong, early_fault, orphan, gap):
-        graded = self.plan.get('workload') == 'endurance'
+        corrected = self.plan.get('workload') == e.ce.WORKLOAD
+        graded = corrected or self.plan.get('workload') == 'endurance'
+        if corrected:
+            self.stage('cache-preflight')
+            self.tick()
+            self.respond(e.ce.challenge(self.plan['historical']), wrong=self.plan.get('test_cold_fallback', False))
         self.stage('warmup')
         self.tick()
-        self.respond(w.cycle(0, graded=graded))
+        self.respond(w.cycle(0, graded=graded, representative=corrected))
         self.stage('window')
         begin = self.emit('window-start')
         self.emit('cycle-start', pair=self.pair, cycle=1)
         self.number = 1
-        occupancy = self.respond(w.cycle(1, graded=graded))
+        occupancy = self.respond(w.cycle(1, graded=graded, representative=corrected))
         idle = self.ns
         self.emit('cycle-end', cycle=1, pair=self.pair, occupancy=occupancy,
                   idle_since_ns=idle, sample=self.tick(3*e.NS if gap else e.NS))
@@ -268,6 +281,58 @@ class Fixture:
 
 
 class TestSoak(unittest.TestCase):
+    def test_corrected_report_coverage_and_no_artifact_promotion(self):
+        for tool, fallback in ((True, False), (False, False), (True, True)):
+            with self.subTest(tool=tool, fallback=fallback), tempfile.TemporaryDirectory() as name:
+                path = Path(name)/'011'
+                path.mkdir()
+                fx = Fixture(path)
+                fx.plan.update(workload=e.ce.WORKLOAD, cpu_closure=1, qualified_engine={'binary': '/fixture'},
+                               test_tool_call=tool, test_cold_fallback=fallback,
+                               limits={'CADENCE': 1, 'PHASE_SECONDS': {'cache-preflight': 550}},
+                               historical={k: [17]*33871 for k in e.ce.HISTORY})
+                (path/'plan.json').unlink()
+                e.atomic(path/'plan.json', fx.plan)
+                fx.record()
+                with patch.object(e.ce, 'prerequisites'), patch.multiple(e, validate_plan=lambda _: None,
+                        placement=lambda _: None, WINDOW=1, CYCLES=1, QUIET=.5,
+                        TEMPLATE=__import__('hashlib').sha256(b'fixture').hexdigest()):
+                    report = e.replay(path)
+                    self.assertEqual(report['trusted'], not fallback, report.get('rejected'))
+                    verdicts = report['verdicts']
+                    self.assertEqual(verdicts['numeric_fidelity']['status'], 'unproven')
+                    self.assertEqual(verdicts['engine_protocol_cache']['status'], 'pass' if tool and not fallback else 'unproven')
+                    self.assertEqual(verdicts['operational_stability']['status'], 'incomplete' if fallback else 'pass')
+                    if not fallback:
+                        self.assertEqual(verdicts['model_capability']['coverage']['early']['format']['fresh']['miss'], 1)
+                        self.assertNotIn('pin-cold-edit', verdicts['model_capability']['coverage']['warmup'])
+                self.assertIsNone(verdicts['model_capability']['grade'])
+        fake = dict(workload='diagnostic-002', trusted=True, window='passed', restart='passed', final_binary_cache='passed')
+        self.assertEqual(e.ce.verdicts(fake)['operational_stability']['status'], 'incomplete')
+
+    def test_corrected_wrong_target_and_unbound(self):
+        with patch.multiple(e.ce, SOURCE='', ENGINE_PR='', SHA=''), patch.object(soak, 'cuda_nodes') as cuda:
+            with self.assertRaisesRegex(ValueError, 'not bound'):
+                soak.freeze(e.ce.WORKLOAD)
+            cuda.assert_not_called()
+        for sha in (e.ce.DIAGNOSTIC_SHA, e.PIN['engine'][1]):
+            with patch.multiple(e.ce, SOURCE='a'*40, ENGINE_PR='https://github.com/brunoorsolon/redrock/pull/136', SHA=sha):
+                with self.assertRaisesRegex(ValueError, 'artifact cannot qualify'):
+                    e.ce.engine_pin(e.PIN['engine'][1])
+        with patch.multiple(e.ce, SOURCE='a'*40, ENGINE_PR='https://github.com/brunoorsolon/redrock/pull/136', SHA='b'*64):
+            pin = e.ce.engine_pin(e.PIN['engine'][1])
+            bad = dict(workload=e.ce.WORKLOAD, cpu_closure=1, admission=e.VERIFY_FIRST, qualified_engine=pin,
+                       prerequisite_receipts=e.ce.RECEIPTS, inputs={'engine': {'path': '/tmp/not-qualified'}})
+            with self.assertRaisesRegex(ValueError, 'wrong corrected endurance target'):
+                e.validate_plan(bad)
+        for mode, slot in ((e.ce.WORKLOAD, '010'), ('diagnostic-002', '011')):
+            with self.assertRaisesRegex(ValueError, 'evidence slot'):
+                soak.workload_slot({'workload': mode}, Path(slot))
+        with tempfile.TemporaryDirectory() as name:
+            (Path(name)/'008').mkdir()
+            with self.assertRaisesRegex(ValueError, 'independently reviewed evidence changed'):
+                e.ce.prerequisites(Path(name))
+
     def test_diagnostic_and_graded_endurance_remain_separate(self):
         for mode, warm in (('diagnostic-002', False), ('diagnostic-002', True), ('endurance', False)):
             with self.subTest(mode=mode, warm=warm), tempfile.TemporaryDirectory() as name:
@@ -890,7 +955,7 @@ class TestSoak(unittest.TestCase):
             root = Path(name)
             path = root/'001'
             path.mkdir()
-            plan = {'command': ['/fake'], 'ram_command': ['/fake-ram']}
+            plan = {'workload': 'diagnostic-002', 'command': ['/fake'], 'ram_command': ['/fake-ram']}
             e.atomic(path/'plan.json', plan)
             trace = e.Trace(path/'trace.jsonl')
             boot = e.EPOCH.read_text().strip()
@@ -1076,6 +1141,35 @@ class TestSoak(unittest.TestCase):
                 self.assertFalse((root/'002'/'receipt.json').exists())
                 with self.assertRaises(FileNotFoundError):
                     e.account(root/'002')
+
+    def test_corrected_submission_charges_only_after_admission(self):
+        with tempfile.TemporaryDirectory() as name:
+            location = Path(name)
+            root, manifest = location/'campaign', location/'plan.json'
+            root.mkdir(mode=0o700)
+            for i in range(1, 11):
+                (root/f'{i:03d}').mkdir()
+            plan = {'workload': e.ce.WORKLOAD}
+            e.atomic(manifest, plan)
+            with patch.object(soak, 'CAMPAIGN', root), patch.object(e, 'validate_plan'), \
+                    patch.object(soak, 'freeze', return_value=plan), patch.object(soak, 'command') as command, \
+                    patch.object(e, 'account'), patch.object(e.ce, 'prerequisites'), patch.object(e.ce, 'SCRATCH', (location,)), \
+                    patch.object(Path, 'glob', return_value=iter(())):
+                command.return_value = 'active'
+                with self.assertRaisesRegex(ValueError, 'still active'):
+                    soak.submit(root, manifest, w.digest(plan))
+                self.assertFalse((root/'011').exists())
+                command.side_effect = ['inactive']*10 + [f'{e.RETAIN}\t{location}']
+                with self.assertRaisesRegex(ValueError, 'aggregate'):
+                    soak.submit(root, manifest, w.digest(plan))
+                self.assertFalse((root/'011').exists())
+                command.side_effect = ['inactive']*10 + [f'1\t{location}', subprocess.TimeoutExpired('systemd-run', 15)]
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    soak.submit(root, manifest, w.digest(plan))
+                args = command.call_args.args[0]
+                self.assertIn('--unit=redrock-108-011.service', args)
+                self.assertFalse(any(arg.startswith('RuntimeMaxSec=') for arg in args))
+                self.assertFalse((root/'011'/'receipt.json').exists())
 
     def test_reconciled_001_requires_all_exact_files(self):
         with tempfile.TemporaryDirectory() as name:

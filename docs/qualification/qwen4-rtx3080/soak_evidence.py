@@ -8,6 +8,7 @@ import re
 import stat
 import time
 
+import corrected_endurance as ce
 from soak_workload import (CONTEXT, TEMPLATE, completion_body, cycle, deadline, diagnostic, digest, first_reply,
                            native, need, no_native, quality, text, tokens)
 
@@ -82,10 +83,13 @@ def limits(workload='diagnostic-002', admission=None):
             'SLOTS', 'FILE_BYTES', 'START_SLACK',
             'SLOT_BYTES', 'VRAM_TRIP', 'VRAM_LIMIT', 'RAM_CAP', 'RAM_TRIP', 'AVAILABLE_TRIP',
             'DEVICE_BASELINE', 'HOST_BASELINE', 'PHASE_SECONDS')}
-    if workload == 'endurance':
+    if workload in ('endurance', ce.WORKLOAD):
         result['CADENCE'] = ENDURANCE_CADENCE
     if admission == VERIFY_FIRST:
         result['PHASE_SECONDS'] = {**PHASE_SECONDS, 'quiet': ADMISSION_WAIT}
+    if workload == ce.WORKLOAD:
+        result['PHASE_SECONDS']['cache-preflight'] = 550
+        result['corrected_slots'] = [ce.FIRST_SLOT, ce.LAST_SLOT]
     return result
 
 
@@ -283,7 +287,7 @@ def diagnostic_input(directory, *, warm_chain=False):
     return history
 
 
-def account(directory, *, diagnostic_retry=False):
+def account(directory, *, diagnostic_retry=False, require_failure=False):
     """Check eligibility to continue; return rounded elapsed seconds for reporting only."""
     if directory.name == '001' and retained_matches(directory, RECONCILED_001):
         return 163
@@ -349,6 +353,7 @@ def account(directory, *, diagnostic_retry=False):
     need(tail['failure'] in RECOVERABLE or tail['failure'] == 'workload-or-admission' and closing
          or tail['failure'] is None and closing or (started is None and tail['failure'] == 'refused'),
          'previous attempt is not automatically retryable')
+    need(not require_failure or tail['failure'] is not None, 'completed corrected batch; do not retry')
     retained = log_digests(directory)
     need(set(retained) == logs and retained == tail.get('logs', {}), 'retry raw adapter log missing or changed')
     # Time from submission is charged too; rounding is upwards.
@@ -507,6 +512,8 @@ def replay(directory):
             report.update(failed_batch(directory))
         except (OSError, StopIteration, ValueError, KeyError, TypeError):
             pass  # corrupted or unsealed traces do not supply separate status evidence
+    if ce.slot(directory.name):
+        report['verdicts'] = ce.verdicts(report)
     return report
 
 
@@ -567,6 +574,13 @@ def failed_batch(directory):
 def _replay(directory, report):
     plan = read_json((directory / 'plan.json').read_bytes())
     validate_plan(plan)
+    corrected = plan.get('workload') == ce.WORKLOAD
+    need(ce.slot(directory.name) if corrected else directory.name not in ('009', '010')
+         and not ce.slot(directory.name), 'workload in wrong evidence slot')
+    if corrected:
+        ce.prerequisites(directory.parent)
+        report.update(workload=ce.WORKLOAD, qualified_engine=plan['qualified_engine'])
+    graded = corrected or plan.get('workload') == 'endurance'
     source = iter(rows(directory / 'trace.jsonl'))
     r = next(source)
     need(r['event'] == 'reservation' and r['plan'] == digest(plan) and r['attempt'] == directory.name,
@@ -590,7 +604,7 @@ def _replay(directory, report):
     post_activity = []
     window_start = None
     report['model_quality'] = scores
-    if plan.get('workload') == 'endurance':
+    if graded:
         report['quality_progression'] = progression
     probes = []
     number = 0
@@ -628,7 +642,7 @@ def _replay(directory, report):
             if last_sample is not None:
                 need(abs(s['boottime_delta_ns'] - last_boottime_delta) < .1*NS, 'host suspended during batch')
             last_sample, last_boottime_delta = observed, s['boottime_delta_ns']
-            if pair and row['phase'] in ('warmup', 'window', 'first-reply', 'diagnostic'):
+            if pair and row['phase'] in ('cache-preflight', 'warmup', 'window', 'first-reply', 'diagnostic'):
                 need([p['identity'] for p in s['processes']] == [pair['adapter'], pair['engine']], 'sample not from pair')
             for proc in s['processes']:
                 for key in ('rss_bytes', 'private_bytes', 'mapped_file_shmem_rss_bytes', 'virtual_bytes',
@@ -678,7 +692,13 @@ def _replay(directory, report):
                     if label == 'tool-fallback':
                         counts = scores.setdefault(period, {}).setdefault('tool-result', {}).setdefault('incomparable', {})
                         counts['skipped_tool_miss'] = counts.get('skipped_tool_miss', 0) + 1
-                    if (grade := quality(spec, raw)) is not None:
+                    if stage == 'cache-preflight':
+                        report.setdefault('final_binary_cache_observations', []).append({
+                            'turn': label, 'body_sha256': spec['body_sha256'], 'reused': int(matches[0][-1]),
+                            'prompt': int(matches[0][2]), 'finish': matches[0][5],
+                            'ids': [t for _, line in raw['lines'] if line.startswith('data: {')
+                                    for t in read_json(line[6:]).get('tokens', [])] if label.endswith('-edit') else None})
+                    if stage != 'cache-preflight' and (grade := quality(spec, raw)) is not None:
                         reused = int(matches[0][-1])
                         prompt = int(matches[0][2])
                         lane = 'fresh' if reused < 16 else 'reused' if 2*reused >= prompt else 'incomparable'
@@ -784,7 +804,7 @@ def _replay(directory, report):
             number += 1
             begin = take('cycle-start', 'window')
             need(begin['cycle'] == number and begin['pair'] == pair, 'cycle order changed')
-            occupancy = exchange(cycle(number, graded=plan.get('workload') == 'endurance'), 'window')
+            occupancy = exchange(cycle(number, graded=graded, representative=corrected), 'window')
             end = take('cycle-end', 'window')
             sample = end['sample']
             need(end['cycle'] == number and end['pair'] == pair and end['occupancy'] == occupancy
@@ -817,9 +837,16 @@ def _replay(directory, report):
 
     def endurance(original):
         nonlocal pair, logstream
-        phase('warmup')
         with (directory / 'soak.log').open('rb') as logstream:
-            exchange(cycle(0, graded=plan.get('workload') == 'endurance'), 'warmup')
+            if corrected:
+                before = phase('cache-preflight')
+                exchange(ce.challenge(plan['historical']), 'cache-preflight')
+            warm = phase('warmup')
+            if corrected:
+                need(warm - before <= plan['limits']['PHASE_SECONDS']['cache-preflight'] * NS
+                     and any(name == 'cache-preflight' for name, _ in all_samples), 'cache preflight unmeasured')
+                report['final_binary_cache'] = 'passed'
+            exchange(cycle(0, graded=graded, representative=corrected), 'warmup')
             checkpoints, count, boundary, seal = window()
         window_growth(checkpoints)
         report.update(window='passed', cycles=count, window_seconds=(seal['ns'] - boundary)/NS)
@@ -835,7 +862,7 @@ def _replay(directory, report):
         tasks.clear()
         phase('first-reply')
         with (directory / 'restart.log').open('rb') as logstream:
-            exchange(first_reply(graded=plan.get('workload') == 'endurance'), 'first-reply')
+            exchange(first_reply(graded=graded), 'first-reply')
         phase('restart-cleanup')
         replacement, pair = pair, None
         cleanup('restart-cleanup', replacement)
@@ -1008,7 +1035,15 @@ def trends(samples):
 def validate_plan(plan):
     need('cpu_closure' not in plan or type(plan['cpu_closure']) is int and plan['cpu_closure'] == 1,
          'unknown CPU closure policy')
-    need(plan.get('workload') in ('diagnostic-002', 'endurance'), 'unknown workload')
+    need(plan.get('workload') in ('diagnostic-002', 'endurance', ce.WORKLOAD), 'unknown workload')
+    corrected = plan['workload'] == ce.WORKLOAD
+    if corrected:
+        pin = ce.engine_pin(PIN['engine'][1])
+        need(plan.get('qualified_engine') == pin and plan.get('prerequisite_receipts') == ce.RECEIPTS
+             and plan.get('cpu_closure') == 1 and plan.get('admission') == VERIFY_FIRST
+             and plan['inputs']['engine']['path'] == pin['binary'], 'wrong corrected endurance target or prerequisites')
+        need(all(digest(completion_body(tokens(plan['historical'][turn]))) == sha
+                 for turn, sha in ce.HISTORY.items()), 'wrong frozen historical cache preflight')
     if plan['workload'] == 'diagnostic-002':
         history = plan['historical']
         need(digest(completion_body(tokens(history['edit']))) == history['edit_digest'] == EDIT_002,
@@ -1034,7 +1069,8 @@ def validate_plan(plan):
     need(path == f"/dev/nvidia{nodes[path]['minor']}" and nodes[path]['minor'] < 254
          and nodes['/dev/nvidia-uvm']['major'] > 0, 'invalid CUDA device path')
     for role, (_, sha) in PIN.items():
-        need(plan['inputs'][role]['sha256'] == sha, f'wrong {role} pin')
+        need(plan['inputs'][role]['sha256'] == (pin['sha256'] if corrected and role == 'engine' else sha),
+             f'wrong {role} pin')
     inputs = plan['inputs']
     need(inputs['ngram']['sha256'] == TABLE and inputs['model']['size'] == 15537914144
          and inputs['ngram']['size'] == 40960917696 and plan['command'] == command(inputs)
