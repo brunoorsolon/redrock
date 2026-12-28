@@ -37,6 +37,7 @@ struct CacheOptions {
     int checkpoints = 6;       ///< kept per conversation; 0: a prompt is reread unless it goes on from the last token
     int64_t every = 2048;      ///< a checkpoint every so many prompt tokens, besides the one at a prompt's end and
                                ///< the one where its last turn begins (turn_at()); 0: none
+    bool grid_on_prompt_end_rewind = false;  ///< skip an incidental off-grid prompt-end mark on a divergent rewind
     int64_t park_mib = 0;      ///< host memory for parked conversations; 0: none is parked
     int park_slots = 4;        ///< parked conversations at most
     int64_t park_min = 1024;   ///< a conversation with fewer tokens before its last checkpoint is not parked
@@ -139,7 +140,7 @@ public:
     void before(int64_t at, bool last) {
         std::lock_guard<std::recursive_mutex> lk(m_);
         if (o_.checkpoints < 1 || at < 1 || (!last && at != turn_ && (o_.every < 1 || at % o_.every != 0))) return;
-        if (const BlobPtr b = mark(at)) e_.save_state(b->data());
+        if (const BlobPtr b = mark(at, last && at != turn_ && !on_grid(at))) e_.save_state(b->data());
     }
 
     /// For an engine that reads past checkpoints in one go, of n tokens from `at`: the checkpoints due after the
@@ -551,6 +552,7 @@ private:
     struct Checkpoint {
         int64_t pos;
         BlobPtr state;
+        bool off_grid_prompt_end = false;   // capture origin; not recorded in saved session files
     };
     // The blob holds `count` rows from row `first`; the first `keep` of them are this conversation's.
     struct Rows {
@@ -668,12 +670,19 @@ private:
         if (i == cur_ && same > 0 && same == len(s) && n > same) return same;   // the engine is right there
         return marked(s, same, n);
     }
-    // The last checkpoint of s a prompt of n tokens can be taken up from, when they start with `same` tokens alike.
-    static int64_t marked(const Slot& s, int64_t same, int64_t n) {
-        int64_t at = 0;
-        for (const Checkpoint& m : s.marks)
-            if (m.pos <= std::min(same, n - 1)) at = m.pos;
-        return at;
+    bool on_grid(int64_t at) const { return o_.every > 0 && at % o_.every == 0; }
+
+    // An earlier prompt's incidental last-token split can change Qwen4's prefill for a different suffix.
+    // If that is the deepest usable mark on a divergent rewind, prefer the regular grid, not another split.
+    int64_t marked(const Slot& s, int64_t same, int64_t n) const {
+        const bool divergent = o_.grid_on_prompt_end_rewind && same < std::min(n, len(s));
+        bool grid_only = false;
+        for (auto m = s.marks.rbegin(); m != s.marks.rend(); ++m) {
+            if (m->pos > std::min(same, n - 1)) continue;
+            grid_only |= divergent && m->off_grid_prompt_end;
+            if (!grid_only || on_grid(m->pos)) return m->pos;
+        }
+        return 0;
     }
 
     // The start of what save() wrote, for restore() and pin(): the sizes checked against this engine and `bytes`,
@@ -751,12 +760,12 @@ private:
 
     // A checkpoint of the current conversation at `at`, its state still to be written.  Null: there is one there,
     // or no memory for it.
-    BlobPtr mark(int64_t at) {
+    BlobPtr mark(int64_t at, bool off_grid_prompt_end) {
         Slot& s = cur();
         if (!s.marks.empty() && s.marks.back().pos == at) return nullptr;
         const BlobPtr b = blob(e_.state_bytes());
         if (!b) return nullptr;
-        s.marks.push_back({at, b});
+        s.marks.push_back({at, b, off_grid_prompt_end});
         while (s.marks.size() > (size_t) o_.checkpoints) {
             std::vector<int64_t> pos;
             for (const Checkpoint& m : s.marks) pos.push_back(m.pos);
@@ -767,10 +776,17 @@ private:
 
     // Of more checkpoints than are kept, the one that goes: the one whose neighbours are closest together.  The
     // last two stay, the end of this prompt and of the one before being where a client most often comes back to.
-    static size_t drop_of(const std::vector<int64_t>& pos) {
+    size_t drop_of(const std::vector<int64_t>& pos) const {
+        // Keep the newest grid mark for a divergent rewind when the quota leaves an alternative.
+        size_t grid = pos.size();
+        if (o_.grid_on_prompt_end_rewind && o_.every > 0 && pos.size() > 3) {
+            for (size_t k = pos.size(); k > 0; --k)
+                if (on_grid(pos[k - 1])) { grid = k - 1; break; }
+        }
         size_t drop = 0;
         int64_t gap = INT64_MAX;
         for (size_t k = 0; k + 2 < pos.size(); ++k) {
+            if (k == grid) continue;
             const int64_t g = pos[k + 1] - (k ? pos[k - 1] : 0);
             if (g < gap) gap = g, drop = k;
         }
