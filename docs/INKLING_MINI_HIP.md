@@ -2,6 +2,8 @@
 
 **Qualified on 2026-11-27 for the exact single-request, text-only configuration below.** Selected-device numerical checks and the real-model headless API proof passed. This is a bounded model-support result, not a new release, blanket AMD support or automatic qualification of fresh builds. Existing Qwen installations and release records are unchanged.
 
+For the distinct `inkling2_loop` layout, see [mainline Inkling via `strata-poly-qwen4`](INKLING_MINI_MAINLINE.md). This qualification applies only to the `Old_Support` artifact below.
+
 Contents: [Boundary](#qualified-boundary) · [Evidence](#results-and-evidence) · [Inputs](#immutable-inputs-and-attribution) · [Reconstruction](#reconstruction) · [Checks](#checks-and-reruns) · [Limitations](#limitations).
 
 ## Qualified boundary

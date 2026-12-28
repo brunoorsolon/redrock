@@ -302,7 +302,8 @@ struct strata_context_impl {
     std::string              engine_exe;
     std::vector<std::string> engine_args;
     bool                     engine_is_poly = false;
-    bool                     engine_is_qwen4 = false;
+    bool                     engine_is_poly_qwen4 = false;
+    bool                     qwen4_chat = false;
     bool                     engine_is_dsv41 = false;
     bool                     engine_is_hy4 = false;
     bool                     engine_is_ik2 = false;
@@ -318,7 +319,7 @@ struct strata_context_impl {
         if (engine_is_hy4) return "strata-hy4";
         if (engine_is_inkling_metal) return "strata-inkling";
         if (engine_is_ik2) return "strata-ik2";
-        if (engine_is_qwen4) return "strata-poly-qwen4";
+        if (engine_is_poly_qwen4) return "strata-poly-qwen4";
         if (engine_is_dsv41) return "strata-dsv41";
         return engine_is_poly ? "strata-poly" : "strata";
     }
@@ -509,8 +510,8 @@ struct strata_context_impl {
             }
             h += lb;
         }
-        // Only Qwen4 reads this; the other engines keep the request shape they already accept.
-        if (!t.params.cache_prompt && engine_is_qwen4) h += " cache_prompt=0";
+        // This is a capability of the packaged runner, not of its selected model.
+        if (!t.params.cache_prompt && engine_is_poly_qwen4) h += " cache_prompt=0";
         if (!images_path.empty()) {
             // GENI <max_new> [key=value ...] image_pad=<id> <file> <ids>: the engine reads strata-vision records from the
             // file and places them at the runs of image_pad (src/poly/main.cpp take_pictures, generate.cpp for strata)
@@ -1429,12 +1430,12 @@ bool strata_context::start_engine(const common_params & params, const std::strin
 #endif
     impl->engine_is_hy4 = is_pack && !impl->engine_is_inkling_metal;
     const auto name = std::filesystem::path(engine_exe).filename();
-    impl->engine_is_qwen4 = !is_pack && name == "strata-poly-qwen4";
+    impl->engine_is_poly_qwen4 = !is_pack && name == "strata-poly-qwen4";
     impl->engine_is_dsv41 = !is_pack && name == "strata-dsv41";
     std::vector<std::string> argv;
     argv.push_back(engine_exe);
     argv.push_back("--serve");
-    if (is_pack || impl->engine_is_qwen4) {
+    if (is_pack || impl->engine_is_poly_qwen4) {
         // The child must execute the same model whose vocabulary the front end reads.
         for (size_t i = 0; i < engine_args.size(); ++i) {
             if ((engine_args[i] == "--model" || engine_args[i] == "--native") &&
@@ -1446,7 +1447,7 @@ bool strata_context::start_engine(const common_params & params, const std::strin
             }
         }
     }
-    if (impl->engine_is_qwen4 && std::find(engine_args.begin(), engine_args.end(), "--model") == engine_args.end()) {
+    if (impl->engine_is_poly_qwen4 && std::find(engine_args.begin(), engine_args.end(), "--model") == engine_args.end()) {
         argv.insert(argv.end(), {"--model", checkpoint.string()});
     }
     if (impl->engine_is_inkling_metal) {
@@ -1492,11 +1493,6 @@ bool strata_context::load(common_params & params, std::string & err) {
         }
     }
     I.params = params;
-    if (I.engine_is_qwen4) {
-        // I.params keeps the defaults as given: each request is settled against those
-        const json kwargs = qwen4_thinking(json::object(), params.default_template_kwargs);
-        for (const auto & item : kwargs.items()) params.default_template_kwargs[item.key()] = item.value().dump();
-    }
 
     // the vocabulary and the chat template, from the GGUF's metadata; no tensor is read
     llama_model_params mparams = llama_model_default_params();
@@ -1540,7 +1536,7 @@ bool strata_context::load(common_params & params, std::string & err) {
             err = "strata-dsv41 requires -m pointing to the DeepSeek V4.1 GGUF's first shard";
             return false;
         }
-        if (arch == "inkling2") {
+        if (arch == "inkling2" || arch == "inkling2_loop") {
             const std::string pre = meta_string("tokenizer.ggml.pre");
             if (pre == "inkling2" || pre == "inkling" || pre == "gpt-4o") {
                 snprintf(ov[1].key, sizeof(ov[1].key), "%s", "tokenizer.ggml.pre");
@@ -1559,6 +1555,21 @@ bool strata_context::load(common_params & params, std::string & err) {
     }
     if (I.model == nullptr) {
         if (err.empty()) err = "could not read the vocabulary from " + params.model.path;
+        return false;
+    }
+    // Model metadata survives the vocabulary loader's architecture override. The package name
+    // still controls child arguments and protocol, but mainline Inkling uses its own chat template.
+    char arch[64] = {};
+    llama_model_meta_val_str(I.model, "general.architecture", arch, sizeof arch);
+    const bool inkling_loop = std::string_view(arch) == "inkling2_loop";
+    I.qwen4_chat = I.engine_is_poly_qwen4 && !inkling_loop;
+    if (I.qwen4_chat) {
+        // I.params keeps the defaults as given: each request is settled against those
+        const json kwargs = qwen4_thinking(json::object(), params.default_template_kwargs);
+        for (const auto & item : kwargs.items()) params.default_template_kwargs[item.key()] = item.value().dump();
+    }
+    if (inkling_loop && !params.mmproj.path.empty()) {
+        err = "mainline Inkling GGUF serving is text-only; omit --mmproj";
         return false;
     }
     I.vocab      = llama_model_get_vocab(I.model);
@@ -1754,7 +1765,7 @@ void strata_context::init_routes(server_http_context & http) {
                 body["chat_template_kwargs"]["enable_thinking"] = body["reasoning_effort"] != "no_think";
             }
         }
-        if (I->engine_is_qwen4) {
+        if (I->qwen4_chat) {
             json kwargs = json_value(body, "chat_template_kwargs", json::object());
             const std::string effort = json_value(body, "reasoning_effort", std::string());
             if (!effort.empty()) {
@@ -1766,7 +1777,7 @@ void strata_context::init_routes(server_http_context & http) {
         // the final message is continued when the request asks for it, or by default when it is an assistant's
         // (oaicompat_chat_params_parse); only then does the parser write the start of the reply itself
         bool continuing = false;
-        if (I->engine_is_qwen4) {
+        if (I->qwen4_chat) {
             continuing = body.contains("continue_final_message") &&
                          common_chat_continuation_parse(body.at("continue_final_message")) != COMMON_CHAT_CONTINUATION_NONE;
             const json messages = json_value(body, "messages", json::array());

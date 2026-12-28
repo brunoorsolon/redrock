@@ -19,6 +19,7 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_GEN_FILE   if set, append every received GEN/GENI line to this file
   FAKE_REUSED     number reused tokens reported in DONE (default 0)
   FAKE_ARGS_FILE  if set, write the received arguments there, one per line, before READY
+  FAKE_ENGINE_KIND  advertise this engine_kind in INFO (the default omits it)
   FAKE_PLAN_FILE  if set, read one JSON {mode, tokens} plan per GEN (mixed_turns.py)
   FAKE_WIRE_FILE  if set, append timestamped protocol lines as JSONL
 """
@@ -52,7 +53,8 @@ if env("FAKE_ARGS_FILE"):
     with open(env("FAKE_ARGS_FILE") + ".part", "w") as f:
         f.writelines(a + "\n" for a in sys.argv[1:])
     os.rename(f.name, env("FAKE_ARGS_FILE"))   # a reader never sees half of the list
-say("INFO engine=fake batch_slots=0")
+kind = env("FAKE_ENGINE_KIND")
+say("INFO engine=fake batch_slots=0" + (f" engine_kind={kind}" if kind else ""))
 say("READY %s%s" % (env("FAKE_CONTEXT", "4096"), "" if env("FAKE_NO_STOP") else " stop"))
 
 first = True

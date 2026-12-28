@@ -16,7 +16,8 @@ This is the starting inventory, not a claim about the latest upstream heads. The
 |---|---|---|
 | Qwen3.8 Flash-Next | Integrated: `strata` | [Accepted 1.0.0 baseline](../../releases/1.0.0.md), exact R9700 configuration only. |
 | Qwen4 | Integrated: `strata-poly-qwen4` | [HIP](../qualification/qwen4-http.md) and [CUDA](../qualification/qwen4-rtx3080.md) runtime records. Distinguish original and corrected cache builds. |
-| Inkling 2 Mini | Integrated: `strata-ik2` | [R9700 text path](../INKLING_MINI_HIP.md). No inference about other backends or modalities. |
+| Inkling 2 Mini Old_Support | Integrated: `strata-ik2` | [Qualified R9700 text path](../INKLING_MINI_HIP.md). No inference about other backends or modalities. |
+| Inkling 2 Mini mainline GGUF | Integrated: `strata-poly-qwen4` | [Exact text input and launch](../INKLING_MINI_MAINLINE.md). CUDA build, pre-GPU dispatch and adapter CPU fixtures; real model execution is unverified. |
 | Hy4 Flash | Integrated: `strata-hy4` | [R9700 SQ-64 and linked Engram-Q8](../qualification/hy4-http.md). Not Hy4.1. |
 | DeepSeek V4 Flash 0731, GLM 5.3 Flash, Qwen3.6, Gemma 4 MoE and LFM2 MoE | Integrated architectures: `strata-poly` | [Exact text inputs, launch and evidence](../strata-poly-models.md). CUDA `86` package built; upstream model runs and CPU adapter fixtures are not Redrock runtime or hardware qualification. |
 | DeepSeek V4.1 Flash 1017 | Integrated: [`strata-dsv41`](../DEEPSEEK41-1017.md) | Pinned Unsloth `UD-Q8_K_XL` text path. Build and synthetic contract checks are not Redrock inference evidence or compatibility with 1214 or EXL3. |
