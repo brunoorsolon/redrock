@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · Source: [#96](https://github.com/brunoorsolon/redrock/issues/96) · [Hardware and evidence rules](evidence.md)
 
-**B1–B2 investigated; B3–B4 parked.** The [CPU checkpoint](https://github.com/brunoorsolon/redrock/issues/96#issuecomment-8152963452) found an opportunity but no verified safe new restore position. Keep exact extensions and fresh fallback. Look for an upstream solution that preserves sliding-window rows, sparse state and ownership before proposing another diagnostic. Do not design a new cache by default.
+**Decision: keep stock behavior.** The [opportunity analysis](../qualification/hy4-prefix-b1.md) found shared tokens, but the [state audit](../qualification/hy4-prefix-b2.md) established no safe new restore position. B3 and B4 were retired without implementation or timing. Keep exact extensions and fresh fallback. Look for an upstream solution that preserves sliding-window rows, sparse state and ownership before proposing another diagnostic. Do not design a new cache by default.
 
 > [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
 
