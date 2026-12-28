@@ -11,6 +11,7 @@ import contextlib
 import json
 import os
 import pathlib
+import runpy
 import socket
 import subprocess
 import sys
@@ -241,6 +242,26 @@ with server() as (post, reply):
         whole, streamed = chat(post, reply, text, **body)
         check(f"reply: {name}", whole, want)
         check(f"streamed reply: {name}", streamed, want)
+
+# The replay must distinguish reuse from the second opt-out from reuse of any earlier chat.
+replay = runpy.run_path(str(HERE.parents[1] / 'docs/qualification/qwen4-cache-replay.py'))['cases']()
+with server(extra_env={'FAKE_CONTEXT': '8192'}) as (post, reply):
+    reply('x')
+    rendered = {}
+    for name in ('chat-prime', 'chat-a', 'chat-b', 'chat-next'):
+        path, body = replay[name]
+        prompt = json.loads(post('/apply-template', body))['prompt']
+        ids = json.loads(post('/tokenize', {'content': prompt, 'add_special': True, 'parse_special': True}))['tokens']
+        post.gen_file.write_text('')
+        post(path, body)
+        lines = post.gen_file.read_text().splitlines()
+        check(f'{name}: rendered IDs reach GEN', [line.split()[-1] for line in lines], [','.join(map(str, ids))])
+        rendered[name] = ids
+    prime, a, b, next_ids = rendered.values()
+    check('replay: prime and first opt-out share the entire prompt', prime == a, True)
+    check('replay: next shares the 4096-token checkpoint with B, not A',
+          len(b) > 4096 and len(next_ids) > 4096 and next_ids[:4096] == b[:4096]
+          and a[:2048] == b[:2048] and a[:4096] != b[:4096], True)
 
 # the engine's reused count reaches the response timing and usage fields
 with server(extra_env={"FAKE_REUSED": "3"}) as (post, reply):
