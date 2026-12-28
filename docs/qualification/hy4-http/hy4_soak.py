@@ -31,8 +31,10 @@ PLAN = {'schema': 1, 'source': 'c34-r9700-hy4-hip', 'scope_controls': g.CONTROLS
         'turn_deadlines_seconds': w.DEADLINES, 'context': w.CONTEXT, 'warmup_cycles': 1,
         'equal_occupancy': 'fixed one-token idle request, compare a subsequent sample before any new work',
         'workload': '111-hy4-v1', 'payload_path': str(g.ROOT), 'port': g.PORT, 'trace_file_max_bytes': 512*g.MIB,
+        'scratch_attempt_reserve_bytes': 2*g.GIB,
         'unmeasured': ['numerical fidelity', 'graded coding suite', 'other configurations',
         'exact candidate-only VRAM (whole-card upper bound)', 'root-only foreign DRM counters',
+        'same-shaped stale HTTP text under a new ID where native token payload is not exposed',
         'physical read cap (none authorized)', 'unattributed I/O where cgroup io.stat is unavailable',
         'sub-sample excursions', 'global cache state']}
 INPUTS = [Path(__file__), HERE / 'hy4_soak_guard.py', HERE / 'hy4_soak_workload.py',
@@ -167,8 +169,9 @@ def quiet(directory, device, trace, label):
 
 
 class Pair:
-    def __init__(self, directory, label, device, admitted, trace):
+    def __init__(self, directory, label, device, admitted, trace, lease=None):
         self.dir, self.label, self.device, self.admitted, self.trace = directory, label, device, admitted, trace
+        self.lease = lease
         self.unit = f'redrock111-{directory.name}-{label}.scope'
         self.emit = lambda event, **fields: trace.emit(event, phase=label, **fields)
         self.path = directory / f'{label}.log'
@@ -194,7 +197,9 @@ class Pair:
         startup = start + g.TIMES['startup_seconds']
         duration = 8300 if self.label == 'original' else g.TIMES['replacement_seconds']
         argv = g.command(self.dir, self.unit, nodes=self.device.nodes, seconds=duration + 30)
-        self.monitor = g.Monitor(self.dir, self.device, self.unit, self.emit, self.admitted, start + duration)
+        self.lease.payload(True)
+        self.monitor = g.Monitor(self.dir, self.device, self.unit, self.emit, self.admitted, start + duration,
+                                 lease_ping=self.lease.ping)
         self.monitor.thread.start()
         self.monitor.lease.start()
         while self.monitor.last is None and not self.monitor.error and time.monotonic() < start + 1:
@@ -279,7 +284,9 @@ class Pair:
 
     def close(self, graceful=False, injected=False):
         begin = time.monotonic_ns()
-        self.monitor.closing = True
+        if not self.monitor.closing:
+            self.emit('teardown-start', at_ns=begin)
+            self.monitor.closing = True
         failure = None
         known = [p['pid'] for p in (self.identity or {}).values()]
         try:
@@ -329,6 +336,8 @@ class Pair:
             self.emit('cleanup', start_ns=begin, elapsed_ns=elapsed, cleaned=clean, failure=failure,
                       monitor_error=self.monitor.error, returncode=self.proc.returncode if self.proc else None,
                       sample=sample, unit=self.unit)
+        if clean:
+            self.lease.payload(False)
         need(clean and not failure and not self.monitor.error, 'scoped teardown or monitor failed')
 
 
@@ -365,7 +374,7 @@ def compare_idle(base, now, old, new, *, absolute=False):
     return diffs
 
 
-def run(directory, expected):
+def run(directory, expected, lease):
     trace = Trace(directory / 'trace.jsonl')
     original = replacement = None
     stage = 'verify'
@@ -381,7 +390,7 @@ def run(directory, expected):
         device = g.Device()
         trace.emit('pins', inputs=pins, nodes=device.nodes)
         stage = 'admission'
-        original = Pair(directory, 'original', device, quiet(directory, device, trace, 'original'), trace)
+        original = Pair(directory, 'original', device, quiet(directory, device, trace, 'original'), trace, lease)
         pair, stage = original, 'startup'
         pair.open(pins)
         stage = 'warmup'
@@ -418,6 +427,7 @@ def run(directory, expected):
         need(verdict['interval']['passed'], f'original verdict rejected: {verdict["interval"]}')
         stage = 'injection'
         pair.check()
+        pair.emit('teardown-start', at_ns=time.monotonic_ns())
         pair.monitor.closing = True
         fault = fail_engine(pair)
         trace.emit('injection', **fault)
@@ -425,11 +435,12 @@ def run(directory, expected):
         pair.close(injected=True)
         pair = None
         stage = 'restart-admission'
-        replacement = Pair(directory, 'replacement', device, quiet(directory, device, trace, 'replacement'), trace)
+        replacement = Pair(directory, 'replacement', device, quiet(directory, device, trace, 'replacement'), trace, lease)
         pair, stage = replacement, 'restart'
         pair.open(pins)
         need(all(pair.identity[role] != original.identity[role] for role in pair.identity), 'replacement identity unchanged')
         reply = pair.drive(w.first_reply(), 'recovery')
+        trace.emit('first-replacement-reply', reply=reply)
         need(reply['quality'] == 'pass', 'first replacement reply incorrect')
         fixed = pair.drive(idle_control(), 'recovery-idle')
         need(fixed['produced'] == 1 and fixed['prompt'] == warm['occupancy'], 'replacement idle occupancy differs')
@@ -509,9 +520,17 @@ def replay(path, *, sealed=False):
     interval = {'passed': False, 'cycles': 0, 'duration_seconds': 0, 'failure': None, 'cache': {}, 'scores': {},
                 'resources': {}, 'idle': [], 'cache_controls': {}, 'latency': {}, 'startup_seconds': None}
     recovery = {'passed': False, 'failure': None, 'old_cleanup': None, 'replacement_cleanup': None}
+    report_fault = None
     report = {'interval': interval, 'recovery': recovery}
     pairs, ready, launches, admits, quiets, heart, details, offsets, tasks, ids, cleanups = ({} for _ in range(11))
     detail_rows, rows, baseline, start, end, cycle, cycle_begin, fault = {}, [], None, None, None, None, None, None
+    exit_boundaries = {}
+
+    def covered(phase, witness):
+        need(phase in heart and phase in details and
+             0 <= witness - heart[phase] <= g.TIMES['heartbeat_gap_seconds']*NS and
+             0 <= witness - details[phase] <= g.TIMES['detail_gap_seconds']*NS,
+             f'{phase} missing/broken telemetry at phase boundary')
     pins = None
     first_cycle = 0
     old_sealed = verdict_persisted = False
@@ -528,7 +547,8 @@ def replay(path, *, sealed=False):
             need(previous < received and meta['recorded_at_ns'] < at <= received, 'event order or timestamp mismatch')
             previous = received
             if ev in ('failure', 'trip', 'cleanup-error'):
-                raise ValueError(f'{ev}: {row["reason"]}')
+                report_fault = f'{ev}: {row["reason"]}'
+                break
             if ev == 'pins':
                 need(pins is None and not launches, 'unexpected pins')
                 pins = row['inputs']
@@ -565,6 +585,9 @@ def replay(path, *, sealed=False):
                      'unrecognized guard executable')
                 actual[index], actual[index+2] = expected[index], expected[index+2]
                 need(actual == expected, 'payload command differs from freeze')
+                covered(phase, received)
+                need(row['payload_seconds'] == (8300 if phase == 'original' else g.TIMES['replacement_seconds']),
+                     'payload duration differs from freeze')
                 launches[phase] = row
             elif ev == 'kernel-guards':
                 need(row['controls'] == g.CONTROLS and Path(row['cgroup']).name == launches[phase]['unit'],
@@ -579,6 +602,9 @@ def replay(path, *, sealed=False):
                         need(0 < gap <= g.TIMES['heartbeat_gap_seconds'], 'hardware sample gap')
                         if phase == 'original' and end is None:
                             interval['max_heartbeat_gap_seconds'] = max(interval.get('max_heartbeat_gap_seconds', 0), gap)
+                    if phase in pairs and at >= ready[phase] and phase not in exit_boundaries:
+                        need('cgroup_peak_bytes' in row and 'cgroup_current_bytes' in row,
+                             'owned live heartbeat missing hard-cgroup telemetry')
                     heart[phase] = at
                 else:
                     need(row['clients'].keys() <= admits[phase]['sample']['clients'].keys() and
@@ -591,6 +617,9 @@ def replay(path, *, sealed=False):
                         if phase == 'original' and end is None:
                             interval['max_detail_gap_seconds'] = max(interval.get('max_detail_gap_seconds', 0), gap)
                     details[phase] = at
+                    if phase in pairs and at >= ready[phase] and phase not in exit_boundaries:
+                        need('processes' in row and 'cgroup_peak_bytes' in row,
+                             'owned live detail missing required process/cgroup evidence')
                     if 'processes' in row and phase in pairs:
                         resources = _resources(row, pairs[phase])
                         detail_rows[at] = {k: v for k, v in row.items() if k not in ('event', 'phase', 'recorded_at_ns', 'collected_ns')}
@@ -611,6 +640,7 @@ def replay(path, *, sealed=False):
                 launch = launches[phase]
                 need(launch['guarded'] is True and phase not in pairs and 0 < at - launch['at_ns'] <= g.TIMES['startup_seconds']*NS,
                      'readiness lacks bounded owned launch')
+                covered(phase, received)
                 from soak_replay import identity
                 pairs[phase] = identity(row['pair'])
                 props_ok(row['props'])
@@ -685,6 +715,7 @@ def replay(path, *, sealed=False):
                 need(start and end is None and cycle is None and row['pair'] == pairs['original'] and
                      detail_rows.get(row['witness']['at_ns']) == row['witness'] and at <= row['witness']['at_ns'] <= received,
                      'no live telemetry seal after window')
+                covered('original', received)
                 end = at
                 interval['duration_seconds'] = (end - start)/NS
                 need(g.TIMES['window_min_seconds'] <= interval['duration_seconds'] <= g.TIMES['window_seconds']
@@ -702,22 +733,31 @@ def replay(path, *, sealed=False):
                      row['signal'] == 'SIGKILL' and end < at <= row['exit_observed_at_ns'] <= received,
                      'intentional failure did not target the sealed old engine')
                 fault = at
+                exit_boundaries['original'] = at
+            elif ev == 'first-replacement-reply':
+                reply = playback(rows, w.first_reply(), pairs['replacement'], 'replacement', 'recovery')
+                need(reply == row['reply'], 'first replacement reply changed on replay')
+                recovery['first_reply'] = reply['content']
+                recovery['first_reply_quality'] = reply['quality']
+                rows = []
             elif ev == 'replacement-baseline':
                 replacement = pairs['replacement']
-                sets = [[r for r in rows if r['cycle'] == label] for label in ('recovery', 'recovery-idle')]
-                need(rows == sets[0] + sets[1], 'unexpected request before first replacement reply')
-                reply = playback(sets[0], w.first_reply(), replacement, 'replacement', 'recovery')
-                fixed = playback(sets[1], idle_control(), replacement, 'replacement', 'recovery-idle')
-                need(reply['quality'] == 'pass' and fixed['prompt'] == row['occupancy'] == baseline[1]
+                fixed = playback(rows, idle_control(), replacement, 'replacement', 'recovery-idle')
+                need(recovery.get('first_reply_quality') == 'pass' and fixed['prompt'] == row['occupancy'] == baseline[1]
                      and fixed['produced'] == 1 and detail_rows.get(row['idle']['at_ns']) == row['idle']
                      and rows[-1]['recorded_at_ns'] < row['idle']['at_ns'], 'wrong first reply or incomparable memory')
-                recovery['first_reply'] = reply['content']
                 recovery['deltas'] = compare_idle(baseline[0], row['idle'], pairs['original'], replacement, absolute=True)
                 need(row['deltas'] == recovery['deltas'], 'replacement memory calculations differ')
                 rows = []
+            elif ev == 'teardown-start':
+                need(phase in pairs and phase not in cleanups, 'unknown cleanup scope')
+                covered(phase, received)
+                exit_boundaries[phase] = at
             elif ev == 'cleanup-observation':
                 g.guard(row)
             elif ev == 'cleanup':
+                covered(phase, received)
+                need(phase in exit_boundaries and launches[phase]['unit'] == row['unit'], 'missing or incorrect teardown boundary')
                 need(row['cleaned'] and row['failure'] is None and row['monitor_error'] is None
                      and 0 <= row['elapsed_ns'] <= g.TIMES['teardown_seconds']*NS,
                      'scoped teardown failed')
@@ -738,12 +778,89 @@ def replay(path, *, sealed=False):
                 break
             else:
                 raise ValueError(f'unknown event {ev}')
+        if report_fault:
+            raise ValueError(report_fault)
         need(old_sealed, 'no complete uninterrupted interval')
         if not sealed:
             need(recovery['passed'], 'no complete independent recovery')
     except (ValueError, KeyError, TypeError, RuntimeError, StopIteration, IndexError, OSError, AttributeError) as error:
         (recovery if old_sealed else interval)['failure'] = str(error) or 'missing evidence'
+    if not sealed:
+        retained = retention_summary(path)
+        report.update(retained)
     return report
+
+
+def retention_summary(path):
+    """Keep observations after a failed gate without using them to rescue a verdict."""
+    summary = {'faults': [], 'cleanup_observations': {}, 'io': {}, 'observed_progress': {}}
+    start = end = attempt = None
+    try:
+        for row in read_trace(path):
+            at, event, phase = row['recorded_at_ns'], row['event'], row.get('phase')
+            if event == 'attempt':
+                attempt = at
+            if event == 'window-start':
+                start = at
+            if event == 'window-end':
+                end = at
+            if event in ('failure', 'trip', 'cleanup-error'):
+                end = end or at
+                summary['faults'].append({k: row[k] for k in ('event', 'phase', 'classification', 'stage', 'reason', 'recorded_at_ns')
+                                          if k in row})
+            if event == 'cycle-end' and row['cycle']:
+                summary['observed_progress']['complete_post_warmup_cycles'] = row['cycle']
+            if event == 'cleanup':
+                summary['cleanup_observations'][phase] = row
+            if event == 'detail':
+                io = summary['io'].setdefault(phase, {'per_process': {}, 'cgroup_io_stat': None})
+                for process in row.get('processes', []):
+                    ident = process['identity']
+                    io['per_process'][f"{ident['pid']}/{ident['start_ticks']}"] = {
+                        key: process[key] for key in ('read_bytes', 'write_bytes')}
+                if row.get('cgroup_io_stat') is not None:
+                    io['cgroup_io_stat'] = row['cgroup_io_stat']
+            if event == 'first-replacement-reply':
+                summary['observed_first_replacement_reply'] = row['reply']
+        if attempt is not None:
+            summary['observed_progress']['attempt_elapsed_seconds'] = (at - attempt)/NS
+        if start is not None:
+            summary['observed_progress']['interval_elapsed_seconds'] = max(0, ((end or at) - start)/NS)
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        summary['retention_error'] = str(exc)
+    return summary
+
+
+def unit_state(unit):
+    info = g.systemctl('show', unit, '-p', 'LoadState,ActiveState,ControlGroup,ExecMainStartTimestampMonotonic', check=False)
+    fields = dict(line.split('=', 1) for line in info.stdout.splitlines())
+    need(fields.keys() >= {'LoadState', 'ActiveState', 'ControlGroup'}, f'cannot inspect unit {unit}')
+    return fields
+
+
+def reconcile_refusal(path):
+    submission = json.loads((path / 'submission-result.json').read_text())
+    unit = f'redrock111-{path.name}-controller.service'
+    state = unit_state(unit)
+    need(type(submission.get('returncode')) is int and submission['returncode'] != 0
+         and submission.get('stderr')
+         and state['LoadState'] == 'not-found' and state['ActiveState'] == 'inactive'
+         and not state['ControlGroup'] and state.get('ExecMainStartTimestampMonotonic') == '0'
+         and not (path / 'trace.jsonl').exists()
+         and not any((path / name).exists() for name in ('controller.log', 'original.log', 'replacement.log')),
+         f'submission is not a verified pre-service refusal: {path}')
+    # File absence alone is not proof: a previously started service can be unloaded.
+    journal = sp.run(['journalctl', '--user', f'--user-unit={unit}', '--no-pager', '-o', 'json'],
+                     capture_output=True, text=True, timeout=5, check=True)
+    need(not journal.stdout.strip(), f'unit start has journal evidence: {path}')
+    value = {'classification': 'submission-refused', 'returncode': submission['returncode'],
+             'unit': unit, 'state': state, 'journal_entries': 0}
+    receipt = path / 'submission-refusal.json'
+    if receipt.exists():
+        need(json.loads(receipt.read_text()) == value, 'different pre-service reconciliation')
+    else:
+        persist(receipt, value)
+    return value
 
 
 def submit(expected):
@@ -754,17 +871,23 @@ def submit(expected):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         prior = sorted(p for p in g.ROOT.iterdir() if p.is_dir())
         for path in prior:
+            if not (path / 'trace.jsonl').exists():
+                reconcile_refusal(path)
+                continue
             rows = list(read_trace(path / 'trace.jsonl'))
             launched = {r['unit'] for r in rows if r['event'] == 'launch'}
             cleaned = {r['unit'] for r in rows if r['event'] == 'cleanup' and r['cleaned'] and not r['failure']}
             need((path / 'replay.json').is_file() and launched == cleaned and all(
                  g.systemctl('show', u, '-p', 'ActiveState', '--value', check=False).stdout.strip() in ('inactive', 'failed')
                  for u in launched), f'prior attempt has no reconciled cleanup: {path}')
-        need(_scratch(g.ROOT) < g.STOP['scratch_bytes'], 'cumulative scratch cap already near limit')
+        need(_scratch(g.ROOT) + PLAN['scratch_attempt_reserve_bytes'] <= g.CAP['scratch_bytes'],
+             'cumulative scratch has no room for one more owned attempt')
         d = g.ROOT / f'{len(prior)+1:03d}'
         d.mkdir(mode=0o700)
         unit = f'redrock111-{d.name}-controller.service'
         cmd = ['systemd-run', '--user', f'--unit={unit}', '-p', 'Type=exec', '-p', 'UMask=0077',
+               '-p', f'WatchdogSec={g.TIMES["external_watchdog_seconds"]}s',
+               '-p', 'WatchdogSignal=SIGKILL', '-p', 'NotifyAccess=main',
                '-p', f'StandardOutput=append:{d}/controller.log', '-p', f'StandardError=append:{d}/controller.log',
                '--', sys.executable, '-B', str(Path(__file__).resolve()), '_run', str(d), expected]
         head = sp.check_output(['git', '-C', REPO, 'rev-parse', 'HEAD'], text=True, timeout=5).strip()
@@ -776,6 +899,8 @@ def submit(expected):
             persist(d / 'submission-result.json', {'error': str(error), 'disposition': 'verify whether service started'})
             raise
         persist(d / 'submission-result.json', {'returncode': proc.returncode, 'stderr': proc.stderr})
+        if proc.returncode:
+            reconcile_refusal(d)
         print(d)
         return proc.returncode
 
@@ -802,7 +927,8 @@ def main():
         return submit(args.reviewed_digest)
     elif args.operation == '_run':
         need(os.environ.get('INVOCATION_ID') and args.directory.parent == g.ROOT, 'detached service required')
-        return run(args.directory, args.reviewed_digest)
+        with g.SystemdLease() as lease:
+            return run(args.directory, args.reviewed_digest, lease)
     else:
         report = replay(args.trace)
         print(json.dumps(report, indent=2))

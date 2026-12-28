@@ -113,13 +113,13 @@ def exchange(name, path, body, mode='prepare', *, prompt=None, reuse=None, rubri
         need(usage['prompt_tokens'] == count and usage['completion_tokens'] == produced
              and usage['total_tokens'] == count + produced
              and usage.get('prompt_tokens_details', {}).get('cached_tokens', 0) == cached
-             and terminal in (('stop', 'tool_calls') if finish == 'stop' and mode == 'tool' else (finish,)),
+             and terminal in (('stop', 'tool_calls') if finish == 'stop' and body.get('tools') else (finish,)),
              f'{name}: HTTP/native chat usage or finish mismatch')
         outcome['thought'] = thought
         outcome['tool_ok'] = terminal == 'tool_calls' and shared.tool_ok(outcome['message'])
     if rubric is not None:
-        outcome['quality'] = ('pass' if (outcome['tool_ok'] if mode == 'tool' else finish == 'stop'
-                              and not outcome.get('thought') and outcome['content'].strip() == rubric) else 'miss')
+        outcome['quality'] = ('pass' if (outcome['tool_ok'] if mode == 'tool' else finish == 'stop' and not outcome.get('tool_ok')
+                              and not outcome.get('message', {}).get('tool_calls') and not outcome.get('thought') and outcome['content'].strip() == rubric) else 'miss')
     return outcome
 
 

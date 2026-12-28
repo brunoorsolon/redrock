@@ -5,8 +5,8 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import signal
 import stat
+import socket
 import subprocess as sp
 import sys
 import threading
@@ -45,7 +45,7 @@ CAP = {'whole_vram_bytes': 28*GIB, 'candidate_upper_bytes': 25*GIB,
 ADMISSION = {'seconds': 20, 'available_bytes': 92*GIB, 'whole_vram_bytes': 128*MIB, 'busy': 0}
 TOLERANCE = {'private_bytes': 768*MIB, 'rss_bytes': 768*MIB, 'mapped_file_shmem_rss_bytes': 128*MIB,
              'threads': 4, 'fds': 8, 'group_bytes': 1536*MIB, 'vram_bytes': 256*MIB, 'gtt_bytes': 256*MIB}
-TIMES = {'heartbeat_seconds': .1, 'heartbeat_gap_seconds': 1.0, 'detail_seconds': 1.0,
+TIMES = {'heartbeat_seconds': .1, 'heartbeat_gap_seconds': 1.0, 'external_watchdog_seconds': 2, 'detail_seconds': 1.0,
          'detail_gap_seconds': 5.0, 'terminal_seconds': 12, 'startup_seconds': 120, 'verify_seconds': 45,
          'cycle_seconds': 600, 'warmup_seconds': 600, 'window_seconds': 7900,
          'window_min_seconds': 7200, 'min_cycles': 10, 'teardown_seconds': 20,
@@ -227,9 +227,47 @@ def pair_in(pids, binaries):
     return None
 
 
+class SystemdLease:
+    """The user manager can kill the controller even if all its threads are stopped."""
+
+    def __init__(self):
+        address = os.environ.get('NOTIFY_SOCKET', '')
+        need(address and int(os.environ.get('WATCHDOG_USEC', '0')) == TIMES['external_watchdog_seconds']*1000000,
+             'external controller watchdog not armed')
+        self.address = '\0' + address[1:] if address.startswith('@') else address
+        self.lock = threading.Lock()
+        self.active = False
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self.idle)
+
+    def ping(self):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK) as wire:
+            wire.sendto(b'WATCHDOG=1', self.address)
+
+    def idle(self):
+        while not self.stop.wait(.1):
+            with self.lock:
+                if not self.active:
+                    self.ping()
+
+    def payload(self, active):
+        with self.lock:
+            self.active = active
+
+    def __enter__(self):
+        self.ping()
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.stop.set()
+        self.thread.join()
+
+
 class Monitor:
-    def __init__(self, path, device, unit, emit, admitted, deadline):
+    def __init__(self, path, device, unit, emit, admitted, deadline, *, lease_ping=lambda: None):
         self.path, self.device, self.unit, self.emit = path, device, unit, emit
+        self.lease_ping = lease_ping
         self.admitted, self.deadline = admitted, deadline
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self.watch)
@@ -269,7 +307,6 @@ class Monitor:
                 need(time.monotonic() - previous <= TIMES['heartbeat_gap_seconds'], 'hardware collection gap')
                 self.emit('heartbeat', **row)
                 guard(row)
-                self.last = row
                 previous = at
                 if at - last_detail >= TIMES['detail_seconds'] or at == start:
                     pids = group_pids(group) if group is not None else []
@@ -287,6 +324,8 @@ class Monitor:
                     self.detail = detail
                     last_detail = at
                 need(time.monotonic() - last_detail <= TIMES['detail_gap_seconds'], 'detailed telemetry gap')
+                self.lease_ping()
+                self.last = row
                 self.stop.wait(max(0, TIMES['heartbeat_seconds'] - (time.monotonic() - at)))
         except Exception as error:
             self.error = self.error or f'{type(error).__name__}: {error}'

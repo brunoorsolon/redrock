@@ -5,6 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 import os
 import subprocess as sp
+import sys
 import tempfile
 import time
 from types import SimpleNamespace
@@ -43,6 +44,40 @@ class Guards(unittest.TestCase):
                 out.write('{"event":"attempt"}')
             self.assertFalse(s.replay(path)['interval']['passed'])
 
+    def test_second_valid_tool_call_is_a_rubric_miss(self):
+        body = w.chat('Continue', tools=w.TOOL['request']['tools'])
+        turn = w.exchange('tool-result', w.CHAT, body, 'chat', prompt=[1], rubric='739281')
+        next(turn)
+        msg = {'content': '739281', 'tool_calls': [{'id': 'continued', 'type': 'function',
+               'function': {'name': 'lookup', 'arguments': '{"key":"redrock-check"}'}}]}
+        raw = {'status': 200, 'native': 'task 3: GEN 32 prompt=1 n_predict=32\n'
+               'task 3: DONE produced=2 prompt=1 prompt_ms=3.0 decode_ms=5.0 finish=stop drafts=0/0 reused=0\n',
+               'response': {'choices': [{'finish_reason': 'tool_calls', 'message': msg}],
+                            'usage': {'prompt_tokens': 1, 'completion_tokens': 2, 'total_tokens': 3}}}
+        with self.assertRaises(StopIteration) as done:
+            turn.send(raw)
+        self.assertEqual(done.exception.value['quality'], 'miss')
+
+    def test_only_verified_prelaunch_refusal_reconciles(self):
+        with tempfile.TemporaryDirectory() as st:
+            path = Path(st) / '001'
+            path.mkdir()
+            from soak_recovery import persist
+            result = path / 'submission-result.json'
+            persist(result, {'returncode': 1, 'stderr': 'bad service property'})
+            state = {'ActiveState': 'inactive', 'LoadState': 'not-found', 'ControlGroup': '',
+                     'ExecMainStartTimestampMonotonic': '0'}
+            with patch.object(s, 'unit_state', return_value=state), patch.object(s.sp, 'run') as command:
+                command.return_value.stdout = ''
+                self.assertEqual(s.reconcile_refusal(path)['classification'], 'submission-refused')
+                self.assertTrue(result.exists())
+                command.return_value.stdout = '{"MESSAGE":"Started"}'
+                with self.assertRaises(ValueError):
+                    s.reconcile_refusal(path)
+                (path/'trace.jsonl').touch()
+                with self.assertRaises(ValueError):
+                    s.reconcile_refusal(path)
+
     def test_heartbeat_expiry_kills_only_named_scope(self):
         with tempfile.TemporaryDirectory() as st:
             m = g.Monitor(Path(st), None, 'fixture-owned.scope', None, None, time.monotonic() + 10)
@@ -54,8 +89,194 @@ class Guards(unittest.TestCase):
                 self.assertEqual(m.error, 'hardware heartbeat lost')
 
 
+class LifecycleReplay(unittest.TestCase):
+    def test_requires_continuous_replacement_and_live_resources(self):
+        # Synthetic time/resource witness; the real-adapter test exercises the exchange verifier separately.
+        from json import dumps
+        from soak_replay import COUNTERS
+        with tempfile.TemporaryDirectory() as st, patch.dict(g.TIMES, window_min_seconds=2, min_cycles=1), \
+                patch.dict(g.ADMISSION, seconds=1), patch.object(s, 'playback') as playback:
+            path = Path(st) / 'trace.jsonl'
+            fixture = []
+            at = 0
+
+            def row(event, phase=None, **fields):
+                nonlocal at
+                at += 1000000
+                fixture.append(dict(event=event, recorded_at_ns=at, **({'phase': phase} if phase else {}), **{'at_ns': at, **fields}))
+                return fixture[-1]
+
+            def write(rows):
+                path.write_text(''.join(dumps(r) + '\n' for r in rows))
+
+            row('attempt', plan=s.frozen(), host='c34', boot_id='synthetic-replay', kernel='fixture')
+            row('pins', inputs={})
+            original = {'adapter': {'pid': 15, 'ppid': 14, 'start_ticks': 1},
+                        'engine': {'pid': 16, 'ppid': 15, 'start_ticks': 2}}
+            replacement = {'adapter': {'pid': 25, 'ppid': 24, 'start_ticks': 3},
+                           'engine': {'pid': 26, 'ppid': 25, 'start_ticks': 4}}
+            host = {'vram_bytes': 0, 'gtt_bytes': 0, 'busy': 0, 'available_bytes': 100*g.GIB,
+                    'free_bytes': 20*g.GIB, 'scratch_bytes': 0, 'clients': {}}
+            group = {'cgroup_peak_bytes': 0, 'cgroup_current_bytes': 0, 'cgroup_swap_bytes': 0,
+                     'cgroup_memory_events': dict.fromkeys(('oom', 'max', 'oom_kill'), 0)}
+
+            def sample(phase, pair=None):
+                sample = dict(host, **group)
+                row('heartbeat', phase, **sample)
+                sample['at_ns'] = at + 1000000
+                if pair:
+                    sample['processes'] = [dict(identity=ident, **dict.fromkeys(COUNTERS, 0)) for ident in pair.values()]
+                row('detail', phase, **sample, collected_ns=sample['at_ns'])
+                return sample
+
+            def launch(phase, pair):
+                unit = f'redrock111-001-{phase}.scope'
+                for _ in range(3):
+                    at_ns = at + 1000000
+                    q = row('quiet', phase, **dict(host, at_ns=at_ns))
+                    q['recorded_at_ns'] = at_ns
+                    if _ != 2:
+                        # Insert a half-second admission step without altering trace order.
+                        advance(.5)
+                row('admitted', phase, sample=dict(host, at_ns=at_ns))
+                sample(phase)
+                duration = 8300 if phase == 'original' else g.TIMES['replacement_seconds']
+                row('launch', phase, unit=unit, payload_seconds=duration,
+                    command=g.command(g.ROOT/'001', unit, nodes=('/dev/kfd', '/dev/dri/renderD128', '/dev/dri/renderD129'), seconds=duration+30))
+                row('kernel-guards', phase, controls=g.CONTROLS, cgroup='/owned/' + unit)
+                row('ready', phase, pair=pair, startup='', log_end=0, runtime={}, props={})
+                sample(phase, pair)
+                return unit
+
+            def advance(seconds):
+                nonlocal at
+                at += int(seconds*s.NS)
+
+            def exchange(phase, number, pair):
+                spec = {'turn': 'synthetic'}
+                row('request', phase, cycle=number, pair=pair, spec=spec)
+                row('result', phase, cycle=number, pair=pair, spec=spec, raw={'log_byte_range': [0, 0], 'native': '', 'lines': [], 'response': None})
+
+            expected = {'occupancy': 29, 'cache': 'matched', 'quality': {}}
+            original_unit = launch('original', original)
+            row('cycle-start', 'original', cycle=0)
+            exchange('original', 0, original)
+            baseline = sample('original', original)
+            row('cycle-end', 'original', cycle=0, summary=expected, idle=baseline)
+            row('window-start', pair=original)
+            row('cycle-start', 'original', cycle=1)
+            for _ in range(3):
+                advance(.75)
+                sample('original', original)
+            exchange('original', 1, original)
+            idle = sample('original', original)
+            row('cycle-end', 'original', cycle=1, summary=expected, idle=idle)
+            boundary = at
+            idle = sample('original', original)
+            row('window-end', witness=idle, pair=original, at_ns=boundary)
+            with patch.object(s, 'verify_pins_evidence'), patch.object(s, 'verify_runtime_evidence'), \
+                    patch.object(s, 'props_ok'), patch.object(s, 'placement'):
+                playback.side_effect = [expected, expected]
+                write(fixture)
+                sealed = s.replay(path, sealed=True)['interval']
+                self.assertTrue(sealed['passed'], sealed['failure'])
+                row('verdict-persisted', sha256=w.shared.digest(sealed))
+                row('teardown-start', 'original')
+                row('injection', identity=original['engine'], signal='SIGKILL', exit_observed_at_ns=at+1000000)
+                fault = at
+                sample('original')
+                row('cleanup', 'original', cleaned=True, failure=None, monitor_error=None, start_ns=fault,
+                    elapsed_ns=1000000, sample=host, unit=original_unit)
+                replacement_unit = launch('replacement', replacement)
+                exchange('replacement', 'recovery', replacement)
+                reply = {'quality': 'pass', 'content': 'ready'}
+                row('first-replacement-reply', reply=reply)
+                exchange('replacement', 'recovery-idle', replacement)
+                idle = sample('replacement', replacement)
+                row('replacement-baseline', idle=idle, occupancy=29,
+                    deltas=s.compare_idle(baseline, idle, original, replacement, absolute=True))
+                row('teardown-start', 'replacement')
+                sample('replacement')
+                row('cleanup', 'replacement', cleaned=True, failure=None, monitor_error=None, start_ns=at,
+                    elapsed_ns=1000000, sample=host, unit=replacement_unit)
+                row('completed')
+                for change in (None, 'stream', 'process', 'terminal'):
+                    altered = deepcopy(fixture)
+                    if change == 'stream':
+                        altered = [r for r in altered if not (r.get('phase') == 'replacement' and r['event'] == 'heartbeat')]
+                    if change == 'process':
+                        next(r for r in altered if r.get('phase') == 'replacement' and 'processes' in r).pop('processes')
+                    if change == 'terminal':
+                        next(r for r in altered if r.get('phase') == 'replacement' and r['event'] == 'cleanup')['recorded_at_ns'] += 2*s.NS
+                        altered[-1]['recorded_at_ns'] += 2*s.NS
+                    write(altered)
+                    playback.side_effect = [expected, expected, reply, {'prompt': 29, 'produced': 1}]
+                    report = s.replay(path)
+                    self.assertTrue(report['interval']['passed'], report)
+                    self.assertEqual(report['recovery']['passed'], change is None, (change, report))
+                    if change:
+                        self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup')
+
+
 @unittest.skipUnless(os.environ.get('REDROCK_HY4_SOAK_CPU_TEST') == '1', 'requires pinned c34 CPU adapter and user cgroup')
 class RealAdapterCPU(unittest.TestCase):
+    def test_external_lease_survives_frozen_controller(self):
+        import signal
+        with tempfile.TemporaryDirectory() as st, sp.Popen(['/usr/bin/sleep', '18']) as sentinel:
+            directory = Path(st)
+            unit = f'redrock111-stop-test-{os.getpid()}'
+            env = {**os.environ, 'PYTHONPATH': str(s.HERE)}
+            worker = """
+import subprocess, sys, time
+from pathlib import Path
+import hy4_soak as s
+from hy4_soak import g
+root, unit = Path(sys.argv[1]), sys.argv[2] + '.scope'
+with g.SystemdLease() as lease:
+    lease.payload(True)
+    device = type('Device', (), {'quick': lambda _: dict(vram_bytes=0, gtt_bytes=0, busy=0),
+                                 'clients': lambda _, pids: {}})()
+    m = g.Monitor(root, device, unit, lambda *_, **kw: None, {'clients': {}}, time.monotonic()+14, lease_ping=lease.ping)
+    m.thread.start()
+    payload = subprocess.Popen(['systemd-run','--user','--scope','--quiet','--unit='+unit,
+        '-p','RuntimeMaxSec=14', '--', 'bwrap','--die-with-parent','--unshare-pid','--ro-bind','/','/',
+        '/usr/bin/sleep','13'])
+    until = time.monotonic()+4
+    while time.monotonic()<until:
+        group = g._cgroup(payload.pid)
+        if group.name == unit and len(g.group_pids(group)) >= 2 and m.last:
+            (root/'group').write_text(str(group))
+            break
+        time.sleep(.025)
+    payload.wait(14)
+"""
+            args = ['systemd-run', '--user', f'--unit={unit}', '-p', 'Type=exec', '-p', 'WatchdogSec=2s',
+                    '-p', 'WatchdogSignal=SIGKILL', '-p', 'NotifyAccess=main',
+                    '--setenv', f'PYTHONPATH={env["PYTHONPATH"]}', '--', sys.executable, '-B', '-c', worker, str(directory), unit]
+            sp.run(args, check=True, capture_output=True, timeout=5)
+            try:
+                until = time.monotonic() + 6
+                while not (directory/'group').exists() and time.monotonic() < until:
+                    time.sleep(.025)
+                group = Path((directory/'group').read_text())
+                self.assertTrue(_group_populated(group))
+                pid = int(g.systemctl('show', unit+'.service', '-p', 'MainPID', '--value').stdout)
+                fd = os.pidfd_open(pid)
+                try:
+                    signal.pidfd_send_signal(fd, signal.SIGSTOP)
+                finally:
+                    os.close(fd)
+                until = time.monotonic() + 5
+                while (_group_populated(group) or g.systemctl('show', unit+'.service', '-p', 'Result', '--value').stdout.strip() != 'watchdog') and time.monotonic() < until:
+                    time.sleep(.05)
+                self.assertEqual(g.systemctl('show', unit+'.service', '-p', 'Result', '--value').stdout.strip(), 'watchdog')
+                self.assertFalse(_group_populated(group))
+                self.assertIsNone(sentinel.poll())
+            finally:
+                g.scope_kill(unit+'.scope')
+                g.systemctl('stop', unit+'.service', check=False)
+                sentinel.terminate()
+
     def test_early_vram_trip_stops_only_owned_cpu_scope(self):
         with tempfile.TemporaryDirectory() as st:
             directory = Path(st)
