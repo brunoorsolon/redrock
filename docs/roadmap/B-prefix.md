@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · Source: [#96](https://github.com/brunoorsolon/redrock/issues/96) · [Hardware and evidence rules](evidence.md)
 
-**Decision: keep stock behavior.** The [opportunity analysis](../qualification/hy4-prefix-b1.md) found shared tokens, but the [state audit](../qualification/hy4-prefix-b2.md) established no safe new restore position. B3 and B4 were retired without implementation or timing. Keep exact extensions and fresh fallback. Look for an upstream solution that preserves sliding-window rows, sparse state and ownership before proposing another diagnostic. Do not design a new cache by default.
+**Decision: keep stock behavior.** The [opportunity analysis](../qualification/hy4-prefix-b1.md) found shared tokens, but the [state audit](../qualification/hy4-prefix-b2.md) established no safe new restore position. B3 and B4 were retired without implementation or timing. Keep exact extensions and fresh fallback. The [Strata v0.2.20 backport assessment](../qualification/hy4-upstream-rewind.md) found that its rewind bound can accept a second rewind into overwritten sliding-window rows. Revisit for a corrected upstream slice with state ownership and clean fallback, not a new cache design.
 
 > [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
 
