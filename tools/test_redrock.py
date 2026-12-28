@@ -113,6 +113,34 @@ else:
         self.assertIn("-DFETCHCONTENT_FULLY_DISCONNECTED=ON", flags)
         self.assertIn("-DGGML_CPU_KLEIDIAI=OFF", flags)
 
+    def test_dsv41_packages_only_its_runner_and_offline_preparation_files(self):
+        self.args.engine = "strata-dsv41"
+        documents = ("docs/DEEPSEEK41-1017.md", "tools/dsv41/pack_gguf.py",
+                     "data/dsv41/unsloth-1017-UD-Q8_K_XL.sha256", "data/dsv41/chat_template-unsloth-1017.jinja",
+                     "third_party/project-maya/NOTICE.md")
+        for name in documents:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(name)
+        self.commit(self.root)
+        for backend, arch in (("hip", "gfx1201"), ("hip", "gfx1101"), ("cuda", "86")):
+            with self.subTest(backend=backend, arch=arch):
+                self.args.backend, self.args.arch = backend, arch
+                self.args.candidate = self.base / arch
+                redrock.build_candidate(self.args)
+                runtime = self.args.candidate / "runtime"
+                self.assertEqual([p.name for p in (runtime / "bin").iterdir()], ["strata-dsv41"])
+                share = runtime / "share/redrock"
+                record = json.loads((share / "build.json").read_text())
+                self.assertEqual(set(record["sha256"]), {"strata-dsv41"})
+                self.assertIn("-DSTRATA_BUILD_DSV41=ON", record["cmake_flags"])
+                self.assertIn(f"-DCMAKE_{backend.upper()}_ARCHITECTURES={arch}", record["cmake_flags"])
+                self.assertEqual(record["hardware_qualification"], "unqualified")
+                for name in documents[:-1]:
+                    self.assertEqual((share / name).read_text(), name)
+                self.assertEqual((share / "licenses" / documents[-1]).read_text(), documents[-1])
+                self.assertFalse((self.args.candidate / "INCOMPLETE").exists())
+
     def test_inkling_candidate_selects_hip_engine_and_retains_maya_license(self):
         self.args.engine = "strata-ik2"
         notice = self.root / "third_party/project-maya/NOTICE.md"

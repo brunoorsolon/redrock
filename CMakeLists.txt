@@ -354,6 +354,10 @@ if(STRATA_BUILD_TESTS)
     target_compile_features(hy4_line_input_test PRIVATE cxx_std_17)
     target_link_libraries(hy4_line_input_test PRIVATE Threads::Threads)
     add_test(NAME hy4_line_input_test COMMAND hy4_line_input_test)
+    add_executable(dsv41_quit_test tests/dsv41/quit_test.cpp)
+    target_link_libraries(dsv41_quit_test PRIVATE Threads::Threads)
+    add_test(NAME dsv41_quit_test COMMAND dsv41_quit_test)
+    set_tests_properties(dsv41_quit_test PROPERTIES TIMEOUT 5)
   endif()
 
   # the imported Qwen4 engine's --serve ends while its stdin stays open (#63): its real main.cpp, a stand-in engine, no

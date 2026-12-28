@@ -2,6 +2,8 @@
 
 **Snapshot:** 2026-12-28 · [Redrock main at `f606f627`][redrock] · [ADR 0001](adr/0001-upstream-first.md) · [Observation and review checkpoints](../UPSTREAM.md#update-checks). This is a source inventory and recommendation, not a release support table or authorization to implement, acquire models, or use a GPU.
 
+> This inventory preserves the audited snapshot. For the now-selectable first recommendation, see the [DeepSeek V4.1 Flash 1017 text contract](DEEPSEEK41-1017.md).
+
 ## Executive summary
 
 - **Already selectable:** Qwen3.8 Flash-Next and compatible variants via `strata`; Qwen3.6 via `strata` or `strata-poly`; Qwen4 via `strata-poly-qwen4`; DeepSeek V4 Flash, GLM 5.3 Flash, Gemma 4 and LFM2 MoE architectures via `strata-poly`; native Hy4 Flash and Inkling 2 Mini via separate HIP recipes. The `strata-poly-qwen4` package also has alternate native GGUF dispatch (including mainline Inkling); naming it for Qwen4 does not erase those paths. These are execution paths, not a guarantee about every file labeled with those model names.

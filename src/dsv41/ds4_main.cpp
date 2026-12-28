@@ -18,6 +18,7 @@
 // `pin=N` on a GEN marks the first N prompt tokens as a start other requests share (a system prompt and its tools): the
 // read stops there for a checkpoint, so a request behind the same start - another agent - goes back to it instead of
 // reading it again (also without slots).  STRATA_DS4_REUSE=0 turns every reuse off (each request reads its whole prompt).
+#include "ds4_lines.hpp"
 #include "ds4_model.hpp"
 #include "ds4_os.hpp"
 #include "ds4_packinfo.hpp"
@@ -26,10 +27,8 @@
 #include <algorithm>
 #include <cmath>
 #include <numeric>
-#include <atomic>
 #include <chrono>
 #include <climits>
-#include <condition_variable>
 #include <csignal>
 #include <filesystem>
 #include <memory>
@@ -39,10 +38,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
-#include <iostream>
-#include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace {
@@ -92,43 +88,6 @@ void usage() {
                  "           | --encode-image FILE.rgb --size WxH --dump-image OUT\n"
                  "           | --pack-info)\n");
 }
-
-// stdin lines on a thread, so a request can see STOP while it decodes
-struct Lines {
-    std::mutex mu;
-    std::condition_variable cv;
-    std::deque<std::string> q;
-    bool eof = false;
-    std::atomic<bool> stop{false};
-    void start() {
-        std::thread([this] {
-            std::string l;
-            while (std::getline(std::cin, l)) {
-                if (!l.empty() && l.back() == '\r') l.pop_back();
-                std::lock_guard<std::mutex> lk(mu);
-                if (l == "STOP" || l.rfind("STOP ", 0) == 0) {
-                    stop.store(true);
-                    continue;
-                }
-                if (l == "QUIT") stop.store(true);
-                q.push_back(l);
-                cv.notify_all();
-            }
-            std::lock_guard<std::mutex> lk(mu);
-            eof = true;
-            stop.store(true);
-            cv.notify_all();
-        }).detach();
-    }
-    bool next(std::string& l) {
-        std::unique_lock<std::mutex> lk(mu);
-        cv.wait(lk, [&] { return !q.empty() || eof; });
-        if (q.empty()) return false;
-        l = q.front();
-        q.pop_front();
-        return true;
-    }
-};
 
 // The drafts between two stats: each draft position (1st, 2nd, ..) - how often it was verified with every draft
 // before it kept, and how often it was kept then
@@ -321,8 +280,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
     std::printf("READY %lld stop\n", (long long) m.max_context());
     std::fflush(stdout);
     std::fprintf(stderr, "maya ds4 serve: GEN <max_new> [keys] <ids>; GENI <max_new> [keys] <pictures> <ids>; STOP, QUIT\n");
-    Lines in;
-    in.start();
+    strata::ds4::Lines in;
+    auto reader = in.start();
     std::string line;
     unsigned long long counter = 0;
     std::vector<Pic> held;   // the pictures the state holds (start, hash, span)
@@ -929,6 +888,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                                     per_position(s_dec, s).c_str());
         m.save_profile();
     }
+    reader.join();
     // the engine ends (QUIT or the end of its input): the conversation in the model is set aside, and every one in
     // RAM is written to the folder, so the next run reads on from them
     if (slot_max > 0) {

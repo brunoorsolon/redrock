@@ -9,6 +9,8 @@ The server, the API and the fork's rules are the README's: no installer, no down
 
 It is early. The fork has run it on one machine (below) with the ISTA-DASLab 2.00 bpw set.
 
+> This is the inherited ISTA record. For Redrock candidate builds and the pinned Unsloth reference, use the [1017 text guide](DEEPSEEK41-1017.md).
+
 ## The files
 
 ISTA-DASLab's GSQ-RCO sets, [ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF),
