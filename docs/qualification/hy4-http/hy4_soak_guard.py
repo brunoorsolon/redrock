@@ -49,7 +49,7 @@ TIMES = {'heartbeat_seconds': .1, 'heartbeat_gap_seconds': 1.0, 'external_watchd
          'detail_gap_seconds': 5.0, 'terminal_seconds': 12, 'startup_seconds': 120, 'verify_seconds': 45,
          'cycle_seconds': 600, 'warmup_seconds': 600, 'window_seconds': 7900,
          'window_min_seconds': 7200, 'min_cycles': 10, 'teardown_seconds': 20,
-         'baseline_return_seconds': 20, 'replacement_seconds': 180}
+         'baseline_return_seconds': 20, 'restart_admission_seconds': 90, 'replacement_seconds': 180}
 
 
 def systemctl(*args, check=True):

@@ -43,6 +43,33 @@ class Guards(unittest.TestCase):
         with self.assertRaises(ValueError):
             g.guard({**sample, 'available_bytes': 84*g.GIB - 1}, admitted=True)
 
+    def test_replacement_busy_resets_frozen_quiet_span_without_splicing(self):
+        base = {'vram_bytes': 59944960, 'available_bytes': 86*g.GIB, 'free_bytes': 20*g.GIB,
+                'scratch_bytes': 0, 'clients': {}}
+
+        def sample(span, at, busy, **changes):
+            return span.observe(dict(base, at_ns=(1+at)*s.NS, busy=busy, **changes))
+
+        span = s.QuietSpan(True)
+        for at in range(17):
+            self.assertEqual(sample(span, at, 0), 'waiting')
+        self.assertEqual(sample(span, 17, 1), 'rejected-busy')
+        for at in range(18, 38):
+            self.assertEqual(sample(span, at, 0), 'waiting')
+        self.assertEqual(sample(span, 38, 0), 'ready')
+        span = s.QuietSpan(True)
+        for at in range(91):
+            self.assertEqual(sample(span, at, 1), 'rejected-busy')
+        with self.assertRaisesRegex(ValueError, 'bounded wait'):
+            sample(span, 91, 1)
+        for reason, changes in (('foreign device', {'clients': {'other': {}}}), ('telemetry gap', {'at_ns': 3*s.NS})):
+            span = s.QuietSpan(True)
+            sample(span, 0, 0)
+            with self.assertRaisesRegex(ValueError, reason):
+                span.observe({**base, 'at_ns': 2*s.NS, 'busy': 1, **changes})
+        with self.assertRaisesRegex(ValueError, 'not quiet'):
+            sample(s.QuietSpan(False), 0, 1)
+
     def test_refused_or_truncated_trace_is_not_measurement(self):
         with tempfile.TemporaryDirectory() as st:
             path = Path(st) / 'trace.jsonl'
@@ -285,12 +312,13 @@ class LifecycleReplay(unittest.TestCase):
 
             def launch(phase, pair):
                 unit = f'redrock111-001-{phase}.scope'
-                for _ in range(3):
+                busy_values = (0, 1, 0, 0, 0) if phase == 'replacement' else (0, 0, 0)
+                for index, busy in enumerate(busy_values):
                     at_ns = at + 1000000
-                    q = row('quiet', phase, **dict(host, at_ns=at_ns))
-                    q['recorded_at_ns'] = at_ns
-                    if _ != 2:
-                        # Insert a half-second admission step without altering trace order.
+                    row('quiet', phase, **dict(host, at_ns=at_ns, busy=busy))
+                    if busy:
+                        row('quiet-span-rejected', phase, sample_at_ns=at_ns, reason='sampled nonzero GPU busy')
+                    if index != len(busy_values) - 1:
                         advance(.5)
                 row('admitted', phase, sample=dict(host, at_ns=at_ns))
                 sample(phase)
@@ -354,7 +382,7 @@ class LifecycleReplay(unittest.TestCase):
                 row('cleanup', 'replacement', cleaned=True, failure=None, monitor_error=None, start_ns=at,
                     elapsed_ns=1000000, sample=host, unit=replacement_unit)
                 row('completed')
-                for change in (None, 'stream', 'process', 'terminal', 'replacement-stale-idle', 'window-stale-idle', 'cleanup-busy', 'cleanup-survivor'):
+                for change in (None, 'stream', 'process', 'terminal', 'replacement-stale-idle', 'window-stale-idle', 'cleanup-busy', 'cleanup-survivor', 'quiet-spliced'):
                     altered = deepcopy(fixture)
                     if change == 'stream':
                         altered = [r for r in altered if not (r.get('phase') == 'replacement' and r['event'] == 'heartbeat')]
@@ -363,12 +391,17 @@ class LifecycleReplay(unittest.TestCase):
                     if change == 'terminal':
                         next(r for r in altered if r.get('phase') == 'replacement' and r['event'] == 'cleanup')['recorded_at_ns'] += 2*s.NS
                         altered[-1]['recorded_at_ns'] += 2*s.NS
-                    if change in ('cleanup-busy', 'cleanup-survivor'):
+                    if change in ('cleanup-busy', 'cleanup-survivor', 'quiet-spliced'):
                         cleanup = next(r for r in altered if r['event'] == 'cleanup' and r['phase'] == 'original')
                         if change == 'cleanup-busy':
                             cleanup['sample']['busy'] = 69
                         else:
                             cleanup['cleaned'] = False
+                    if change == 'quiet-spliced':
+                        samples = [r for r in altered if r['event'] == 'quiet' and r['phase'] == 'replacement']
+                        altered.remove(samples[-1])
+                        admission = next(r for r in altered if r['event'] == 'admitted' and r['phase'] == 'replacement')
+                        admission['sample']['at_ns'] = samples[-2]['at_ns']
                     if change and change.endswith('stale-idle'):
                         event, phase = ('replacement-baseline', 'replacement') if change.startswith('replacement') else ('window-end', 'original')
                         target = next(r for r in altered if r['event'] == event)
@@ -388,7 +421,7 @@ class LifecycleReplay(unittest.TestCase):
                         self.assertTrue(report['interval']['passed'], report)
                         self.assertEqual(report['recovery']['passed'], change is None, (change, report))
                         if change:
-                            self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup|heartbeat source|incomparable memory|not yet admissible|teardown failed')
+                            self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup|heartbeat source|incomparable memory|not yet admissible|teardown failed|insufficient quiet evidence')
 
 
 @unittest.skipUnless(os.environ.get('REDROCK_HY4_SOAK_CPU_TEST') == '1', 'requires pinned c34 CPU adapter and user cgroup')

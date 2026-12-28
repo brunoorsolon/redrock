@@ -147,22 +147,46 @@ def props_ok(props):
          g.PIN['tokenizer_template']['adapter_chat_template_sha256'], 'wrong live adapter/template/context')
 
 
+class QuietSpan:
+    def __init__(self, replacement):
+        self.replacement = replacement
+        self.first = self.previous = self.start = None
+
+    def observe(self, sample):
+        at = sample['at_ns']
+        g.guard(sample)
+        need(sample['available_bytes'] >= g.ADMISSION['available_bytes']
+             and sample['vram_bytes'] <= g.ADMISSION['whole_vram_bytes'], 'host/GPU lacks admission headroom')
+        if self.previous is not None:
+            need(sample['clients'] == self.previous['clients'], 'foreign device activity during quiet admission')
+            need(0 < at - self.previous['at_ns'] <= NS, 'quiet admission telemetry gap')
+        self.previous = sample
+        if self.first is None:
+            self.first = at
+        limit = g.TIMES['restart_admission_seconds'] if self.replacement else g.ADMISSION['seconds'] + 2
+        need(at - self.first <= limit*NS, 'quiet admission exhausted its bounded wait')
+        if sample['busy'] != g.ADMISSION['busy']:
+            need(self.replacement, 'host/GPU not quiet with required admission margin')
+            self.start = None
+            return 'rejected-busy'
+        if self.start is None:
+            self.start = at
+        return 'ready' if at - self.start >= g.ADMISSION['seconds']*NS else 'waiting'
+
+
 def quiet(directory, device, trace, label):
     check_port()
-    begin = time.monotonic()
-    baseline = None
+    span = QuietSpan(label == 'replacement')
     while True:
         check_stop(directory)
         at = time.monotonic()
         sample = {**device.quick(), **_headroom(directory), 'scratch_bytes': _scratch(directory.parent),
                   'clients': device.clients([]), 'at_ns': time.monotonic_ns()}
         trace.emit('quiet', phase=label, **sample)
-        g.guard(sample, admitted=True)
-        if baseline is not None:
-            need(sample['clients'] == baseline['clients'], 'foreign device activity during quiet admission')
-            need(sample['at_ns'] - baseline['at_ns'] <= NS, 'quiet admission telemetry gap')
-        baseline = sample
-        if at - begin >= g.ADMISSION['seconds']:
+        disposition = span.observe(sample)
+        if disposition == 'rejected-busy':
+            trace.emit('quiet-span-rejected', phase=label, sample_at_ns=sample['at_ns'], reason='sampled nonzero GPU busy')
+        elif disposition == 'ready':
             trace.emit('admitted', phase=label, sample=sample)
             return sample
         time.sleep(max(0, .25 - (time.monotonic() - at)))
@@ -541,6 +565,8 @@ def replay(path, *, sealed=False):
     pairs, ready, launches, admits, quiets, heart, details, offsets, tasks, ids, cleanups = ({} for _ in range(11))
     detail_rows, rows, baseline, start, end, cycle, cycle_begin, fault = {}, [], None, None, None, None, None, None
     prior_heartbeat = {}
+    rejected_spans = {}
+    quiet_ready = {}
     exit_boundaries = {}
 
     def covered(phase, witness):
@@ -573,17 +599,19 @@ def replay(path, *, sealed=False):
             elif ev == 'quiet':
                 need(pins is not None and phase not in admits and (phase == 'original' or recovery['old_cleanup']),
                      'unbound quiet observation')
-                g.guard(row, admitted=True)
-                prior = quiets.setdefault(phase, [])
-                if prior:
-                    need(0 < at - prior[-1]['at_ns'] <= NS and row['clients'] == prior[-1]['clients'],
-                         'quiet observations interrupted')
-                prior.append(row)
+                need(phase not in rejected_spans, 'missing rejected quiet span receipt')
+                span = quiets.setdefault(phase, QuietSpan(phase == 'replacement'))
+                quiet_ready[phase] = span.observe(row) == 'ready'
+                if row['busy'] != g.ADMISSION['busy']:
+                    rejected_spans[phase] = at
+            elif ev == 'quiet-span-rejected':
+                need(rejected_spans.pop(phase, None) == row['sample_at_ns'] and
+                     row['reason'] == 'sampled nonzero GPU busy', 'unbacked quiet rejection receipt')
             elif ev == 'admitted':
-                prior = quiets[phase]
-                need(prior[-1]['at_ns'] - prior[0]['at_ns'] >= (g.ADMISSION['seconds'] - .25)*NS
-                     and all(row['sample'][k] == v for k, v in prior[-1].items()
-                             if k not in ('event', 'phase', 'recorded_at_ns')) and received - prior[-1]['at_ns'] <= NS,
+                previous_quiet = quiets[phase].previous
+                need(quiet_ready[phase] and phase not in rejected_spans
+                     and all(row['sample'][k] == v for k, v in previous_quiet.items()
+                             if k not in ('event', 'phase', 'recorded_at_ns')) and received - previous_quiet['at_ns'] <= NS,
                      'insufficient quiet evidence')
                 admits[phase] = row
             elif ev == 'launch':
@@ -815,7 +843,7 @@ def replay(path, *, sealed=False):
 
 def retention_summary(path):
     """Keep observations after a failed gate without using them to rescue a verdict."""
-    summary = {'faults': [], 'cleanup_observations': {}, 'io': {}, 'observed_progress': {}}
+    summary = {'faults': [], 'cleanup_observations': {}, 'io': {}, 'observed_progress': {}, 'rejected_quiet_spans': []}
     start = end = attempt = None
     try:
         for row in read_trace(path):
@@ -830,6 +858,8 @@ def retention_summary(path):
                 end = end or at
                 summary['faults'].append({k: row[k] for k in ('event', 'phase', 'classification', 'stage', 'reason', 'recorded_at_ns')
                                           if k in row})
+            if event == 'quiet-span-rejected':
+                summary['rejected_quiet_spans'].append(row)
             if event == 'cycle-end' and row['cycle']:
                 summary['observed_progress']['complete_post_warmup_cycles'] = row['cycle']
             if event == 'cleanup':
