@@ -2,7 +2,11 @@
 
 [Roadmap](README.md) · [Hardware and evidence rules](evidence.md)
 
-Keep [#9 GGUF](https://github.com/brunoorsolon/redrock/issues/9) and [#10 EXL3](https://github.com/brunoorsolon/redrock/issues/10) independent. The [CPU feasibility assessment](../qualification/deepseek-v41-feasibility.md) makes GGUF the first **conditional** hardware diagnostic on c34: one standalone ISTA 1214 IQ1_S control, after live resource and latency admission. EXL3 2.25 is a **no-go** for the selected envelope; smaller EXL3 packs do not yet justify a separate acquisition or native work. Neither decision authorizes hardware or downloads.
+**Integration inventory first.** Trace [V4 dispatch](../../src/poly/engine.cpp) separately from the retained [V4.1 engine](../DEEPSEEK41.md). Compare upstream-known working files, loaders, companion handling, backends, packaging and adapter support before selecting any new quantization. Record GGUF and EXL3 gaps independently. A c34 memory estimate neither enables nor disqualifies a reader. Host tests belong in Kopernik; no download or original port is on the Redrock queue.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
+
+Keep [#9 GGUF](https://github.com/brunoorsolon/redrock/issues/9) and [#10 EXL3](https://github.com/brunoorsolon/redrock/issues/10) independent. The [CPU feasibility assessment](../qualification/deepseek-v41-feasibility.md) identified a **conditional** operator diagnostic on c34: one standalone ISTA 1214 IQ1_S control, after live resource and latency admission. EXL3 2.25 is a **no-go** for the selected envelope; smaller EXL3 packs do not yet justify a separate acquisition or native work. Neither decision authorizes hardware or downloads.
 
 ## Admission before implementation
 

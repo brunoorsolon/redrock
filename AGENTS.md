@@ -1,6 +1,8 @@
 # Redrock maintenance
 
-For roadmap planning, selecting a delivery specification or deciding which host can validate a change, start at [the roadmap](docs/roadmap/README.md). Check the linked GitHub issues for the approved scope and live blockers.
+**Upstream first.** Before recommending, filing, starting or resuming work, read [the scope decision](docs/adr/0001-upstream-first.md) and [current roadmap](docs/roadmap/README.md). Find the existing implementation and its known inputs in the [upstream register](UPSTREAM.md#official-upstreams). If none fits, record the gap and stop unless the owner explicitly requests original development. A ready label or idle GPU is not a reason to revive parked work.
+
+Redrock verifies its integration and fixes demonstrated defects. Route host tuning, model selection, coding grades and recurring endurance to Kopernik. Do not make a local hardware result a condition of integration or claim runtime support from source alone.
 
 For model integration, test design, failure triage and qualification review, apply the [qualification policy](docs/qualification/README.md). Separate numerical fidelity, engine correctness, stability and model capability.
 
