@@ -114,7 +114,7 @@ std::vector<int> parse_ids(const std::string& s) {
 
 void usage() {
     std::fprintf(stderr,
-                 "strata-dsv41 (--model FILE.gguf|DIR [--engram PATH] [--engram-meta PATH] [--dspark FILE.gguf|on|off|none|auto] [--mmproj FILE.gguf] | --pack <dir>)\n"
+                 "strata-dsv41-1214 (--model FILE.gguf|DIR [--engram PATH] [--engram-meta PATH] [--dspark FILE.gguf|on|off|none|auto] [--mmproj FILE.gguf] | --pack <dir>)\n"
                  "           [--gpus 0,1,...] [--gpu-mode split|peer] [--max-context N] [--reserve-mib N]\n"
                  "           [--vram-experts F] [--cpu-threads N] [--expert-profile FILE|none] [--profile-readonly] [--ssd-cache GB] [--ssd-policy lru|lfu|lfulru] [--no-expert-cache] [--verbose]\n"
                  "           [--tp N] [--threads on|off] [--prefill-chunk N] [--dspark-gguf FILE.gguf] [--dspark-block N] [--dspark-conf F] [--experts N|auto]\n"
@@ -1071,9 +1071,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                     if (q.start < 0 || (size_t) q.start >= r.ids.size() || r.ids[(size_t) q.start] != img_tok)
                         e = "a picture's span does not start at an image token of the prompt";
             if (!e.empty()) {
-                std::printf("ERR%s %s\n", tag.c_str(), e.c_str());
-                std::printf("DONE%s 0 %zu 0.0 0.0 cancel 0 0 0 0 0\n", tag.c_str(), r.ids.size());
-                std::fflush(stdout);
+                prompt_error(stdout, tag, e, r.ids.size());
                 return false;
             }
         }
@@ -1173,9 +1171,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
         }
         if (!ok) {
             std::fprintf(stderr, "ds4: %s\n", err.c_str());
-            std::printf("ERR%s %s\n", tag.c_str(), err.c_str());
-            std::printf("DONE%s 0 %zu 0.0 0.0 cancel 0 0 0 0 0\n", tag.c_str(), r.ids.size());
-            std::fflush(stdout);
+            prompt_error(stdout, tag, err, r.ids.size());
             m.set_images({});
             m.reset();
             held.clear();
@@ -1370,9 +1366,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
         }
         if (!ok) {
             std::fprintf(stderr, "ds4: %s\n", err.c_str());
-            std::printf("ERR%s %s\n", tag.c_str(), err.c_str());
-            std::printf("DONE%s 0 %zu 0.0 0.0 cancel 0 0 0 0 0\n", tag.c_str(), r.ids.size());
-            std::fflush(stdout);
+            prompt_error(stdout, tag, err, r.ids.size());
             m.reset();
             held.clear();
             return false;
@@ -1403,7 +1397,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
             std::fflush(stdout);
             continue;
         }
-        in.stop.store(false);
         Req r;
         if (!parse_gen(line, r, geni)) {
             std::printf("ERR expected: GEN <max_new> [keys] <id,id,...> or GENI <max_new> [keys] <file> <id,id,...>\n");
@@ -2642,7 +2635,7 @@ int main(int argc, char** argv) {
             o.verbose = true;
             std::fprintf(stderr, "ds4: build %s (%s)\n", DS4_BUILD_ID, STRATA_VERSION);
         } else if (a == "--version") {
-            std::printf("strata-dsv41 %s build %s\n", STRATA_VERSION, DS4_BUILD_ID);
+            std::printf("strata-dsv41-1214 %s build %s\n", STRATA_VERSION, DS4_BUILD_ID);
             return 0;
         }
         else if (a == "--ids") ids_s = val("--ids");
@@ -2695,7 +2688,7 @@ int main(int argc, char** argv) {
     strata::ds4::Model m;
     std::string err;
     if (!m.load(o, err)) {
-        std::fprintf(stderr, "maya-ds4: %s\n", err.c_str());
+        std::fprintf(stderr, "strata-dsv41-1214: %s\n", err.c_str());
         return 1;
     }
     if (!g_suffix_cli_set) {

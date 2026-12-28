@@ -1,29 +1,41 @@
+// Exercise the real 1214 stdin reader and serial error framing without a GPU or a model.
 #include "../../third_party/strata-dsv41-1214/engine/src/dsv41/ds4_lines.hpp"
-#include <sys/wait.h>
 #include <unistd.h>
 
 int main() {
     int in[2];
-    if (pipe(in) != 0) return 1;
-    pid_t child = fork();
-    if (child < 0) return 1;
-    if (child == 0) {
-        close(in[1]);
-        if (dup2(in[0], STDIN_FILENO) < 0) return 1;
-        close(in[0]);
-        alarm(3);
-        Lines lines;
-        auto reader = lines.start();
-        std::string command;
-        bool quit = lines.next(command) && command == "QUIT";
-        reader.join();
-        return quit && lines.stop.load() && !lines.next(command) ? 0 : 1;
-    }
+    if (pipe(in) != 0 || dup2(in[0], STDIN_FILENO) < 0) return 1;
     close(in[0]);
-    constexpr char commands[] = "QUIT\r\nGEN 1 1\n";
-    bool sent = write(in[1], commands, sizeof(commands) - 1) == sizeof(commands) - 1;
-    int status = 0;
-    bool exited = waitpid(child, &status, 0) == child;
+    alarm(3);
+    Lines lines;
+    auto reader = lines.start();
+    auto send = [&](const std::string& s) {
+        if (write(in[1], s.data(), s.size()) != (ssize_t)s.size()) std::_Exit(1);
+    };
+    send("GEN 1 1\nSTOP\n");
+    {
+        std::unique_lock<std::mutex> lk(lines.mu);
+        lines.cv.wait(lk, [&] { return lines.stop.load(); });
+    }
+    std::string command;
+    if (!lines.next(command) || command != "GEN 1 1" || !lines.stop.load()) std::_Exit(2);
+    send("GEN 1 2\n");
+    if (!lines.next(command) || command != "GEN 1 2" || lines.stop.load()) std::_Exit(3);
+
+    FILE* reply = std::tmpfile();
+    if (!reply) std::_Exit(4);
+    prompt_error(reply, "", "bad prompt", 1);
+    send("GEN 1 3\n");
+    if (!lines.next(command) || command != "GEN 1 3") std::_Exit(5);
+    std::fputs("T 42\n", reply);
+    std::rewind(reply);
+    char buf[64];
+    if (!std::fgets(buf, sizeof buf, reply) || std::string(buf) != "ERR bad prompt\n" ||
+        !std::fgets(buf, sizeof buf, reply) || std::string(buf) != "T 42\n") std::_Exit(6);
+    std::fclose(reply);
+
+    send("QUIT\r\nGEN 1 4\n");
+    reader.join();  // the adapter keeps the writer open during shutdown
     close(in[1]);
-    return sent && exited && WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 0 : 1;
+    return lines.next(command) && command == "QUIT" && lines.stop.load() && !lines.next(command) ? 0 : 7;
 }

@@ -1,5 +1,5 @@
 # engine/src/dsv41/CMakeLists.txt - Cleanroom DeepSeek-V4.1-Flash-1214 engine (strata-dsv41-1214)
-# Standalone or parent-compatible (via -DSTRATA_BUILD_DSV41=ON in engine/CMakeLists.txt).
+# Standalone or parent-compatible (via -DSTRATA_BUILD_DSV41_1214=ON in Redrock).
 # 100% cleanroom: ZERO ggml, ZERO llama.cpp, ZERO MMQ, ZERO MITNC-1.0.
 
 cmake_minimum_required(VERSION 3.24)

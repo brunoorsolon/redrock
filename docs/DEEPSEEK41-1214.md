@@ -41,7 +41,7 @@ Alternatively, use the same shell variables and a [same-tree CPU adapter build](
   --host 127.0.0.1 --port 8080 --alias deepseek-v4.1-flash-1214 -- "${opts[@]}"
 ```
 
-One text request at a time. Use the packaged template, not the raw embedded Jinja or the 1017 template. The template retains 1214's effort mapping and spaced DSML tags. The wrapper does not enable drafting, vision or additional model formats as supported contracts.
+One text request at a time. Use the packaged template, not the raw embedded Jinja or the 1017 template. The template retains 1214's effort mapping and spaced DSML tags. Drafting, vision and additional model formats are outside this text contract.
 
 ## Upstream comparison
 
@@ -78,7 +78,7 @@ The [ISTA template][ista-template] (SHA-256 `903df607cc3b40f00e3385cda730c66a2b5
 
 At the pinned sources, the CPU-only standalone Strata CMake build passed `ds4_q10_test` (including synthetic direct-reader/Engram cases) and `ds4_mv_arch_test`. Maya's CPU `ds4_engram_check_test` and `ds4_packinfo_test` passed. Redrock's 1017 synthetic pack/HTTP contract and native reader regression passed. The 1214 template probe above failed as described. These checks do not establish GPU compilation or packaging of a Redrock 1214 candidate, numerical fidelity, model capability, or runtime stability. None of those claims are made here.
 
-For the integrated path run `python3 frontend/tests/dsv41_1214_contract.py /path/to/unbiased-strata` with the real adapter and a scripted child. This covers the serial interface, not real checkpoint loading. The imported reader tests and native stdin regression are CPU checks. Device inference, output fidelity, throughput and hardware suitability require separate evidence for each backend.
+For the integrated path run `python3 frontend/tests/dsv41_1214_contract.py /path/to/unbiased-strata` with the real adapter and a scripted child. This covers the serial interface, not real checkpoint loading. The CPU tests exercise direct GGUF and Engram loading on synthetic inputs, cancellation before dispatch, error framing and QUIT while stdin remains open. On the serial path ERR ends the request without a second DONE. The original 1017 fixture remains separate. Device inference, output fidelity, throughput and hardware suitability require separate evidence for each backend.
 
 [strata]: https://github.com/Niko1221/Strata/commit/464a7bde8c67caf98a65a971fa8bc9856720941c
 [strata-tag]: https://github.com/Niko1221/Strata/tree/4258c7b218e617ea20a110d298b2611aa7775db7

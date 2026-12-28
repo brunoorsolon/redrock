@@ -3,6 +3,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdlib>
+#include <cstdio>
 #include <deque>
 #include <mutex>
 #include <string>
@@ -14,6 +15,13 @@
 #include <unistd.h>
 #include <cerrno>
 #endif
+
+// The serial adapter releases the slot on ERR. A second terminal would finish the next request.
+inline void prompt_error(FILE* out, const std::string& tag, const std::string& error, size_t count) {
+    std::fprintf(out, "ERR%s %s\n", tag.c_str(), error.c_str());
+    if (!tag.empty()) std::fprintf(out, "DONE%s 0 %zu 0.0 0.0 cancel 0 0 0 0 0\n", tag.c_str(), count);
+    std::fflush(out);
+}
 
 // stdin lines on a thread, so a request can see STOP while it decodes.  read(2), not std::cin - glibc's exit()
 // flushes stdio and waits on stdin's lock, which getline holds while it waits for input (the GLM serve's pattern)
@@ -81,6 +89,8 @@ struct Lines {
                     cv.notify_all();
                     continue;
                 }
+                // Reset in wire order: STOP can arrive before the consumer dequeues GEN.
+                if (l.rfind("GEN ", 0) == 0 || l.rfind("GENI ", 0) == 0) stop.store(false);
                 if (l == "QUIT") stop.store(true), stop_all.store(true);
                 q.push_back(l);
                 cv.notify_all();
