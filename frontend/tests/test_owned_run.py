@@ -3,6 +3,7 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
+import errno
 import json
 import os
 from pathlib import Path
@@ -13,8 +14,9 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import owned_run
 from owned_run import Limits, MIB, OwnedRun, RunFailed, _identity, _signal
 
 COMMAND = [sys.executable, "-c", """
@@ -277,6 +279,31 @@ owned_run._usage = sample
                 else:
                     self.assertIsNone(result["guard_failure"])
                     self.assertEqual({p["pid"] for p in result["leaked"]}, {pair["engine"]["pid"]})
+
+    def test_teardown_esrch_requires_exit_proof(self):
+        owner = os.getpid()
+        ident = {"pid": owner + 1, "start_ticks": 101, "ppid": owner}
+        failure = ProcessLookupError(errno.ESRCH, "synthetic missing mm")
+        for exited in (True, False):
+            with self.subTest(exited=exited), patch.multiple(owned_run,
+                    _reap=Mock(side_effect=[False, True]), _scope=Mock(return_value=[ident]),
+                    _identity=Mock(return_value=(ident, "R")), _usage=Mock(side_effect=failure),
+                    _signal=Mock(return_value=True), _headroom=Mock(return_value={
+                        "available_bytes": 1 << 60, "free_bytes": 1 << 60})), \
+                    patch("owned_run.os.pidfd_open", return_value=123) as pidfd_open, \
+                    patch("owned_run.os.close") as close, \
+                    patch("owned_run.select.select", return_value=([123] if exited else [], [], [])) as poll:
+                result = owned_run._teardown(Mock(returncode=0), ident, LIMITS, True, self.path, None)
+                self.assertTrue(result["cleaned"])
+                pidfd_open.assert_called_once_with(ident["pid"])
+                close.assert_called_once_with(123)
+                poll.assert_called_once()
+                self.assertEqual(poll.call_args.args[0], [123])
+                self.assertLessEqual(poll.call_args.args[3], .01)
+                if exited:
+                    self.assertIsNone(result["guard_failure"])
+                else:
+                    self.assertIn("synthetic missing mm", result["guard_failure"])
 
     def test_scratch_guard_checks_final_snapshot_after_fast_clean_exit(self):
         run = self.run_fixture(mode="write-on-term")
