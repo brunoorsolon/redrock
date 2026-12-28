@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · Source: [#96](https://github.com/brunoorsolon/redrock/issues/96) · [Hardware and evidence rules](evidence.md)
 
-**B1–B2 investigated; B3–B4 parked.** The [CPU checkpoint](https://github.com/brunoorsolon/redrock/issues/96#issuecomment-8152963452) found an opportunity but no verified safe new restore position. Keep exact extensions and fresh fallback. Look for an upstream solution that preserves sliding-window rows, sparse state and ownership before proposing another diagnostic. Do not design a new cache by default.
+**Decision: keep stock behavior.** The [opportunity analysis](../qualification/hy4-prefix-b1.md) found shared tokens, but the [state audit](../qualification/hy4-prefix-b2.md) established no safe new restore position. B3 and B4 were retired without implementation or timing. Keep exact extensions and fresh fallback. Look for an upstream solution that preserves sliding-window rows, sparse state and ownership before proposing another diagnostic. Do not design a new cache by default.
 
 > [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
 
@@ -12,8 +12,8 @@
 
 | ID | Requires | Result |
 |---|---|---|
-| B1 | — | CPU: classify synthetic or explicitly authorized turns by rendered token prefix, first divergence, resident position and observed reuse. Estimate avoidable tokens, not wall time. |
-| B2 | B1 | Exercise the adapter and state contract on edits, shorter prompts, eviction, cancellation, opt-out where supported, and the next request. |
+| B1 | — | [CPU evidence and replay](../qualification/hy4-prefix-b1.md): rendered token prefixes, divergence, resident positions and reuse. Estimates avoidable tokens, not wall time. |
+| B2 | B1 | [CPU contract and state gate](../qualification/hy4-prefix-b2.md): no-go for restoration now; no verified safe new restore position. |
 | B3 | B2 and a material opportunity | Prove the smallest safe change on one engine, from HTTP request through token protocol and cache invalidation to fresh-equivalent output. |
 | B4 | B3 | Compare matched baseline and candidate traces on the R9700. Keep the change only if measured benefit and correctness both meet the declared gates. |
 
