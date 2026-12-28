@@ -96,6 +96,110 @@ class Guards(unittest.TestCase):
                     for worker in (m.thread, m.details, m.lease):
                         worker.join(2)
 
+    def test_planned_shutdown_drains_inflight_procfs_snapshot(self):
+        import threading
+        from soak_replay import COUNTERS
+        with tempfile.TemporaryDirectory() as st:
+            path = Path(st)/'attempt'
+            path.mkdir()
+            entered, release, armed = (threading.Event() for _ in range(3))
+            adapter = {'pid': 15, 'ppid': 14, 'start_ticks': 1}
+            engine = {'pid': 16, 'ppid': 15, 'start_ticks': 2}
+            pair = {'adapter': adapter, 'engine': engine}
+            events = []
+            device = SimpleNamespace(quick=lambda: {'vram_bytes': 0, 'gtt_bytes': 0, 'busy': 0}, clients=lambda _: {})
+            monitor = g.Monitor(path, device, 'fixture-owned.scope', lambda event, **kw: events.append(event),
+                                {'clients': {}}, time.monotonic()+10)
+            monitor.pair = pair
+            exited = False
+
+            def proc(ident):
+                entered.set()
+                if not release.wait(2):
+                    raise RuntimeError('test did not release in-flight procfs sample')
+                if exited:
+                    raise FileNotFoundError('/proc/16/io')
+                return {'identity': ident, **dict.fromkeys(COUNTERS, 0)}
+
+            def teardown():
+                nonlocal exited
+                monitor.planned_shutdown()
+                exited = True  # represents failure injection after the ownership handoff
+                armed.set()
+
+            with patch.object(g, 'pair_in', return_value=pair), patch.object(g, '_usage', side_effect=proc) as usage, \
+                    patch.object(g, 'scope_kill') as kill:
+                for worker in (monitor.thread, monitor.details, monitor.lease):
+                    worker.start()
+                # Preserve the last good witness while the next process walk is in flight.
+                while monitor.last is None:
+                    time.sleep(.005)
+                monitor.detail = dict(monitor.last)
+                shutdown = threading.Thread(target=teardown)
+                try:
+                    self.assertTrue(entered.wait(.5))
+                    shutdown.start()
+                    self.assertFalse(armed.wait(.05))
+                    self.assertFalse(exited)
+                    release.set()
+                    self.assertTrue(armed.wait(.5))
+                    time.sleep(1.05)  # next detail is teardown telemetry without procfs reads
+                    shutdown.join(.5)
+                    self.assertEqual(usage.call_count, 2)
+                    self.assertTrue(monitor.closing)
+                    self.assertNotIn('processes', monitor.detail)
+                    self.assertIn('teardown-start', events)
+                    self.assertIsNone(monitor.error)
+                    kill.assert_not_called()
+                finally:
+                    monitor.stop.set()
+                    release.set()
+                    for worker in (monitor.thread, monitor.details, monitor.lease):
+                        worker.join(2)
+
+    def test_unplanned_procfs_exit_stops_scope(self):
+        with tempfile.TemporaryDirectory() as st:
+            path = Path(st)/'attempt'
+            path.mkdir()
+            device = SimpleNamespace(quick=lambda: {'vram_bytes': 0, 'gtt_bytes': 0, 'busy': 0}, clients=lambda _: {})
+            monitor = g.Monitor(path, device, 'fixture-owned.scope', lambda *args, **kw: None,
+                                {'clients': {}}, time.monotonic()+5)
+            monitor.pair = pair = {'engine': {'pid': 16}}
+            with patch.object(g, 'pair_in', return_value=pair), patch.object(g, '_usage', side_effect=FileNotFoundError('/proc/16/io')), \
+                    patch.object(g, 'scope_kill') as kill:
+                monitor.thread.start()
+                monitor.details.start()
+                try:
+                    monitor.details.join(1)
+                    self.assertIn('FileNotFoundError', monitor.error)
+                    kill.assert_called_once_with('fixture-owned.scope')
+                finally:
+                    monitor.stop.set()
+                    monitor.thread.join(1)
+                    monitor.details.join(1)
+
+    def test_cleanup_proves_empty_scope_then_waits_for_admission_margin(self):
+        with tempfile.TemporaryDirectory() as st:
+            path = Path(st)/'attempt'
+            path.mkdir()
+            device_rows = iter([{'vram_bytes': 0, 'gtt_bytes': 0, 'busy': busy} for busy in (69, 0, 0)])
+            resources = iter({'available_bytes': ram*g.GIB, 'free_bytes': 100*g.GIB} for ram in (100, 91, 100))
+            device = SimpleNamespace(quick=lambda: next(device_rows))
+            trace = s.Trace(path/'trace.jsonl')
+            lease = SimpleNamespace(payload=lambda active: None)
+            run = s.Pair(path, 'original', device, {'vram_bytes': 0, 'gtt_bytes': 0}, trace, lease)
+            run.monitor = g.Monitor(path, device, run.unit, run.emit, run.admitted, time.monotonic()+5)
+            run.monitor.closing = True
+            with patch.object(s, 'unit_state', return_value={'ActiveState': 'inactive', 'ControlGroup': ''}), \
+                    patch.object(s, '_headroom', side_effect=resources), patch.object(g, 'scope_kill'), \
+                    patch('threading.Thread.join'):
+                run.close(injected=True)
+            trace.out.close()
+            rows = list(read_trace(trace.path))
+            self.assertEqual([r['busy'] for r in rows if r['event'] == 'cleanup-observation'], [69, 0, 0])
+            self.assertEqual(rows[-1]['sample']['available_bytes'], 100*g.GIB)
+            self.assertTrue(rows[-1]['cleaned'])
+
     def test_only_verified_prelaunch_refusal_reconciles(self):
         with tempfile.TemporaryDirectory() as st:
             path = Path(st) / '001'
@@ -239,7 +343,7 @@ class LifecycleReplay(unittest.TestCase):
                 row('cleanup', 'replacement', cleaned=True, failure=None, monitor_error=None, start_ns=at,
                     elapsed_ns=1000000, sample=host, unit=replacement_unit)
                 row('completed')
-                for change in (None, 'stream', 'process', 'terminal', 'replacement-stale-idle', 'window-stale-idle'):
+                for change in (None, 'stream', 'process', 'terminal', 'replacement-stale-idle', 'window-stale-idle', 'cleanup-busy', 'cleanup-survivor'):
                     altered = deepcopy(fixture)
                     if change == 'stream':
                         altered = [r for r in altered if not (r.get('phase') == 'replacement' and r['event'] == 'heartbeat')]
@@ -248,6 +352,12 @@ class LifecycleReplay(unittest.TestCase):
                     if change == 'terminal':
                         next(r for r in altered if r.get('phase') == 'replacement' and r['event'] == 'cleanup')['recorded_at_ns'] += 2*s.NS
                         altered[-1]['recorded_at_ns'] += 2*s.NS
+                    if change in ('cleanup-busy', 'cleanup-survivor'):
+                        cleanup = next(r for r in altered if r['event'] == 'cleanup' and r['phase'] == 'original')
+                        if change == 'cleanup-busy':
+                            cleanup['sample']['busy'] = 69
+                        else:
+                            cleanup['cleaned'] = False
                     if change and change.endswith('stale-idle'):
                         event, phase = ('replacement-baseline', 'replacement') if change.startswith('replacement') else ('window-end', 'original')
                         target = next(r for r in altered if r['event'] == event)
@@ -267,7 +377,7 @@ class LifecycleReplay(unittest.TestCase):
                         self.assertTrue(report['interval']['passed'], report)
                         self.assertEqual(report['recovery']['passed'], change is None, (change, report))
                         if change:
-                            self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup|heartbeat source|incomparable memory')
+                            self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup|heartbeat source|incomparable memory|not yet admissible|teardown failed')
 
 
 @unittest.skipUnless(os.environ.get('REDROCK_HY4_SOAK_CPU_TEST') == '1', 'requires pinned c34 CPU adapter and user cgroup')

@@ -172,6 +172,13 @@ def idle_after(sample, after):
     return after < sample['heartbeat_at_ns'] <= sample['at_ns'] and 'processes' in sample
 
 
+def at_cleanup_baseline(sample, admitted, *, admit_replacement=False):
+    if not all(sample[key] <= admitted[key] + g.TOLERANCE[key] for key in ('vram_bytes', 'gtt_bytes')):
+        return False
+    return not admit_replacement or (sample['busy'] == g.ADMISSION['busy'] and
+           sample['vram_bytes'] <= g.ADMISSION['whole_vram_bytes'] and sample['available_bytes'] >= g.ADMISSION['available_bytes'])
+
+
 class Pair:
     def __init__(self, directory, label, device, admitted, trace, lease=None):
         self.dir, self.label, self.device, self.admitted, self.trace = directory, label, device, admitted, trace
@@ -291,8 +298,11 @@ class Pair:
     def close(self, graceful=False, injected=False):
         begin = time.monotonic_ns()
         if not self.monitor.closing:
-            self.emit('teardown-start', at_ns=begin)
-            self.monitor.closing = True
+            if graceful:
+                self.monitor.planned_shutdown()
+            else:
+                self.emit('teardown-start', at_ns=begin)
+                self.monitor.closing = True
         failure = None
         known = [p['pid'] for p in (self.identity or {}).values()]
         try:
@@ -324,8 +334,7 @@ class Pair:
                 sample = {**self.device.quick(), **_headroom(self.dir), 'scratch_bytes': _scratch(self.dir.parent),
                           'at_ns': time.monotonic_ns()}
                 self.emit('cleanup-observation', **sample, empty=empty)
-                if empty and sample['vram_bytes'] <= self.admitted['vram_bytes'] + g.TOLERANCE['vram_bytes'] and \
-                        sample['gtt_bytes'] <= self.admitted['gtt_bytes'] + g.TOLERANCE['gtt_bytes']:
+                if empty and at_cleanup_baseline(sample, self.admitted, admit_replacement=injected):
                     break
                 time.sleep(.1)
             else:
@@ -433,9 +442,8 @@ def run(directory, expected, lease):
         trace.sync()
         need(verdict['interval']['passed'], f'original verdict rejected: {verdict["interval"]}')
         stage = 'injection'
-        pair.check()
-        pair.emit('teardown-start', at_ns=time.monotonic_ns())
-        pair.monitor.closing = True
+        pair.owned()
+        pair.monitor.planned_shutdown()
         fault = fail_engine(pair)
         trace.emit('injection', **fault)
         stage = 'original-cleanup'
@@ -776,8 +784,8 @@ def replay(path, *, sealed=False):
                      and 0 <= row['elapsed_ns'] <= g.TIMES['teardown_seconds']*NS,
                      'scoped teardown failed')
                 g.guard(row['sample'])
-                need(all(row['sample'][key] <= admits[phase]['sample'][key] + g.TOLERANCE[key]
-                         for key in ('vram_bytes', 'gtt_bytes')), 'device memory did not return to baseline')
+                need(at_cleanup_baseline(row['sample'], admits[phase]['sample'], admit_replacement=phase == 'original'),
+                     'device memory did not return to baseline or replacement is not yet admissible')
                 cleanups[phase] = row
                 if phase == 'original':
                     need(fault and row['start_ns'] >= fault and received - fault <= 2*g.TIMES['teardown_seconds']*NS,
@@ -900,6 +908,14 @@ def reconcile_watchdog(path, rows):
     need(not report['interval']['passed'] and not report['recovery']['passed'], 'unexpected successful first verdict')
 
 
+def prior_cleanup_confirmed(path, launched, cleaned):
+    controller = unit_state(f'redrock111-{path.name}-controller.service')
+    return ((path / 'replay.json').is_file() and launched == cleaned and
+            controller['ActiveState'] in ('inactive', 'failed') and not controller['ControlGroup'] and
+            all(state['ActiveState'] in ('inactive', 'failed') and not state['ControlGroup']
+                for state in map(unit_state, launched)))
+
+
 def submit(expected):
     need(expected == shared.digest(frozen()), 'reviewed digest does not match local plan')
     g.ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -917,9 +933,7 @@ def submit(expected):
                 continue
             launched = {r['unit'] for r in rows if r['event'] == 'launch'}
             cleaned = {r['unit'] for r in rows if r['event'] == 'cleanup' and r['cleaned'] and not r['failure']}
-            need((path / 'replay.json').is_file() and launched == cleaned and all(
-                 g.systemctl('show', u, '-p', 'ActiveState', '--value', check=False).stdout.strip() in ('inactive', 'failed')
-                 for u in launched), f'prior attempt has no reconciled cleanup: {path}')
+            need(prior_cleanup_confirmed(path, launched, cleaned), f'prior attempt has no reconciled cleanup: {path}')
         need(_scratch(g.ROOT) + PLAN['scratch_attempt_reserve_bytes'] <= g.CAP['scratch_bytes'],
              'cumulative scratch has no room for one more owned attempt')
         d = g.ROOT / f'{len(prior)+1:03d}'

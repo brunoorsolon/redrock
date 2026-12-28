@@ -276,6 +276,7 @@ class Monitor:
         self.group = self.pair = self.error = self.last = self.detail = None
         self.closing = False
         self.failure_lock = threading.Lock()
+        self.detail_lock = threading.Lock()
 
     def trip(self, reason):
         with self.failure_lock:
@@ -336,32 +337,43 @@ class Monitor:
         clients = self.admitted['clients']
         try:
             while not self.stop.is_set() and not self.error:
-                heartbeat = self.last
-                begin = time.monotonic_ns()
-                if heartbeat is None:
-                    self.stop.wait(.01)
-                    continue
-                group, pair = self.group, self.pair
-                pids = group_pids(group) if group is not None else []
-                active = self.device.clients(pids)
-                new = active.keys() - clients.keys()
-                changed = [key for key, counters in active.items() if key in clients and counters != clients[key]]
-                # No target desktop rendering on c34; static monitor handles are acceptable.
-                need(not new and not changed, f'foreign R9700 activity: new={sorted(new)}, changed={changed}')
-                detail = {**heartbeat, 'at_ns': begin, 'heartbeat_at_ns': heartbeat['at_ns'],
-                          'scratch_bytes': _scratch(self.path.parent), 'clients': active, 'pids': pids}
-                if pair and not self.closing:
-                    need(pair_in(pids, {'adapter': ADAPTER, 'engine': ENGINE}) == pair, 'owned pair changed')
-                    detail['processes'] = [_usage(ident) for ident in pair.values()]
-                done = time.monotonic_ns()
-                need(done - begin <= TIMES['detail_gap_seconds']*1e9, 'detailed telemetry collection gap')
-                if not self.stop.is_set() and not self.error:
-                    guard(detail)
-                    self.emit('detail', **detail, collected_ns=done)
-                    self.detail = detail
+                with self.detail_lock:
+                    heartbeat = self.last
+                    begin = time.monotonic_ns()
+                    if heartbeat is None:
+                        self.stop.wait(.01)
+                        continue
+                    group, pair = self.group, self.pair
+                    pids = group_pids(group) if group is not None else []
+                    active = self.device.clients(pids)
+                    new = active.keys() - clients.keys()
+                    changed = [key for key, counters in active.items() if key in clients and counters != clients[key]]
+                    # No target desktop rendering on c34; static monitor handles are acceptable.
+                    need(not new and not changed, f'foreign R9700 activity: new={sorted(new)}, changed={changed}')
+                    detail = {**heartbeat, 'at_ns': begin, 'heartbeat_at_ns': heartbeat['at_ns'],
+                              'scratch_bytes': _scratch(self.path.parent), 'clients': active, 'pids': pids}
+                    if pair and not self.closing:
+                        need(pair_in(pids, {'adapter': ADAPTER, 'engine': ENGINE}) == pair, 'owned pair changed')
+                        detail['processes'] = [_usage(ident) for ident in pair.values()]
+                    done = time.monotonic_ns()
+                    need(done - begin <= TIMES['detail_gap_seconds']*1e9, 'detailed telemetry collection gap')
+                    if not self.stop.is_set() and not self.error:
+                        guard(detail)
+                        self.emit('detail', **detail, collected_ns=done)
+                        self.detail = detail
                 self.stop.wait(max(0, TIMES['detail_seconds'] - (time.monotonic_ns()-begin)/1e9))
         except Exception as error:
             self.trip(f'{type(error).__name__}: {error}')
+
+    def planned_shutdown(self):
+        # Do not let a process-disappearance race invalidate a detail sample already in flight.
+        need(self.detail_lock.acquire(timeout=TIMES['detail_gap_seconds']), 'planned shutdown could not drain detail sampling')
+        try:
+            self.check()
+            self.emit('teardown-start', at_ns=time.monotonic_ns())
+            self.closing = True
+        finally:
+            self.detail_lock.release()
 
     def check(self):
         need(not self.error and self.thread.is_alive() and self.details.is_alive(), self.error or 'monitor no longer running')
