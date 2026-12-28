@@ -8,7 +8,7 @@
 
 | ID | Requires | Result |
 |---|---|---|
-| B1 | — | CPU: classify synthetic or explicitly authorized turns by rendered token prefix, first divergence, resident position and observed reuse. Estimate avoidable tokens, not wall time. |
+| B1 | — | [CPU evidence and replay](../qualification/hy4-prefix-b1.md): rendered token prefixes, divergence, resident positions and reuse. Estimates avoidable tokens, not wall time. |
 | B2 | B1 | Exercise the adapter and state contract on edits, shorter prompts, eviction, cancellation, opt-out where supported, and the next request. |
 | B3 | B2 and a material opportunity | Prove the smallest safe change on one engine, from HTTP request through token protocol and cache invalidation to fresh-equivalent output. |
 | B4 | B3 | Compare matched baseline and candidate traces on the R9700. Keep the change only if measured benefit and correctness both meet the declared gates. |
