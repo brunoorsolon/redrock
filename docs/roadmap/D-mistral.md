@@ -1,8 +1,12 @@
 # D · Mistral 5 Nano: is the standalone control enough?
 
-[Roadmap](README.md) · Follow-up proposal [#98](https://github.com/brunoorsolon/redrock/issues/98) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Source: [#98](https://github.com/brunoorsolon/redrock/issues/98) · [Hardware and evidence rules](evidence.md)
 
-Start with [#88](https://github.com/brunoorsolon/redrock/issues/88) after the active model campaign. That exploration covers feasibility and a recommendation, **not** a port. A comparative coding study is a follow-up only if the baseline is useful. Schedule one live model campaign at a time.
+**Standalone path available; Redrock comparison parked.** [#88](https://github.com/brunoorsolon/redrock/issues/88#issuecomment-8122061454) demonstrated useful retrieval at 196,608, not a coding grade. Route #98’s comparative study to Kopernik if the operator wants it. Reconsider a Redrock integration only for a distinct, reusable upstream path.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
+
+The exploration and comparative study were separate decisions. Neither authorized a port.
 
 ## Inputs to verify
 

@@ -1,6 +1,10 @@
 # C · Hy4.1 Flash: evaluate before porting
 
-[Roadmap](README.md) · Proposal [#97](https://github.com/brunoorsolon/redrock/issues/97) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Source: [#97](https://github.com/brunoorsolon/redrock/issues/97) · [Hardware and evidence rules](evidence.md)
+
+**Decision delivered in [#139](https://github.com/brunoorsolon/redrock/pull/139).** The [standalone control](../qualification/hy41-decision.md) earned 100/100 at the scored floor but crashed at 196,608. Neither is evidence about native Redrock. Keep the existing Hy4 path. Revisit Hy4.1 only with a compatible upstream implementation and licensed text weights plus linked Engram; do not commission a converter by default.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
 
 **Decision:** retain Hy4, recommend a separate llama.cpp control, or justify adapting a retained native engine. The [Hy4 baseline](../qualification/hy4-http.md) stands; its optional hard jobs are not a prerequisite.
 

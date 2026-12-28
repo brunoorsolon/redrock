@@ -68,6 +68,7 @@ void verify_poly_options_abi(const PolyOptionsAbiLayout&, const char*) {}
 template void verify_poly_options_abi<sizeof(Options), kPolyEngineAbiRev>(const PolyOptionsAbiLayout&, const char*);
 
 int64_t Engine::meta_u(const char*, int64_t fallback) const { return fallback; }
+bool Engine::is_qwen4() const { return false; }
 const Stats& Engine::stats() const { static const Stats none; return none; }
 int64_t Engine::vram_free_mib() const { return 0; }
 bool Engine::mind_vram() { return false; }

@@ -1,41 +1,43 @@
 # Redrock roadmap
 
-Start with the decision you need to make, then choose a host that can actually establish the result. These are **proposed work packages**, not support claims or permission to run models. [Qualification policy](../qualification/README.md) · [What is qualified today](../qualification/r9700-coding.md) · [Hardware and evidence rules](evidence.md) · [Open issues](https://github.com/brunoorsolon/redrock/issues)
-
-## Specifications
-
-The letters are stable references within the roadmap. Numbers such as C1 identify proposed slices, not GitHub tickets. Existing issues retain their scope, parents and blockers.
-
-| Priority | Specification | First decision | Tracker |
-|---|---|---|---|
-| 1 | [C · Hy4.1 Flash](C-hy41.md) | Can an existing loader, format and runtime support the new checkpoint? | [#97](https://github.com/brunoorsolon/redrock/issues/97) · control before native work |
-| 2 | [B · Hy4 shared-prefix reuse](B-prefix.md) | Do edited prompts waste enough prefill to justify a safe state restore? | [#96](https://github.com/brunoorsolon/redrock/issues/96) · [#82](https://github.com/brunoorsolon/redrock/issues/82) covered Qwen4 only |
-| 3 | [A · Continuous reliability](A-reliability.md) | Can one process remain correct and bounded through repeated use? | [#95](https://github.com/brunoorsolon/redrock/issues/95) · endurance, not a coding grade |
-| Parallel | [E · Qwen4 and NVIDIA references](E-qwen4.md) | Can we rely on the CUDA reference, and which storage and cache controls work? | [#87](https://github.com/brunoorsolon/redrock/issues/87) → [#65](https://github.com/brunoorsolon/redrock/issues/65); [#57](https://github.com/brunoorsolon/redrock/issues/57) storage; [#99](https://github.com/brunoorsolon/redrock/issues/99) cache |
-| 4 | [D · Mistral 5 Nano](D-mistral.md) | Is a separate llama.cpp configuration useful enough? | [#88](https://github.com/brunoorsolon/redrock/issues/88) exploration → [#98](https://github.com/brunoorsolon/redrock/issues/98) comparison |
-| 5 | [F · DeepSeek V4.1](F-deepseek.md) | Can either route fit at useful latency? | [#9 GGUF](https://github.com/brunoorsolon/redrock/issues/9) and [#10 EXL3](https://github.com/brunoorsolon/redrock/issues/10) are independent |
-| 6 | [G · Concurrent serving](G-concurrency.md) | Can two clients share an engine without sharing state? | [#11](https://github.com/brunoorsolon/redrock/issues/11), critical |
-
-**Choosing a source for delivery:** #95–#99 are proposals for review. #98 is conditional on #88. #99 covers E3 only. For F choose either #9 or #10; for G use #11. Those existing issues already define the work. Check the [delivery requirements](#how-to-use-the-tracker) before invoking a workflow.
+**Integrate existing upstream capabilities. Fix demonstrated defects. Leave machine and model evaluation to Kopernik.** [Accepted scope](../adr/0001-upstream-first.md) · [Official upstreams](../../UPSTREAM.md#official-upstreams) · [Evidence terms](../../CONTEXT.md) · [Tracker](https://github.com/brunoorsolon/redrock/issues)
 
 ## Choose the next assignment
 
-| Available resource | First choice | Then |
+1. **Start with the gaps below, not the available GPU.** First compare the retained DeepSeek V4 and V4.1 paths with the actual upstream entry points and supported files. Check the five feeds only where relevant. Identify what is already selectable, what is merely disabled and what is missing. This is a source comparison, not a download, port or benchmark.
+2. **Recommend the smallest useful change.** For a specific capability, cite the upstream revision, known working format, companion files, backend, license, local entry point, missing link and proposed verification. Prefer packaging an existing implementation over adapting a different quantization. If none fits, record the gap and a concrete reason to revisit it. Stop there.
+3. **Maintain the supported paths.** Prioritize reproducible engine defects, build and protocol compatibility and upstream fixes over new features. Keep the affected checks and [release requirements](../../RELEASING.md). Use [hardware admission](evidence.md) only for an explicitly authorized claim that needs a device.
+
+## Capability inventory
+
+This is the starting inventory, not a claim about the latest upstream heads. The [builder](../../tools/redrock.py) defines selectable engines; an inherited setup guide does not. Update a row when an integration or its evidence changes.
+
+| Capability | Redrock path | Evidence and remaining boundary |
 |---|---|---|
-| CPU only | C1 compatibility and B1 trace analysis can proceed independently | A1–A2 recovery harness, E2 evidence audit or F1/F3 budgets |
-| RTX 3080 host, CPU only | Prepare E1 and reproduce scorecards from pinned inputs | Offline builds and deterministic adapter and isolation tests |
-| [Idle RTX 3080](evidence.md#desktop-gpu-and-disk-admission) | E1 on the original z20 host: verify memory, rebuild references and repeat the engine comparison | A3 Qwen4 soak, local E2/E3 comparisons or capable CUDA backend tests |
-| Short R9700 window | A4 after A2 if a full uninterrupted interval plus setup and cleanup fits; otherwise a matched E2 storage test | B3–B4 if the reuse gate passes |
-| Long R9700 window | C2–C3 after C1 proves feasibility | C4–C5 if justified, otherwise finish the decision before starting D |
-| Attended RTX A3000 | E4 after #87 closes and measured source pins are reconciled | Report the actual occupied maximum on that device |
+| Qwen3.8 Flash-Next | Integrated: `strata` | [Accepted 1.0.0 baseline](../../releases/1.0.0.md), exact R9700 configuration only. |
+| Qwen4 | Integrated: `strata-poly-qwen4` | [HIP](../qualification/qwen4-http.md) and [CUDA](../qualification/qwen4-rtx3080.md) runtime records. Distinguish original and corrected cache builds. |
+| Inkling 2 Mini | Integrated: `strata-ik2` | [R9700 text path](../INKLING_MINI_HIP.md). No inference about other backends or modalities. |
+| Hy4 Flash | Integrated: `strata-hy4` | [R9700 SQ-64 and linked Engram-Q8](../qualification/hy4-http.md). Not Hy4.1. |
+| DeepSeek V4 Flash | Integrated architecture: `strata-poly` | [Inherited GGUF evidence](../DEEPSEEK.md) and [dispatch](../../src/poly/engine.cpp). No Redrock R9700 run established here. |
+| DeepSeek V4.1 Flash | Retained: [`strata-dsv41`](../DEEPSEEK41.md), disabled in the builder | Historical 1017 support is not compatibility with 1214 or every EXL3 layout. Check existing readers before proposing changes. |
+| Hy4.1 Flash and Mistral 5 Nano | Separate llama.cpp paths, not integrated Redrock engines | [Hy4.1 decision](../qualification/hy41-decision.md) and [Mistral exploration](https://github.com/brunoorsolon/redrock/issues/88#issuecomment-8122061454). Use the existing runtime unless a distinct upstream integration is justified. |
+
+## Specifications
+
+The linked A–G plans preserve all 30 original work items and their evidence. **The dispositions here supersede their scheduling instructions.** They do not reopen completed work, transfer tickets, waive acceptance criteria or authorize closing a partially delivered spec.
+
+| Track | Decision now | Next action or stop condition |
+|---|---|---|
+| [A · Reliability](A-reliability.md) · [#95](https://github.com/brunoorsolon/redrock/issues/95) | Preserve [#146](https://github.com/brunoorsolon/redrock/pull/146), including the failed Hy4 recovery criterion. | Retain targeted regressions. Future routine endurance belongs in Kopernik. |
+| [B · Hy4 prefix reuse](B-prefix.md) · [#96](https://github.com/brunoorsolon/redrock/issues/96) | Keep the [B1–B2 evidence](https://github.com/brunoorsolon/redrock/issues/96#issuecomment-8152963452). No new restore position proved safe. | Park B3–B4. Revisit for an upstream solution with state ownership and fallback evidence, not a speculative algorithm. |
+| [C · Hy4.1](C-hy41.md) · [#97](https://github.com/brunoorsolon/redrock/issues/97) | Decision delivered in [#139](https://github.com/brunoorsolon/redrock/pull/139). Standalone control only. | Native path stopped. Reconsider when upstream provides a compatible licensed loader and inputs. |
+| [D · Mistral](D-mistral.md) · [#98](https://github.com/brunoorsolon/redrock/issues/98) | [#88](https://github.com/brunoorsolon/redrock/issues/88) established standalone feasibility. Park the Redrock comparison campaign. | Operator may compare models through Kopernik. No native port implied. |
+| [E · Qwen4](E-qwen4.md) · [#99](https://github.com/brunoorsolon/redrock/issues/99) | Keep the CUDA evidence and failed append-equivalence verdict. | [#110](https://github.com/brunoorsolon/redrock/issues/110) remains a targeted HIP check if separately authorized. No new grades or open-ended parity research. Route storage tuning and workstation qualification to Kopernik. |
+| [F · DeepSeek](F-deepseek.md) · [#9](https://github.com/brunoorsolon/redrock/issues/9), [#10](https://github.com/brunoorsolon/redrock/issues/10) | Keep the [host feasibility estimates](../qualification/deepseek-v41-feasibility.md) separate from software support. | Inventory GGUF and EXL3 independently. No acquisition, original kernel work or operator trial by default. |
+| [G · Concurrency](G-concurrency.md) · [#11](https://github.com/brunoorsolon/redrock/issues/11) | Keep serial defaults. | Check upstream admission, real overlap and isolation first. No scheduling redesign without a separate decision. |
 
 ## How to use the tracker
 
-1. Read the selected specification, its linked issues and their live dependencies. Verify that prerequisite evidence is reachable on the intended target. A ready label alone does not clear an open blocker.
-2. For a new campaign, agree on the scope and review its ticket breakdown before publishing work as ready. Reuse an existing ticket instead of creating a second owner for the same result. Record the approved breakdown and dependencies on the tracker.
-3. Where the managed workflow is installed, `/deliver <spec-number>` takes **one approved, decomposed GitHub specification**. Use its issue number, not a letter, a slice ID, this index, a pull request or an individual task. A numbered proposal is not yet a delivery mission. Follow [the tracker contract](../agents/issue-management.md) and obtain separate hardware and artifact authorization.
-4. Keep execution state on the issues: outcome, exact build and inputs, device, linked evidence, outstanding blocker and next action. Update this index when a decision or dependency changes, not for individual test attempts. Publish reproducible summaries rather than local logs or private handoffs.
+Use existing issues and check live dependencies before starting. A ready label, an older breakdown or a historical host plan does not override the scope decision. For parked work, record a relevant upstream change or an explicit owner exception before resuming. Preserve branch-only evidence as such until promoted. Do not equate an open issue with missing implementation.
 
-## Baseline and outstanding work
-
-[PR #94](https://github.com/brunoorsolon/redrock/pull/94) completed the remaining [#21](https://github.com/brunoorsolon/redrock/issues/21) implementation. The recorded R9700 setups met the 96K coding minimum: Qwen4 94.7 and Hy4 90.0. Preserve those results. The eleven deferred Hy4 hard and open-ended jobs are optional quality work, not the next stability test. [#90](https://github.com/brunoorsolon/redrock/pull/90) changed Qwen4 cache handling after those measurements. [#54](https://github.com/brunoorsolon/redrock/issues/54) remains the source for the Qwen4 storage and A3000 work.
+Where installed, `/deliver <spec-number>` takes one approved, decomposed specification. Follow the [tracker contract](../agents/issue-management.md); reconcile scope changes before claiming delivery. Preserve [prior results](../qualification/r9700-coding.md) and distinguish [technical verification from operator qualification](../qualification/README.md).

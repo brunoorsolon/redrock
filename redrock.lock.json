@@ -32,6 +32,11 @@
         "path": "third_party/polystrata-qwen4/cmake/strata_gpu_engine.cmake",
         "issue": 62,
         "scope": "Skip the HIP tuning programs whose source is outside the imported directory; see UPSTREAM.md"
+      },
+      {
+        "path": "third_party/polystrata-qwen4/src/poly",
+        "issue": 108,
+        "scope": "Prefer a periodic checkpoint over an incidental off-grid Qwen4 prompt-end rewind; see UPSTREAM.md"
       }
     ]
   },
@@ -69,6 +74,18 @@
     "tag": "b13520",
     "commit": "37ef73b56d010c3ea5de411e6bd9b02542ca9cb9",
     "tree": "672cae779ff37e06d999bb2799e8964da8c4e165"
+  },
+  "strata": {
+    "url": "https://github.com/Niko1221/Strata",
+    "ref": "refs/heads/main"
+  },
+  "polystrata": {
+    "url": "https://github.com/simplexai-labs/PolyStrata",
+    "ref": "refs/heads/main"
+  },
+  "project_maya": {
+    "url": "https://github.com/mw00/project-maya",
+    "ref": "refs/heads/main"
   },
   "rdna4_comparison": {
     "url": "https://github.com/vectorweft/strata-rdna4",

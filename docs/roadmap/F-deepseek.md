@@ -2,7 +2,11 @@
 
 [Roadmap](README.md) · [Hardware and evidence rules](evidence.md)
 
-Keep [#9 GGUF](https://github.com/brunoorsolon/redrock/issues/9) and [#10 EXL3](https://github.com/brunoorsolon/redrock/issues/10) independent. Investigate GGUF first because its historical footprint is lower, not because EXL3 depends on it. Neither estimate authorizes a download.
+**Integration inventory first.** Trace [V4 dispatch](../../src/poly/engine.cpp) separately from the retained [V4.1 engine](../DEEPSEEK41.md). Compare upstream-known working files, loaders, companion handling, backends, packaging and adapter support before selecting any new quantization. Record GGUF and EXL3 gaps independently. A c34 memory estimate neither enables nor disqualifies a reader. Host tests belong in Kopernik; no download or original port is on the Redrock queue.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
+
+Keep [#9 GGUF](https://github.com/brunoorsolon/redrock/issues/9) and [#10 EXL3](https://github.com/brunoorsolon/redrock/issues/10) independent. The [CPU feasibility assessment](../qualification/deepseek-v41-feasibility.md) identified a **conditional** operator diagnostic on c34: one standalone ISTA 1214 IQ1_S control, after live resource and latency admission. EXL3 2.25 is a **no-go** for the selected envelope; smaller EXL3 packs do not yet justify a separate acquisition or native work. Neither decision authorizes hardware or downloads.
 
 ## Admission before implementation
 
@@ -14,10 +18,10 @@ For each candidate record source revision, license, model, companions, tokenizer
 
 | ID | Requires | Result |
 |---|---|---|
-| F1 | — | CPU: refresh #9 distributions, match one exact GGUF layout to actual retained readers and decide feasibility. |
-| F2 | Safe F1 and approved inputs | R9700: exact GGUF → preparation → packaged isolated candidate → useful streamed answer, tool result and recovery. Report evidence of support or a bounded failure. |
-| F3 | — | CPU: refresh #10’s bitrate, routing, decoder compatibility, mixed addressing, per-expert offsets and resource budget separately. |
-| F4 | Safe F3 and approved inputs | R9700: verify portable decode and fallback first. Compare portable and accelerated grouped-expert prefill, then test the real headless service. |
+| F1 | — | [CPU evidence](../qualification/deepseek-v41-feasibility.md#9--gguf): prefer standalone llama.cpp over adapting the retained GGUF reader before a benefit is measured. |
+| F2 | Live admission, frozen usability limits and owner-approved acquisition/run | R9700: bounded standalone no-draft diagnostic at the coding floor, then a packaged native candidate only if the result justifies it. |
+| F3 | — | [CPU evidence](../qualification/deepseek-v41-feasibility.md#10--exl3): 2.25 bpw misses the resident envelope; smaller releases still have layout, streaming and performance gates. |
+| F4 | New feasibility evidence and owner-approved inputs | Deferred. If reopened, verify portable decode and fallback before a matched grouped-prefill comparison and headless proof. |
 
 ## Acceptance and stops
 
