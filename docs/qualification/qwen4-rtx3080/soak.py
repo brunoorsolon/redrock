@@ -682,7 +682,10 @@ class Job:
         deadline = time.monotonic() + e.STARTUP
         while time.monotonic() < deadline:
             self.check()
-            e.need(proc.poll() is None, 'adapter exited before HTTP readiness')
+            if proc.poll() is not None:
+                if self.phase == 'restart' and self.plan.get('workload') == ce.WORKLOAD:
+                    raise Stop('restart-process-exit')
+                raise ValueError('adapter exited before HTTP readiness')
             children = Path(f'/proc/{proc.pid}/task/{proc.pid}/children').read_text().split()
             if len(children) == 1:
                 pair = {'adapter': pidexe(proc.pid), 'engine': pidexe(int(children[0]))}
@@ -733,6 +736,8 @@ class Job:
                 result = self.http(spec['path'], body, spec['mode'], timeout=w.deadline(spec['mode']))
             except Exception as error:
                 self.emit('http-error', spec=spec, detail=str(error))
+                if self.phase == 'cache-preflight' and isinstance(error, ValueError) and not isinstance(error, Stop):
+                    raise ce.PreflightMismatch(str(error)) from error
                 raise
             no_dispatch = spec['mode'] in ('prepare', 'refusal')
             deadline = time.monotonic() + (.1 if no_dispatch else e.CLEAN)
@@ -905,10 +910,12 @@ def run_job(job):
         reason = (str(error) if isinstance(error, Stop) else
                   'stopped' if (job.path / 'stop').exists() else 'workload-or-admission')
         with job.lock:
-            refused = job.phase in ('quiet', 'verify') and not opening and job.proc is None
+            observed_phase = job.phase
+            refused = observed_phase in ('quiet', 'verify') and not opening and job.proc is None
             if not job.error and not refused:
                 job.abort_payload()
-            job.emit('failure', reason=reason, detail=str(error))
+            detail = str(error.__cause__) if reason == ce.PREFLIGHT_MISMATCH else str(error)
+            job.emit('failure', reason=reason, detail=detail, observed_phase=observed_phase)
         if refused:
             with job.lock:
                 clean = not job.incomplete and not job.scope_pids() if verify_first else True
@@ -945,7 +952,10 @@ def run_endurance(job, baseline, checkpoints):
     corrected = job.plan.get('workload') == ce.WORKLOAD
     if corrected:
         entered = job.stage('cache-preflight')
-        job.workload(ce.challenge(job.plan['historical']))
+        try:
+            job.workload(ce.challenge(job.plan['historical']))
+        except ce.PreflightMismatch as error:
+            raise Stop(ce.PREFLIGHT_MISMATCH) from error
         job.witness(entered)
     job.stage('warmup')
     warmup = time.monotonic_ns()

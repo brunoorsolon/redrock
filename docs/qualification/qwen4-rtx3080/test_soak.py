@@ -13,7 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import soak
 import soak_evidence as e
@@ -309,6 +309,55 @@ class TestSoak(unittest.TestCase):
                 self.assertIsNone(verdicts['model_capability']['grade'])
         fake = dict(workload='diagnostic-002', trusted=True, window='passed', restart='passed', final_binary_cache='passed')
         self.assertEqual(e.ce.verdicts(fake)['operational_stability']['status'], 'incomplete')
+
+    def test_cache_preflight_mismatch_blocks_retry_even_after_clean_closure(self):
+        for error, reason in ((e.ce.PreflightMismatch('wrong reuse'), e.ce.PREFLIGHT_MISMATCH),
+                              (soak.Stop('contended'), 'contended')):
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as name:
+                path = Path(name)/'011'
+                path.mkdir()
+                fx = Fixture(path)
+                job = Mock(plan={'workload': e.ce.WORKLOAD, 'historical': {}},
+                           workload=Mock(side_effect=error))
+                with self.assertRaisesRegex(soak.Stop, reason):
+                    soak.run_endurance(job, None, [])
+                job.stage.assert_called_once_with('cache-preflight')
+                start_ref = fx.emit('reservation', attempt=path.name, plan=w.digest(fx.plan), boot='cpu-only')
+                started = fx.emit('start', boot='cpu-only')
+                fx.stage('opening')
+                fx.emit('payload', role='ram_command')
+                fx.emit('ram', command=fx.plan['ram_command'], output=RAM_OK, returncode=0)
+                fx.stage('launch')
+                fx.ready(100, 'soak.log')
+                fx.stage('cache-preflight')
+                fx.emit('failure', reason=reason, detail=str(error))
+                fx.stage('abort')
+                fx.cleanup()
+                fx.stage('closing')
+                fx.emit('payload', role='ram_command', cleanup_ns=fx.cleanup_ns)
+                fx.emit('ram', command=fx.plan['ram_command'], output=RAM_OK, returncode=0)
+                # A later guard can override the end reason, not the earlier observed failure.
+                fx.emit('end', started_ns=started, reservation_ns=start_ref, clean=True,
+                        failure='contended', logs=e.log_digests(path))
+                e.atomic(path/'receipt.json', {'hash': fx.trace.tail, 'seq': fx.trace.index-1})
+                if reason == e.ce.PREFLIGHT_MISMATCH:
+                    with self.assertRaisesRegex(ValueError, 'confirmed cache preflight mismatch'):
+                        e.account(path, require_failure=True)
+                else:
+                    self.assertGreater(e.account(path, require_failure=True), 0)
+
+    def test_operational_failure_is_distinct_from_missing_evidence(self):
+        report = {'workload': e.ce.WORKLOAD, 'trusted': False, 'window': 'passed', 'restart': 'passed',
+                  'final_binary_cache': 'passed', 'model_quality': {'early': {'format': {'fresh': {'pass': 1}}}}}
+        verdicts = e.ce.verdicts(report)
+        self.assertEqual(verdicts['operational_stability']['status'], 'incomplete')
+        self.assertEqual(verdicts['model_capability']['evidence'], 'untrusted (partial or missing)')
+        self.assertEqual(verdicts['engine_protocol_cache']['status'], 'unproven')
+        for field, reason in (('vram_events', 'vram-limit'), ('failure_events', 'memory'),
+                              ('failure_events', 'phase-stall'), ('failure_events', 'restart-process-exit')):
+            row = e.ce.verdicts(dict(report, evidence_sealed=True, **{field: [{'reason': reason}]}))['operational_stability']
+            self.assertEqual((row['status'], row['observed_failures'], row['evidence']),
+                             ('observed failure', [reason], 'untrusted (sealed)'))
 
     def test_corrected_wrong_target_and_unbound(self):
         with patch.multiple(e.ce, SOURCE='', ENGINE_PR='', SHA=''), patch.object(soak, 'cuda_nodes') as cuda:

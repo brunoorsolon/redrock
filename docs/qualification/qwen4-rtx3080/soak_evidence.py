@@ -302,6 +302,7 @@ def account(directory, *, diagnostic_retry=False, require_failure=False):
     need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name, 'wrong reservation')
     tail = reserve
     started = pending_ram = opening = closing = cleanup = latest = None
+    preflight_mismatch = False
     logs = set()
     plan_path = directory / 'plan.json'
     plan = read_json(plan_path.read_bytes()) if plan_path.exists() else None
@@ -337,6 +338,8 @@ def account(directory, *, diagnostic_retry=False, require_failure=False):
             else:
                 closing = row['ns']
             pending_ram = None
+        elif event == 'failure' and row.get('reason') == ce.PREFLIGHT_MISMATCH:
+            preflight_mismatch = True
         elif event == 'cleanup':
             need(opening and not pending_ram and not closing and row['server_payload'] == latest
                  and row['ns'] > (latest or opening) and row['owned_left'] == row['device_owned_left'] == [],
@@ -350,6 +353,8 @@ def account(directory, *, diagnostic_retry=False, require_failure=False):
     need(tail['clean'] is True
          and not pending_ram and (not opening or (cleanup and closing)),
          'cleanup/time/integrity accounting not established')
+    need(not preflight_mismatch and tail['failure'] != ce.PREFLIGHT_MISMATCH,
+         'confirmed cache preflight mismatch; no automatic retry')
     need(tail['failure'] in RECOVERABLE or tail['failure'] == 'workload-or-admission' and closing
          or tail['failure'] is None and closing or (started is None and tail['failure'] == 'refused'),
          'previous attempt is not automatically retryable')
@@ -514,6 +519,7 @@ def replay(directory):
             pass  # corrupted or unsealed traces do not supply separate status evidence
     if ce.slot(directory.name):
         report['verdicts'] = ce.verdicts(report)
+        report['observation_evidence'] = report['verdicts']['operational_stability']['evidence']
     return report
 
 
@@ -534,7 +540,8 @@ def failed_batch(directory):
     validate_plan(plan)
     trace = iter(rows(directory / 'trace.jsonl'))
     reserve = next(trace)
-    need(reserve['event'] == 'reservation' and reserve['plan'] == digest(plan), 'foreign reservation')
+    need(reserve['event'] == 'reservation' and reserve['attempt'] == directory.name
+         and reserve['plan'] == digest(plan), 'foreign reservation')
     checks, failures, vram_events, post_activity = {}, [], [], []
     phase = None
     teardown = None

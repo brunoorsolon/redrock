@@ -15,8 +15,9 @@ SOURCE_CHECKOUT = BUILD/'src'
 SCRATCH = (BUILD, Path('/tmp/redrock-deliver-95.R4d4fs'), *map(Path, (
     '/var/tmp/redrock-108-correction.P169VD', '/var/tmp/redrock-108-guard.io53WL',
     '/var/tmp/redrock-108-engine-pr.on1fSC', '/var/tmp/redrock-108-engine-build.Xa87wR',
-    '/var/tmp/redrock-95-review-worktrees.iTBruF',
+    '/var/tmp/redrock-95-review-worktrees.iTBruF', '/var/tmp/redrock-108-review-136.ldUZXk',
 )))
+PREFLIGHT_MISMATCH = 'cache-preflight-mismatch'
 FIRST_SLOT = 11
 LAST_SLOT = 13
 EDIT_REFERENCE = [265, 24574, 220, 15, 15, 16, 248046]
@@ -99,8 +100,19 @@ def prerequisites(root):
     return RECEIPTS
 
 
+class PreflightMismatch(ValueError):
+    pass
+
+
 def challenge(history):
     """One exact cold and prepared comparison before ordinary warm-up."""
+    try:
+        yield from _challenge(history)
+    except (ValueError, KeyError, TypeError) as error:
+        raise PreflightMismatch(str(error)) from error
+
+
+def _challenge(history):
     for lane, chain in (('cold', [('edit', 0)]),
                         ('rewind', [('long', 0), ('extension', 33850), ('edit', 32768)])):
         yield from w.exchange(f'pin-{lane}-reset', w.CHAT, w.chat('Reply with exactly: reset'), 'chat',
@@ -128,6 +140,13 @@ def challenge(history):
 def verdicts(report):
     trusted = report.get('trusted') is True and report.get('workload') == WORKLOAD
     cache = trusted and report.get('final_binary_cache') == 'passed'
+    evidence = ('trusted' if trusted else 'untrusted (sealed)' if report.get('evidence_sealed')
+                else 'untrusted (partial or missing)')
+    failures = report.get('failure_events', [])
+    mismatch = any(event.get('reason') == PREFLIGHT_MISMATCH for event in failures)
+    observed = {event['reason'] for event in failures
+                if event.get('reason') in ('memory', 'phase-stall', 'startup-timeout', 'restart-process-exit')}
+    observed.update(event['reason'] for event in report.get('vram_events', []))
     scores = report.get('model_quality', {})
     tool_coverage = any(counts.get('pass', 0) + counts.get('miss', 0) for period in ('early', 'late')
                         for counts in scores.get(period, {}).get('tool-result', {}).values())
@@ -135,9 +154,12 @@ def verdicts(report):
         'numeric_fidelity': {'status': 'unproven', 'reason': 'no independent same-weight numerical reference'},
         'engine_protocol_cache': {'status': 'pass' if cache and tool_coverage else 'unproven',
             'cache': 'exact historical edit on this binary' if cache else 'unproven',
-            'tool_round_trip': 'observed' if trusted and tool_coverage else 'unproved'},
-        'operational_stability': {'status': 'pass' if trusted and report.get('window') == report.get('restart') == 'passed'
-                                  else 'incomplete', 'window': report.get('window'), 'restart': report.get('restart')},
+            'tool_round_trip': 'observed' if trusted and tool_coverage else 'unproved',
+            'observed_mismatch': mismatch, 'evidence': evidence},
+        'operational_stability': {'status': 'observed failure' if observed else
+            'pass' if trusted and report.get('window') == report.get('restart') == 'passed' else 'incomplete',
+            'observed_failures': sorted(observed), 'evidence': evidence,
+            'window': report.get('window'), 'restart': report.get('restart')},
         'model_capability': {'status': 'observations only' if scores else 'unmeasured', 'grade': None,
-                             'coverage': scores, 'followup': report.get('quality_followup', [])},
+                             'coverage': scores, 'followup': report.get('quality_followup', []), 'evidence': evidence},
     }
