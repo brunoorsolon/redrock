@@ -16,7 +16,7 @@
 |---|---|---|
 | C1 | — | [CPU feasibility record](../qualification/hy41-c1.md): artifact identities, licenses, template, Engram, expert codecs, CPU/HIP placement, KV growth and staging. Separate control and native decisions. |
 | C2 | Bounded C1 control proposal, pre-run admission gates and separate prior authorization | [Bounded R9700 control diagnostic](../qualification/hy41-c2.md): verified load, text and streamed tool-result continuation in a single 4K slot. Not a qualification result. |
-| C3 | Viable C2 | Run the occupied ladder, full graded core and service checks. Compare with both existing Hy4 cards. Identify a measurable reason to pursue native work or stop. |
+| C3 | Viable C2 | [R9700 qualification](../qualification/hy41-c3.md): 36/36 graded results and a separate upper-rung engine failure. Keep Hy4 for daily use; retain the standalone control. The native input gate remains closed. |
 | C4 | C3 positive decision and bounded native path | Integrate the exact input through an explicit offline package. Verify affected operators, independent same-weight references, template, generation and state continuation. |
 | C5 | C4 if pursued, otherwise the last evidenced decision | Apply the same HTTP and coding checks to a viable candidate. Publish exact reconstruction, recommendation, failures, migration costs and remaining uncertainties. |
 
