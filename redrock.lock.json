@@ -75,6 +75,18 @@
     "commit": "37ef73b56d010c3ea5de411e6bd9b02542ca9cb9",
     "tree": "672cae779ff37e06d999bb2799e8964da8c4e165"
   },
+  "strata": {
+    "url": "https://github.com/Niko1221/Strata",
+    "ref": "refs/heads/main"
+  },
+  "polystrata": {
+    "url": "https://github.com/simplexai-labs/PolyStrata",
+    "ref": "refs/heads/main"
+  },
+  "project_maya": {
+    "url": "https://github.com/mw00/project-maya",
+    "ref": "refs/heads/main"
+  },
   "rdna4_comparison": {
     "url": "https://github.com/vectorweft/strata-rdna4",
     "ref": "refs/heads/main",

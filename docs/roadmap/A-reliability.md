@@ -1,6 +1,10 @@
 # A · Continuous server reliability
 
-[Roadmap](README.md) · Proposal [#95](https://github.com/brunoorsolon/redrock/issues/95) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Source: [#95](https://github.com/brunoorsolon/redrock/issues/95) · [Hardware and evidence rules](evidence.md)
+
+**Measurement complete.** [PR #146](https://github.com/brunoorsolon/redrock/pull/146) records two passing uninterrupted windows: [80 Qwen4 CUDA cycles and a separate restart pass](https://github.com/brunoorsolon/redrock/issues/108#issuecomment-8138143764), and [90 Hy4 HIP cycles with a failed recovery criterion](https://github.com/brunoorsolon/redrock/issues/111#issuecomment-8158524365). The Hy4 replacement replied and cleaned up, but 35 → 27 threads exceeded the frozen ±4 tolerance. Preserve the failure; it is not proof of a leak. Keep regression fixtures here. Future routine soaks and optional A5 grading belong in Kopernik.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
 
 **Question:** Can one adapter and one engine serve a mixed workload for hours without leaking state or resources? The [Hy4 ledger](../qualification/report-cards/hy4-redrock-hip/attempts.json) records 252 native requests across 58 attempts with requests, but no more than 16 within an attempt. The longest attempt lasted about 32 minutes. The [coding driver](../qualification/qwen4-hip-control/run.py) starts a separate server per task. Adding more tasks does not test the lifetime of one server.
 

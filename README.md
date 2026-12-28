@@ -4,7 +4,9 @@ Contents: [Status](#status-and-targets) · [Roadmap and specifications](docs/roa
 
 **A minimal, reproducible Strata-family inference-engine distribution for AMD and NVIDIA.** Redrock adapts existing engines; it does not claim to have invented them. It is independent of any model manager or serving consumer, and is not a chat application.
 
-Redrock imports the real [UnbiasedStrata](https://github.com/robertkarl/UnbiasedStrata) engine source, retains its headless adapter and adds an explicit preparation/build/package entry point. Its bounded downstream engine repair is documented in [UPSTREAM.md](UPSTREAM.md#redrock-engine-fixes). It does not include an installer, a UI, a model download or an active-installation switch.
+[Upstream first](docs/adr/0001-upstream-first.md): integrate existing implementations and fix demonstrated defects. Kopernik handles machine-specific evaluation and model selection. [Availability](docs/roadmap/README.md#capability-inventory) is distinct from a measured result on one machine.
+
+Redrock imports the [UnbiasedStrata](https://github.com/robertkarl/UnbiasedStrata) engine source, retains its headless adapter and adds an explicit preparation/build/package entry point. Its bounded downstream engine repair is documented in [UPSTREAM.md](UPSTREAM.md#redrock-engine-fixes). It does not include an installer, a UI, a model download or an active-installation switch.
 
 ## Status and targets
 
@@ -23,7 +25,7 @@ The entry point accepts only these Linux x86-64 targets, one backend and one arc
 
 [RELEASING.md](RELEASING.md) defines versioning, evidence gates, dependency preservation and immutable publication. A release preserves the tested engine, adapter and repaired platform dependency together, not just an engine tag. Existing/default installations remain separate from release publication.
 
-For “check whether there are updates worth incorporating,” follow [the repeatable upstream procedure](UPSTREAM.md#repeatable-update-procedure). The feeds are **robertkarl/UnbiasedStrata** and **vectorweft/strata-rdna4**. [redrock.lock.json](redrock.lock.json) distinguishes imported pins, comparison heads and reviewed-through bookmarks; deferred work stays in UPSTREAM.md. Checking recommends work without automatically importing, releasing or activating it.
+For “check whether there are updates worth incorporating,” follow [the repeatable upstream procedure](UPSTREAM.md#repeatable-update-procedure). The [official register](UPSTREAM.md#official-upstreams) covers UnbiasedStrata, Strata, PolyStrata, Project Maya and strata-rdna4, separately from llama.cpp and platform dependencies. [redrock.lock.json](redrock.lock.json) distinguishes imported pins, comparison heads and reviewed-through bookmarks; deferred work stays in UPSTREAM.md. Checking recommends work without automatically importing, releasing or activating it.
 
 ## Prepare explicitly
 

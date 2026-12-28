@@ -1,8 +1,12 @@
 # E · Qwen4 references, storage and cache controls
 
-[Roadmap](README.md) · E3 proposal [#99](https://github.com/brunoorsolon/redrock/issues/99) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Source: [#99](https://github.com/brunoorsolon/redrock/issues/99) · [Hardware and evidence rules](evidence.md)
 
-Repair the numerical evidence for the 20 GB RTX 3080 before using it as a reference. Keep the existing work under [#54](https://github.com/brunoorsolon/redrock/issues/54); the post-#82 study is a separate comparison, not a rerun of every earlier result.
+**Targeted regressions only.** [#87](../qualification/qwen4-rtx3080.md#numerical-rerun-87) renewed the numerical evidence for its exact inputs. The [#99 CUDA record](https://github.com/brunoorsolon/redrock/issues/99#issuecomment-8148812009) passed the edited rewind but failed exact append equivalence. The [useful warm answer](https://github.com/brunoorsolon/redrock/issues/99#issuecomment-8150946005) does not establish a numerical cause. Preserve those results. Keep #110 limited to the approved HIP cache contract if authorized. Host storage tuning (#57) and broader A3000 qualification (#65) are operator work, not new Redrock gates.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
+
+Keep the original [#54](https://github.com/brunoorsolon/redrock/issues/54) relationships. The post-#82 study is a separate comparison, not a rerun of every earlier result.
 
 | ID | Source and dependencies | Decision |
 |---|---|---|
