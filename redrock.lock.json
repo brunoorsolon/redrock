@@ -32,6 +32,11 @@
         "path": "third_party/polystrata-qwen4/cmake/strata_gpu_engine.cmake",
         "issue": 62,
         "scope": "Skip the HIP tuning programs whose source is outside the imported directory; see UPSTREAM.md"
+      },
+      {
+        "path": "third_party/polystrata-qwen4/src/poly",
+        "issue": 108,
+        "scope": "Prefer a periodic checkpoint over an incidental off-grid Qwen4 prompt-end rewind; see UPSTREAM.md"
       }
     ]
   },
