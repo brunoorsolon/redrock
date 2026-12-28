@@ -1,6 +1,8 @@
 # Where can the RTX 3080 substitute for the R9700?
 
-[Roadmap](README.md) · Use the spare machine for development, controls and dedicated CUDA measurements. **Move work between hosts, not results between scorecards.** A passing CUDA test cannot establish HIP performance or correct execution on AMD hardware.
+[Roadmap](README.md) · [Qualification policy](../qualification/README.md)
+
+Use the spare machine for development, controls and dedicated CUDA measurements. **Move work between hosts, not results between scorecards.** A passing CUDA test cannot establish HIP performance or correct execution on AMD hardware.
 
 ## Choose a host
 
@@ -22,6 +24,21 @@
 - The [builder](../../tools/redrock.py) offers CUDA 86 for eligible engines including Qwen4, but selects HIP gfx1201 only for `strata-hy4` and `strata-ik2`. A retained CUDA source file or successful HIP cross-build is not a supported package or GPU result.
 - [#81](../qualification/qwen4-rtx3080.md#does-the-output-repeat-81) found inconsistent CPU reads on z20. After a memory setting change and restart, a repeated check showed zero differences and short outputs repeated. That neither proves the cause nor repairs historical references. Complete [#87](https://github.com/brunoorsolon/redrock/issues/87) before relying on the refreshed reference set.
 
+## Hardware delivery and review
+
+**Estimate the time; ask for approval of the run.** `/deliver` covers ordinary engineering, not live inference or downloads. Give an upfront estimate for preparation, measurement and recovery. Request one grant for the objective, host, inputs, configuration, resource limits and recoverable retries. Identify any one-time acquisition separately. Reuse a verified grant while it applies.
+
+**An estimate is not a deadline.** Do not add a cumulative time budget, expire approval while waiting for the owner, or ask for renewal because the estimate elapsed. Report material changes to the estimate without pausing productive work. Stop at the agreed outcome, an evidenced stop condition or revocation. Honor explicit owner limits and external constraints. Keep required measurement durations, benchmark rules, stall detection and bounded shutdown separate from authorization.
+
+**Classify limits before launch.** State the enforcement method and residual risk in the plan:
+
+- **Hard controls** such as cgroup RAM and no-swap limits require verified enforcement on the experiment’s process group. A sampler cannot replace a required hard control.
+- **Monitored limits** such as whole-card VRAM, available host RAM and disk reads use an early stop threshold. Record the baseline, sampling interval, margin for detection and cleanup, and observed peaks. Test the stop path. Sampling can miss transient overshoot; review the margin and response, not a guarantee of zero overshoot. Stop on a trip or lost telemetry. An observed breach cannot pass.
+
+**Own recovery.** Reuse verified artifacts and previous measurements for the same configuration. Check live conditions and material differences rather than repeating qualification. For a recoverable failure, retain the attempt, verify cleanup, repair and rehearse offline, then refresh affected evidence and independent review. Reconcile prior attempts before retrying within the grant. After repeated failures, investigate the cause rather than looping. Retries never replace the first scored result. Never splice interrupted intervals into a passing soak.
+
+**Review the requirement, not a preferred implementation.** A blocker needs a binding requirement, a demonstrated failure or a concrete safety risk. Cite the evidence and consequence. Replace an unsuitable agent-chosen mechanism within scope; keep optional improvements advisory. Continue independent work. Escalate only the decision that requires the owner, with evidence and a specific recommendation. Do not silently relax a grant, change a frozen comparison or expand a ticket.
+
 ## Desktop GPU and disk admission
 
 **Exclusive means no competing GPU workload, not sole ownership of the device.** A desktop compositor, CoolerControl or another monitor holding an open handle is not by itself a blocker. Before launch, identify the target, restrict the experiment to it and sample utilization and VRAM over a quiet interval. Record the interval, idle baseline and available headroom against both candidate and whole-card limits. Defer on competing work, insufficient headroom or an unverifiable baseline. Monitor through teardown. If contention starts, stop only the experiment and mark the attempt interrupted, not a model failure.
@@ -36,9 +53,9 @@ Do not stop desktop services, evict other workloads or reconfigure the host to p
 
 ## Before measuring
 
-1. Check live host, device identity, available RAM, group limits, disk space and other users of the machine. Historical values are not reservations. Get approval for exact inputs, hardware, duration and resource limits. Keep acquisition outside builds and serving. Preserve the running kernel, installed engines, existing models, references and rollback inputs.
+1. Check live host, device identity, available RAM, group limits, disk space and other users of the machine. Historical values are not reservations. Confirm the [approved run](#hardware-delivery-and-review) and its resource limits. Keep acquisition outside builds and serving. Preserve the running kernel, installed engines, existing models, references and rollback inputs.
 2. Record artifact and companion hashes, source, patches, engine and adapter binaries, runtime, driver, template and tokenizer, context and occupied tokens, placement, sampling, seeds, draft and cache state. Verify transferred files at the destination. Use an isolated evidence directory per configuration and attempt.
-3. Budget loading, scratch, KV growth, pinned buffers, file cache and teardown. Enforce memory, storage, no-swap and time limits continuously with headroom below hard caps. Stop only the experiment’s own processes. A busy host is a deferral, not a failed model.
+3. Budget loading, scratch, KV growth, pinned buffers, file cache and teardown. Maintain the agreed hard controls and monitoring through cleanup. Stop only the experiment’s own processes. A busy host is a deferral, not a failed model.
 4. Time one workload at a time without competing builds or I/O. For causal comparisons vary one factor, interleave matched trials and publish median and range. Separate startup, native prefill, client time to first token, sustained decode, true reuse and end-to-end task time. Report cold-advised and uncontrolled page cache honestly.
 5. Keep every failure, refusal and retry. Preserve first results under the [comparison protocol](../qualification/comparison-protocol.md). Use the highest eligible occupied coding rung first down to 98,304; smaller diagnostics require explicit approval and never qualify a coding model. Separate functional checks, stability, numerical agreement and coding quality. Existing device-specific functional tickets can have different floors.
 
