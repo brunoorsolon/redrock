@@ -3,6 +3,7 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
+import errno
 import json
 import os
 from pathlib import Path
@@ -13,8 +14,9 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import owned_run
 from owned_run import Limits, MIB, OwnedRun, RunFailed, _identity, _signal
 
 COMMAND = [sys.executable, "-c", """
@@ -32,8 +34,15 @@ while time.monotonic() < until:
         Path('scratch').write_bytes(b'x' * (2 * 1024**2))
     time.sleep(.01)
 '''
+finishing = False
+def request_finish(*_):
+    global finishing
+    finishing = True
+
+# The watchdog can see the engine before Popen returns; defer work until child is bound.
+signal.signal(signal.SIGTERM, request_finish)
 child = subprocess.Popen([sys.executable, '-c', engine_code], start_new_session=True)
-def finish(*_):
+def finish():
     if sys.argv[1] == 'write-on-term':
         for i in range(3):
             with open(f'teardown-{i}', 'wb') as f:
@@ -42,10 +51,11 @@ def finish(*_):
         child.terminate()
         child.wait(timeout=.5)
     sys.exit(0)
-signal.signal(signal.SIGTERM, finish)
 until = time.monotonic() + 15
-while time.monotonic() < until:
+while not finishing and time.monotonic() < until:
     time.sleep(.01)
+if finishing:
+    finish()
 """]
 LIMITS = Limits(seconds=5, startup_seconds=2, interval_seconds=.05, max_gap_seconds=.45,
                 grace_seconds=.25, kill_seconds=.75, rss_bytes=48 * MIB, address_space_bytes=128 * MIB,
@@ -111,8 +121,19 @@ class OwnedRunTests(unittest.TestCase):
         self.assertIn("systemd-run", wait_event(run, "refused")["reason"])
         self.assertFalse(any(r["event"] == "adapter-start" for r in records(run.trace)))
 
+    @contextmanager
+    def clean_fixture(self, run):
+        try:
+            with run:
+                yield
+        except RunFailed as exc:
+            summary = [(r["event"], r.get("reason"), r.get("guard_failure"), r.get("adapter_returncode"))
+                       for r in records(run.trace) if r["event"] in ("guard-failure", "teardown", "cleanup-unconfirmed")]
+            self.fail(f"{exc}; synthetic teardown summary: {str(summary[-4:])[:800]}")
+
     def test_clean_run_reports_guard_resources_and_ordered_workload(self):
-        with self.run_fixture() as run:
+        run = self.run_fixture()
+        with self.clean_fixture(run):
             identity = wait_event(run, "owned-pair")["identity"]
             self.assertEqual(identity["adapter"]["pid"], run.adapter_pid)
             self.assertEqual(identity["engine"]["ppid"], run.adapter_pid)
@@ -134,6 +155,44 @@ class OwnedRunTests(unittest.TestCase):
             for key in ("read_bytes", "write_bytes"):
                 self.assertGreaterEqual(process[key], 0)
             self.assertEqual(process["swap_bytes"], 0)
+
+    def test_clean_finish_during_engine_spawn(self):
+        run = self.run_fixture()
+        spawn = "child = subprocess.Popen([sys.executable, '-c', engine_code], start_new_session=True)"
+        run.command[2] = run.command[2].replace(spawn, """
+def spawn_engine():
+    engine = subprocess.Popen([sys.executable, '-c', engine_code], start_new_session=True)
+    until = time.monotonic() + 1
+    while not globals().get('finishing') and time.monotonic() < until:
+        time.sleep(.005)
+    assert globals().get('finishing'), 'no SIGTERM before child assignment'
+    return engine
+child = spawn_engine()
+""")
+        self.assertIn("child = spawn_engine()", run.command[2])
+        # Observe exit directly here; the existing clean case covers teardown sampling.
+        with fault_worker("""
+real_signal = owned_run._signal
+
+def observe_exit(owner, ident, sig):
+    if sig != owned_run.signal.SIGTERM:
+        return real_signal(owner, ident, sig)
+    fd = owned_run.os.pidfd_open(ident['pid'])
+    try:
+        sent = real_signal(owner, ident, sig)
+        assert sent and owned_run.select.select([fd], [], [], .2)[0], 'adapter did not exit'
+    finally:
+        owned_run.os.close(fd)
+    return sent
+
+owned_run._signal = observe_exit
+"""):
+            with self.clean_fixture(run):
+                wait_event(run, "owned-pair")
+        stop = wait_event(run, "teardown")
+        self.assertTrue(stop["cleaned"])
+        self.assertEqual(stop["adapter_returncode"], 0)
+        self.assertEqual(stop["leaked"], [])
 
     def test_trip_limits_and_reap(self):
         for label, marker, limits in [("memory", "grow", {}), ("time", None, {"seconds": 1, "startup_seconds": .8}),
@@ -167,6 +226,84 @@ class OwnedRunTests(unittest.TestCase):
         self.assertEqual({a["identity"]["pid"] for a in result["actions"] if a["sent"]},
                          {p["pid"] for p in pair.values()})
         self.assertIsNone(sentinel.poll())
+
+    def test_teardown_resamples_adopted_engine_from_stale_scope(self):
+        for over_limit in (False, True):
+            with self.subTest(over_limit=over_limit):
+                run = self.run_fixture(name=f"adopt-{over_limit}", mode="leak")
+                with fault_worker(f"""
+real_scope, real_signal, real_usage = owned_run._scope, owned_run._signal, owned_run._usage
+stale = []
+engine_pid = None
+
+def signal_after_snapshot(owner, ident, sig):
+    global engine_pid
+    if sig != owned_run.signal.SIGTERM:
+        return real_signal(owner, ident, sig)
+    stale.extend(real_scope(owner))
+    engine_pid, = (p['pid'] for p in stale if p['ppid'] == ident['pid'])
+    fd = owned_run.os.pidfd_open(ident['pid'])
+    try:
+        sent = real_signal(owner, ident, sig)
+        assert sent and owned_run.select.select([fd], [], [], .6)[0], 'adapter did not exit'
+    finally:
+        owned_run.os.close(fd)
+    return sent
+
+def first_stale_scope(owner):
+    if stale:
+        snapshot = stale[:]
+        stale.clear()
+        return snapshot
+    return real_scope(owner)
+
+def sample(ident):
+    usage = real_usage(ident)
+    if {over_limit!r} and ident['pid'] == engine_pid and ident['ppid'] == owned_run.os.getpid():
+        usage['rss_bytes'] = 1 << 40
+    return usage
+
+owned_run._signal = signal_after_snapshot
+owned_run._scope = first_stale_scope
+owned_run._usage = sample
+"""):
+                    with self.assertRaises(RunFailed), run:
+                        pair = wait_event(run, "owned-pair")["identity"]
+                result = wait_event(run, "teardown")
+                self.assertTrue(result["cleaned"])
+                self.assertEqual({a["identity"]["pid"] for a in result["actions"] if a["sent"]},
+                                 {p["pid"] for p in pair.values()})
+                if over_limit:
+                    self.assertIn("memory or no-swap limit violated during teardown", result["guard_failure"])
+                    self.assertGreaterEqual(result["last_scope_sample"]["scope_rss_bytes"], 1 << 40)
+                else:
+                    self.assertIsNone(result["guard_failure"])
+                    self.assertEqual({p["pid"] for p in result["leaked"]}, {pair["engine"]["pid"]})
+
+    def test_teardown_esrch_requires_exit_proof(self):
+        owner = os.getpid()
+        ident = {"pid": owner + 1, "start_ticks": 101, "ppid": owner}
+        failure = ProcessLookupError(errno.ESRCH, "synthetic missing mm")
+        for exited in (True, False):
+            with self.subTest(exited=exited), patch.multiple(owned_run,
+                    _reap=Mock(side_effect=[False, True]), _scope=Mock(return_value=[ident]),
+                    _identity=Mock(return_value=(ident, "R")), _usage=Mock(side_effect=failure),
+                    _signal=Mock(return_value=True), _headroom=Mock(return_value={
+                        "available_bytes": 1 << 60, "free_bytes": 1 << 60})), \
+                    patch("owned_run.os.pidfd_open", return_value=123) as pidfd_open, \
+                    patch("owned_run.os.close") as close, \
+                    patch("owned_run.select.select", return_value=([123] if exited else [], [], [])) as poll:
+                result = owned_run._teardown(Mock(returncode=0), ident, LIMITS, True, self.path, None)
+                self.assertTrue(result["cleaned"])
+                pidfd_open.assert_called_once_with(ident["pid"])
+                close.assert_called_once_with(123)
+                poll.assert_called_once()
+                self.assertEqual(poll.call_args.args[0], [123])
+                self.assertLessEqual(poll.call_args.args[3], .01)
+                if exited:
+                    self.assertIsNone(result["guard_failure"])
+                else:
+                    self.assertIn("synthetic missing mm", result["guard_failure"])
 
     def test_scratch_guard_checks_final_snapshot_after_fast_clean_exit(self):
         run = self.run_fixture(mode="write-on-term")

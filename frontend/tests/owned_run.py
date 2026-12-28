@@ -4,6 +4,7 @@
 from contextlib import suppress
 import ctypes
 from dataclasses import asdict, dataclass
+import errno
 import fcntl
 import json
 import math
@@ -316,6 +317,31 @@ def _teardown(adapter, adapter_identity, limits, graceful, directory, group):
             record.update(sent=False, error=str(exc))
         actions.append(record)
 
+    def teardown_usage(ident):
+        try:
+            return _usage(ident)
+        except OSError as exc:
+            if exc.errno != errno.ESRCH:
+                raise
+            # procfs can lose the mm before stat shows exit. Verify the pidfd's identity first.
+            try:
+                fd = os.pidfd_open(ident["pid"])
+            except ProcessLookupError:
+                return None
+            try:
+                try:
+                    actual, state = _identity(ident["pid"])
+                except (ProcessLookupError, FileNotFoundError):
+                    return None
+                if actual["start_ticks"] != ident["start_ticks"] or state == "Z":
+                    return None
+                timeout = 0 if guard_failure else max(0, min(.01, grace - time.monotonic()))
+                if select.select([fd], [], [], timeout)[0]:
+                    return None
+            finally:
+                os.close(fd)
+            raise
+
     def check_resources(family, empty):
         nonlocal last_host, last_scope, guard_failure
         try:
@@ -334,13 +360,21 @@ def _teardown(adapter, adapter_identity, limits, graceful, directory, group):
                     if group is not None:
                         if _cgroup(ident["pid"]) != group:
                             raise RunFailed("owned process left its guarded scope during teardown")
-                    else:
-                        samples.append(_usage(ident))
-                except (OSError, RunFailed):
-                    with suppress(ProcessLookupError, FileNotFoundError):
+                    elif (sample := teardown_usage(ident)) is not None:
+                        samples.append(sample)
+                except (OSError, RunFailed) as exc:
+                    try:
                         actual, state = _identity(ident["pid"])
-                        if actual["start_ticks"] == ident["start_ticks"] and state != "Z":
-                            raise
+                    except (ProcessLookupError, FileNotFoundError):
+                        continue
+                    if actual["start_ticks"] != ident["start_ticks"] or state == "Z":
+                        continue
+                    if (group is not None or not isinstance(exc, RunFailed) or ident["ppid"] == owner
+                            or actual != {**ident, "ppid": owner}):
+                        raise
+                    # An orphan can become our direct child after the teardown scope scan.
+                    if (sample := teardown_usage(actual)) is not None:
+                        samples.append(sample)
             if group is not None:
                 try:
                     controls = _controls(group, group.name, limits)

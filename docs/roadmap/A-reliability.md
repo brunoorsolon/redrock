@@ -10,7 +10,7 @@
 |---|---|---|
 | A1 | — | CPU-only repeatable request cycles. Correlate client calls, native completion, process identity and follow-up. Detect a wrong reply and a stalled response. |
 | A2 | A1 | Exercise admission, telemetry, bounded shutdown and recovery under injected faults. Reproduce the verdict from recorded evidence. |
-| A3 | A2 and verified z20 integrity | Run the pilot on the exact Qwen4 CUDA configuration. Report only that configuration. |
+| A3 | A2 and verified z20 integrity | Run the bounded historical-edit diagnostics first, then [corrected-build endurance](../qualification/qwen4-rtx3080/soak.md#corrected-endurance-only) on the exact Qwen4 CUDA configuration. Require a final-binary cache comparison before warm-up; earlier diagnostics do not qualify it. No cumulative execution expiry; retain guarded phase limits, scratch retention and both #87 checks. Report the four independent qualification verdicts for that configuration only. |
 | A4 | A2, independent of A3 | Test the [9 GiB expert-arena Hy4 setup](../qualification/hy4-http.md) on the R9700. Record Qwen4 separately if tested. |
 | A5 | Separate value decision | Optional quality study. It does not block or substitute for A1–A4. |
 
