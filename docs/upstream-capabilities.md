@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-12-28 · [Redrock main at `f606f627`][redrock] · [ADR 0001](adr/0001-upstream-first.md) · [Observation and review checkpoints](../UPSTREAM.md#update-checks). This is a source inventory and recommendation, not a release support table or authorization to implement, acquire models, or use a GPU.
 
-> This inventory preserves the audited snapshot. For the now-selectable first recommendation, see the [DeepSeek V4.1 Flash 1017 text contract](DEEPSEEK41-1017.md).
+> This inventory preserves the audited snapshot. For the now-selectable first recommendation, see the [DeepSeek V4.1 Flash 1017 text contract](DEEPSEEK41-1017.md). The [follow-up on Hy4 rewind](qualification/hy4-upstream-rewind.md) recommends deferring the third recommendation: consecutive rewinds can read overwritten sliding-window rows.
 
 ## Executive summary
 
