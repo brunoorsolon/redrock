@@ -305,6 +305,7 @@ struct strata_context_impl {
     bool                     engine_is_poly_qwen4 = false;
     bool                     qwen4_chat = false;
     bool                     engine_is_dsv41 = false;
+    bool                     engine_is_dsv41_1214 = false;
     bool                     engine_is_hy4 = false;
     bool                     engine_is_ik2 = false;
     bool                     engine_is_inkling_metal = false;
@@ -320,6 +321,7 @@ struct strata_context_impl {
         if (engine_is_inkling_metal) return "strata-inkling";
         if (engine_is_ik2) return "strata-ik2";
         if (engine_is_poly_qwen4) return "strata-poly-qwen4";
+        if (engine_is_dsv41_1214) return "strata-dsv41-1214";
         if (engine_is_dsv41) return "strata-dsv41";
         return engine_is_poly ? "strata-poly" : "strata";
     }
@@ -1431,7 +1433,41 @@ bool strata_context::start_engine(const common_params & params, const std::strin
     impl->engine_is_hy4 = is_pack && !impl->engine_is_inkling_metal;
     const auto name = std::filesystem::path(engine_exe).filename();
     impl->engine_is_poly_qwen4 = !is_pack && name == "strata-poly-qwen4";
-    impl->engine_is_dsv41 = !is_pack && name == "strata-dsv41";
+    impl->engine_is_dsv41_1214 = name == "strata-dsv41-1214";
+    impl->engine_is_dsv41 = !is_pack && (name == "strata-dsv41" || impl->engine_is_dsv41_1214);
+    if (impl->engine_is_dsv41_1214) {
+        gguf_context_ptr meta(gguf_init_from_file(checkpoint.string().c_str(), {true, nullptr}));
+        const int64_t arch = meta ? gguf_find_key(meta.get(), "general.architecture") : -1;
+        const int64_t shard = meta ? gguf_find_key(meta.get(), "split.no") : -1;
+        if (is_pack || arch < 0 || gguf_get_kv_type(meta.get(), arch) != GGUF_TYPE_STRING ||
+            std::string_view(gguf_get_val_str(meta.get(), arch)) != "deepseek41" ||
+            (shard >= 0 && (gguf_get_kv_type(meta.get(), shard) != GGUF_TYPE_UINT16 ||
+                            gguf_get_val_u16(meta.get(), shard) != 0))) {
+            err = "strata-dsv41-1214 requires -m pointing to the DeepSeek V4.1 GGUF's first shard";
+            return false;
+        }
+        bool engram = false;
+        for (size_t i = 0; i < engine_args.size(); ++i) {
+            const auto & arg = engine_args[i];
+            if (arg == "--model" || arg == "--native" || arg == "--pack" || arg == "--parallel") {
+                err = "strata-dsv41-1214 uses -m for its model and only supports serial direct GGUF serving; remove " + arg;
+                return false;
+            }
+            if (arg == "--engram") {
+                if (engram || i + 1 == engine_args.size() || engine_args[i + 1].empty() ||
+                    engine_args[i + 1].rfind("--", 0) == 0) {
+                    err = "strata-dsv41-1214 requires one --engram file";
+                    return false;
+                }
+                engram = true;
+                ++i;
+            }
+        }
+        if (!engram) {
+            err = "strata-dsv41-1214 requires one --engram file";
+            return false;
+        }
+    }
     std::vector<std::string> argv;
     argv.push_back(engine_exe);
     argv.push_back("--serve");
@@ -1446,6 +1482,9 @@ bool strata_context::start_engine(const common_params & params, const std::strin
                 return false;
             }
         }
+    }
+    if (impl->engine_is_dsv41_1214) {
+        argv.insert(argv.end(), {"--model", checkpoint.string()});
     }
     if (impl->engine_is_poly_qwen4 && std::find(engine_args.begin(), engine_args.end(), "--model") == engine_args.end()) {
         argv.insert(argv.end(), {"--model", checkpoint.string()});

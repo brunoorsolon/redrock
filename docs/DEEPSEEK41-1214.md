@@ -1,6 +1,47 @@
-# DeepSeek V4.1 Flash 1214 GGUF: keep upstream for now
+# DeepSeek V4.1 Flash 1214 GGUF (`strata-dsv41-1214`)
 
-**Decision (2026-12-29): do not add a Redrock 1214 engine.** Strata is the smaller integration candidate, but it does not offer a GGUF-only GPU build and the exact ISTA files already have a publisher-documented standalone llama.cpp path. Maya has the stronger evidence for its own distinct model and Engram pair, but its packed runner also initializes EXL3 on GGUF startup and pulls in more shared infrastructure. Removing that coupling here would create a downstream engine variant without evidence of a benefit worth maintaining. Redrock's [1017 text engine](DEEPSEEK41-1017.md), packer, template and regressions are unchanged.
+**Redrock text path:** `strata-dsv41-1214` uses Strata's direct GGUF reader for the ISTA IQ2_XXS trunk and IQ4_NL Engram on Linux x86-64 HIP or CUDA. This is separate from the [1017 pack-based engine](DEEPSEEK41-1017.md). The [#155 assessment](https://github.com/brunoorsolon/redrock/pull/155) identified a template incompatibility, reader lifetime issue and mandatory internal EXL3 initialization. This integration addresses the first two and keeps upstream's internal dependency. Neither external EXL3 inputs nor the separate Maya-M layout are supported by this recipe.
+
+## Build and launch
+
+Use the [normal prerequisites](../README.md#prepare-explicitly) and the existing pinned llama.cpp submodule. Choose one fresh candidate outside the tree, with the matching compiler, toolkit and BLAS libraries. The adapter is built separately; the engine build acquires no weights or dependencies.
+
+```bash
+python3 tools/redrock.py check
+# AMD example (other Redrock HIP target: gfx1101)
+python3 tools/redrock.py build --engine strata-dsv41-1214 --backend hip --arch gfx1201 \
+  --gpu-compiler /opt/rocm/llvm/bin/clang++ --candidate /absolute/path/1214-hip
+# NVIDIA compute capability 8.6
+python3 tools/redrock.py build --engine strata-dsv41-1214 --backend cuda --arch 86 \
+  --candidate /absolute/path/1214-cuda
+```
+
+Use only verified local files from the [ISTA revision][ista-files] below. Keep all six together in a dedicated directory. Check all filenames and bytes, not just the first shard. Do not mix 1017 and 1214 companions. The sample context and device ordinal illustrate argument binding, not a fit recommendation.
+
+```bash
+set -e
+runtime=/absolute/path/1214-hip/runtime   # or the CUDA runtime above
+engine="$runtime/bin/strata-dsv41-1214"
+share="$runtime/share/redrock"
+model=/absolute/path/ista-1214
+(cd "$model" && sha256sum --strict -c "$share/data/dsv41/ista-1214-IQ2_XXS.sha256")
+first="$model/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00001-of-00005.gguf"
+engram="$model/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf"
+opts=(--engram "$engram" --gpus 0 --max-context 4096 --vision off --dspark none --suffix-lookahead off --decode-graphs off --eos 1)
+
+# Native: supply comma-separated prompt token IDs from this model's vocabulary.
+"$engine" --model "$first" "${opts[@]}" --ids "${ids:?provide 1214 prompt token IDs}" --n 32
+```
+
+Alternatively, use the same shell variables and a [same-tree CPU adapter build](DEEPSEEK41-1017.md#launch) against the pinned dependency. Do not pass a pack or a second model after `--`. The adapter binds `-m` to the child's `--model` and adds `--serve`.
+
+```bash
+/absolute/path/dsv41-adapter/unbiased-strata --engine "$engine" -m "$first" \
+  --jinja --chat-template-file "$share/data/dsv41/chat_template-ista-1214.jinja" \
+  --host 127.0.0.1 --port 8080 --alias deepseek-v4.1-flash-1214 -- "${opts[@]}"
+```
+
+One text request at a time. Use the packaged template, not the raw embedded Jinja or the 1017 template. The template retains 1214's effort mapping and spaced DSML tags. The wrapper does not enable drafting, vision or additional model formats as supported contracts.
 
 ## Upstream comparison
 
@@ -27,17 +68,17 @@ Neither pair uses 1017 Engram. These are distinct backbone/Engram combinations, 
 
 ## HTTP and standalone alternatives
 
-The single-request text wire protocols are close: both upstream runners expose `READY … stop`, `GEN`, `T`, `DONE`, `STOP` and `QUIT`. Redrock [keys its 1017 vocabulary-only path on the executable basename](../frontend/strata_context.cpp#L1429-L1438), while Strata also names its 1214 binary `strata-dsv41`. A future integration needs a distinct package/engine identity and explicit `-m`/native input binding; don't put a different contract behind the existing name. Don't opt in to upstream parallel slots or copy a Python server for the serial C++ adapter.
+The serial token protocol uses `READY … stop`, `GEN`, `T`, `DONE`, `STOP` and `QUIT`. The adapter uses the GGUF metadata from the first shard for its vocabulary. It distinguishes the 1214 child by basename, keeping the 1017 pack path separate. Keep the executable names intact.
 
-The 1017 DSML parser recognizes spaced tags, but that is not 1214 prompt parity. In a disposable probe, substituting the exact [ISTA 1214 template][ista-template] (SHA-256 `903df607cc3b40f00e3385cda730c66a2b542489754b9a9d9add88bc7b1a5f6f`) for `TEMPLATE` in the [1017 synthetic adapter fixture](../frontend/tests/dsv41_contract.py) failed before `/health` (`Unexpected token: * of type 22`; template uses Jinja `**` unpacking). That tests template startup, not 1214 token IDs. Separately, both upstream runners detach their stdin reader and leave it reading after queuing `QUIT` ([Strata][strata-reader], [Maya][maya-reader]). That is the reader lifetime pattern Redrock removed from 1017; the [adapter holds stdin open during its exit wait](../frontend/engine.hpp#L219-L237). Require a native QUIT-with-stdin-open check before shipping a 1214 child, not just a successful fake-child shutdown.
+The [ISTA template][ista-template] (SHA-256 `903df607cc3b40f00e3385cda730c66a2b542489754b9a9d9add88bc7b1a5f6f`) failed the original adapter startup probe before `/health` (`Unexpected token: * of type 22`). The [bundled text adaptation](../data/dsv41/chat_template-ista-1214.jinja) uses object literals and ordered tool schema rendering in place of unsupported `dict()` and `**`. Both upstream runners detach their stdin reader ([Strata][strata-reader], [Maya][maya-reader]); Redrock's reader stops on QUIT and joins while the writer remains open, as required by the [adapter](../frontend/engine.hpp).
 
-**Standalone first for the ISTA pair.** Current [ggml-org/llama.cpp `fb89eb95`][llama] has the [DeepSeek V4.1 graph][llama-graph] and [an actual `--ple` extra-shard path][llama-ple]. ISTA documents `llama-server -m <first trunk shard> --ple <1214 IQ4_NL Engram>` for these same files, plus memory-mapped Engram, the 1214 template and optional drafting. Its published model-quality results used BF16 Engram, not IQ4_NL. No same-input advantage for a Redrock Strata package was established; different placement and paging mechanics alone do not prove one. Maya offers a distinct packed, SSD-backed Q6_K configuration with upstream runs; no standalone equivalence for that exact set is claimed. Use Maya upstream if that specific configuration is required, not as a second Redrock HTTP stack.
+**Other runtimes.** Current [ggml-org/llama.cpp `fb89eb95`][llama] has the [DeepSeek V4.1 graph][llama-graph] and [an actual `--ple` extra-shard path][llama-ple]. ISTA documents `llama-server -m <first trunk shard> --ple <1214 IQ4_NL Engram>` for these same files, plus memory-mapped Engram, the 1214 template and optional drafting. Its published model-quality results used BF16 Engram, not IQ4_NL. No same-input advantage for a Redrock Strata package was established; different placement and paging mechanics alone do not prove one. Maya offers a distinct packed, SSD-backed Q6_K configuration with upstream runs; no standalone equivalence for that exact set is claimed. Use Maya upstream if that specific configuration is required, not as a second Redrock HTTP stack.
 
-## Verification and reopen conditions
+## Verification and limits
 
 At the pinned sources, the CPU-only standalone Strata CMake build passed `ds4_q10_test` (including synthetic direct-reader/Engram cases) and `ds4_mv_arch_test`. Maya's CPU `ds4_engram_check_test` and `ds4_packinfo_test` passed. Redrock's 1017 synthetic pack/HTTP contract and native reader regression passed. The 1214 template probe above failed as described. These checks do not establish GPU compilation or packaging of a Redrock 1214 candidate, numerical fidelity, model capability, or runtime stability. None of those claims are made here.
 
-Reopen for a maintained GGUF-only upstream target that removes the required EXL3 code and initialization, and a named deployment need standalone llama.cpp or Maya does not meet. Start with one pinned text pair and an offline build and notices; then check 1214 vocabulary/template, streamed tool output and STOP/QUIT through a separately named child. Real-model verification belongs to a separately authorized run. Neither implementation justifies an original engine or quantization change.
+For the integrated path run `python3 frontend/tests/dsv41_1214_contract.py /path/to/unbiased-strata` with the real adapter and a scripted child. This covers the serial interface, not real checkpoint loading. The imported reader tests and native stdin regression are CPU checks. Device inference, output fidelity, throughput and hardware suitability require separate evidence for each backend.
 
 [strata]: https://github.com/Niko1221/Strata/commit/464a7bde8c67caf98a65a971fa8bc9856720941c
 [strata-tag]: https://github.com/Niko1221/Strata/tree/4258c7b218e617ea20a110d298b2611aa7775db7

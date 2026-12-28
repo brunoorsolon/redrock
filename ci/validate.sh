@@ -25,6 +25,7 @@ for test in literals_test picture_cache_test hy4_sampling_test; do
 done
 timeout 180 bash "$root/frontend/tests/e2e.sh" "$build/bin/unbiased-strata"
 timeout 30 python3 "$root/frontend/tests/dsv41_contract.py" "$build/bin/unbiased-strata"
+timeout 30 python3 "$root/frontend/tests/dsv41_1214_contract.py" "$build/bin/unbiased-strata"
 timeout 30 python3 "$root/frontend/tests/inkling_mainline.py" "$build/bin/unbiased-strata"
 timeout 30 python3 "$root/frontend/tests/test_owned_run.py" -v
 timeout 30 python3 "$root/docs/qualification/qwen4-rtx3080/test_soak.py" -v

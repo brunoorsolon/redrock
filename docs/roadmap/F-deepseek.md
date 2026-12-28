@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · [Hardware and evidence rules](evidence.md)
 
-**Integration inventory first.** Trace [V4 dispatch](../../src/poly/engine.cpp) separately from the retained [V4.1 engine](../DEEPSEEK41.md). Compare upstream-known working files, loaders, companion handling, backends, packaging and adapter support before selecting any new quantization. Record GGUF and EXL3 gaps independently. A c34 memory estimate neither enables nor disqualifies a reader. Host tests belong in Kopernik; no download or original port is on the Redrock queue.
+**Current scope.** Distinguish V4 `strata-poly`, [1017 pack](../DEEPSEEK41-1017.md) and [1214 direct GGUF](../DEEPSEEK41-1214.md). Both V4.1 recipes target HIP and CUDA. Internal EXL3 initialization is an upstream implementation detail, not external EXL3 support. Operator feasibility and performance comparisons below are not prerequisites for integrating a maintained runner.
 
 > [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
 

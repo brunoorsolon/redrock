@@ -114,10 +114,17 @@ else:
         self.assertIn("-DGGML_CPU_KLEIDIAI=OFF", flags)
 
     def test_dsv41_packages_only_its_runner_and_offline_preparation_files(self):
-        self.args.engine = "strata-dsv41"
-        documents = ("docs/DEEPSEEK41-1017.md", "tools/dsv41/pack_gguf.py",
-                     "data/dsv41/unsloth-1017-UD-Q8_K_XL.sha256", "data/dsv41/chat_template-unsloth-1017.jinja",
-                     "third_party/project-maya/NOTICE.md")
+        self.check_dsv41_package("strata-dsv41", "STRATA_BUILD_DSV41", (
+            "docs/DEEPSEEK41-1017.md", "tools/dsv41/pack_gguf.py", "data/dsv41/unsloth-1017-UD-Q8_K_XL.sha256",
+            "data/dsv41/chat_template-unsloth-1017.jinja", "third_party/project-maya/NOTICE.md"))
+
+    def test_dsv41_1214_packages_direct_reader_without_1017_packer(self):
+        self.check_dsv41_package("strata-dsv41-1214", "STRATA_BUILD_DSV41_1214", (
+            "docs/DEEPSEEK41-1214.md", "data/dsv41/ista-1214-IQ2_XXS.sha256", "data/dsv41/chat_template-ista-1214.jinja",
+            "third_party/strata-dsv41-1214/PROVENANCE.md", "third_party/strata-dsv41-1214/LICENSE"))
+
+    def check_dsv41_package(self, engine, option, documents):
+        self.args.engine = engine
         for name in documents:
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -129,11 +136,11 @@ else:
                 self.args.candidate = self.base / arch
                 redrock.build_candidate(self.args)
                 runtime = self.args.candidate / "runtime"
-                self.assertEqual([p.name for p in (runtime / "bin").iterdir()], ["strata-dsv41"])
+                self.assertEqual([p.name for p in (runtime / "bin").iterdir()], [engine])
                 share = runtime / "share/redrock"
                 record = json.loads((share / "build.json").read_text())
-                self.assertEqual(set(record["sha256"]), {"strata-dsv41"})
-                self.assertIn("-DSTRATA_BUILD_DSV41=ON", record["cmake_flags"])
+                self.assertEqual(set(record["sha256"]), {engine})
+                self.assertIn(f"-D{option}=ON", record["cmake_flags"])
                 self.assertIn(f"-DCMAKE_{backend.upper()}_ARCHITECTURES={arch}", record["cmake_flags"])
                 self.assertEqual(record["hardware_qualification"], "unqualified")
                 for name in documents[:-1]:

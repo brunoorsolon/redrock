@@ -9,7 +9,7 @@ These are Redrock’s five engine feeds. Their canonical URLs and tracked refs l
 | Engine feed | Lock key | Why we follow it and what we actually took |
 |---|---|---|
 | [robertkarl/UnbiasedStrata](https://github.com/robertkarl/UnbiasedStrata) | `unbiased_strata` | Primary distribution baseline, headless adapter and [Qwen4 import](#qwen4-engine-import-issue-59). |
-| [Niko1221/Strata](https://github.com/Niko1221/Strata) | `strata` | Original engines and formats. Inherited Hy4 runner and V4.1 engine; directly adapted [Qwen4 preparation](#qwen4-offline-preparation-issue-28). |
+| [Niko1221/Strata](https://github.com/Niko1221/Strata) | `strata` | Original engines and formats. Inherited Hy4 runner and V4.1 engine; directly adapted [Qwen4 preparation](#qwen4-offline-preparation-issue-28) and [DeepSeek 1214](#deepseek-1214-direct-gguf). |
 | [simplexai-labs/PolyStrata](https://github.com/simplexai-labs/PolyStrata) | `polystrata` | Poly engine, GGUF, cache and protocol changes. Earlier [VecSzn/PolyStrata](https://github.com/VecSzn/PolyStrata) provenance is through UnbiasedStrata snapshots, not a separate live dependency. |
 | [mw00/project-maya](https://github.com/mw00/project-maya) | `project_maya` | Model and AMD implementations; selective [Inkling HIP adaptation](#inkling-mini-hip-selective-adaptation-issue-8), not a full Maya import. |
 | [vectorweft/strata-rdna4](https://github.com/vectorweft/strata-rdna4) | `rdna4_comparison` | AMD comparison and candidate fixes. The [initial assessment](#initial-rdna4-dispositions) is not evidence that a patch shipped. |
@@ -146,9 +146,13 @@ The supported wrapper still packages only the engine, with static ggml and a mat
 
 ## Update checks
 
+### DeepSeek 1214 direct GGUF
+
+Redrock `d36d88441ab33f2f604072709103593a9952600e` selectively imports [Strata `464a7bde`](https://github.com/Niko1221/Strata/tree/464a7bde8c67caf98a65a971fa8bc9856720941c/engine/src/dsv41) for a separate HIP/CUDA text target. See the [source boundary and notices](third_party/strata-dsv41-1214/PROVENANCE.md) and [1214 input, template and launch contract](docs/DEEPSEEK41-1214.md). Retain internal EXL3 initialization. The additional MIT text template adapts ISTA `02631ea947c2548e52b520d72a8fe63d43804bf5` for pinned minja, not the 1017 input. This supersedes the earlier deferral below without changing the observation or full-review boundary.
+
 ### 2026-12-29: DeepSeek V4.1 Flash 1214 GGUF
 
-[The scoped 1214 decision](docs/DEEPSEEK41-1214.md) rechecked Strata (`464a7bde8c67caf98a65a971fa8bc9856720941c`, compared with v0.2.39) and Project Maya (`db0d0a23bd89298e04249e95fef00c9a44aa09bc`), both unchanged since the previous observation. It covers the direct loader and packed runner, named model/Engram inputs, Linux build and notice boundaries, selected correctness fixes and the headless adapter seam. Standalone llama.cpp is a reference for the ISTA pair, not a dependency update. Neither runner is imported, and no reviewed-through boundary advances.
+[The scoped 1214 decision](docs/DEEPSEEK41-1214.md) rechecked Strata (`464a7bde8c67caf98a65a971fa8bc9856720941c`, compared with v0.2.39) and Project Maya (`db0d0a23bd89298e04249e95fef00c9a44aa09bc`), both unchanged since the previous observation. It covers the direct loader and packed runner, named model/Engram inputs, Linux build and notice boundaries, selected correctness fixes and the headless adapter seam. Standalone llama.cpp is a reference for the ISTA pair, not a dependency update. Neither runner was imported by that investigation, and no reviewed-through boundary advanced.
 
 ### 2026-12-28: five-feed capability inventory
 
