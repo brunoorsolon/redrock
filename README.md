@@ -19,7 +19,7 @@ Redrock imports the [UnbiasedStrata](https://github.com/robertkarl/UnbiasedStrat
 | NVIDIA RTX 3080, 20 GB | CUDA, `86`, `strata-poly-qwen4` | [Qwen4-35B-A3B IQ3_XXS qualified at 131,072 context](docs/qualification/qwen4-rtx3080.md): one request at a time, temperature 0, drafting off. No coding-quality claim; see the record's host memory-read caveat. |
 | NVIDIA RTX A3000 | CUDA, `86` | Unqualified; the RTX 3080 result does not carry over. Confirm the actual device's compute capability before building |
 
-The entry point accepts only these Linux x86-64 targets, one backend and one architecture per candidate. It builds `strata` (the Flash-Next pack-based engine), `strata-poly` (the GGUF-based engine), [Qwen4](UPSTREAM.md#qwen4-engine-build-issue-62) as `strata-poly-qwen4` on HIP `gfx1201` or CUDA `86`, and separately selects `strata-ik2` (Inkling Mini) or [`strata-hy4`](docs/HY4.md#r9700hip-native-candidate) on HIP `gfx1201`. [`strata-dsv41`](docs/DEEPSEEK41-1017.md) selects the retained DeepSeek V4.1 Flash 1017 text path on HIP `gfx1201`/`gfx1101` or CUDA `86`. The table covers the recorded configurations only; fresh builds still start unqualified. Other inherited engines, tests and tools remain in source but are not part of this bootstrap package. Mixed-vendor multi-GPU execution is outside this milestone.
+The entry point accepts only these Linux x86-64 targets, one backend and one architecture per candidate. It builds `strata` (the Flash-Next pack-based engine), [`strata-poly` (the GGUF-based engine)](docs/strata-poly-models.md), [Qwen4](UPSTREAM.md#qwen4-engine-build-issue-62) as `strata-poly-qwen4` on HIP `gfx1201` or CUDA `86`, and separately selects `strata-ik2` (Inkling Mini) or [`strata-hy4`](docs/HY4.md#r9700hip-native-candidate) on HIP `gfx1201`. [`strata-dsv41`](docs/DEEPSEEK41-1017.md) selects the retained DeepSeek V4.1 Flash 1017 text path on HIP `gfx1201`/`gfx1101` or CUDA `86`. The table covers the recorded configurations only; fresh builds still start unqualified. Other inherited engines, tests and tools remain in source but are not part of this bootstrap package. Mixed-vendor multi-GPU execution is outside this milestone.
 
 ## Releases and updates
 
@@ -45,7 +45,7 @@ The initial engine baseline is `9f75192287c2abf88c77da3b4b6f54ccee01db83`; llama
 
 ## Build a new candidate
 
-These are candidate-build commands, not instructions to install host packages or to recreate a qualified release automatically. R9700 compilation is demonstrated at the recorded tested inputs, and so is CUDA `86` for the Qwen4 engine; other targets remain unverified. Choose existing compiler paths appropriate to the provisioned toolkit. Create the parent directory outside the checkout; the candidate directory itself must not exist.
+These are candidate-build commands, not instructions to install host packages or to recreate a qualified release automatically. R9700 compilation is demonstrated at the recorded tested inputs. CUDA `86` compilation is recorded for the Qwen4 engine and [the root `strata-poly` engine](docs/strata-poly-models.md#verification-and-remaining-gaps). See [the DeepSeek V4.1 1017 build record](https://github.com/brunoorsolon/redrock/pull/152) for its separate HIP and CUDA packages. Build evidence does not establish inference. Choose existing compiler paths appropriate to the provisioned toolkit. Create the parent directory outside the checkout; the candidate directory itself must not exist.
 
 ```sh
 mkdir -p "$HOME/redrock-candidates"
