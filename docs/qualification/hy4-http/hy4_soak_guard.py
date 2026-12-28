@@ -271,73 +271,105 @@ class Monitor:
         self.admitted, self.deadline = admitted, deadline
         self.stop = threading.Event()
         self.thread = threading.Thread(target=self.watch)
+        self.details = threading.Thread(target=self.watch_details)
         self.lease = threading.Thread(target=self.watch_lease)
         self.group = self.pair = self.error = self.last = self.detail = None
         self.closing = False
+        self.failure_lock = threading.Lock()
+
+    def trip(self, reason):
+        with self.failure_lock:
+            if self.error:
+                return
+            self.error = reason
+        try:
+            self.emit('trip', reason=reason, classification='interrupted' if 'foreign R9700' in reason or 'operator stop' in reason
+                      else 'incomplete-telemetry' if any(k in reason for k in ('heartbeat', 'telemetry', 'collection gap'))
+                      else 'guard-stop', stage='monitor')
+        finally:
+            scope_kill(self.unit)
 
     def watch_lease(self):
         start = time.monotonic_ns()
         while not self.stop.wait(.05):
             if self.error:
                 return
+            now = time.monotonic_ns()
             latest = self.last['at_ns'] if self.last else start
-            if time.monotonic_ns() - latest > TIMES['heartbeat_gap_seconds']*1e9:
-                self.error = 'hardware heartbeat lost'
-                scope_kill(self.unit)
+            detailed = self.detail['at_ns'] if self.detail else start
+            if now - latest > TIMES['heartbeat_gap_seconds']*1e9:
+                self.trip('hardware heartbeat lost')
+                return
+            if now - detailed > TIMES['detail_gap_seconds']*1e9:
+                self.trip('detailed telemetry lost')
                 return
 
     def watch(self):
-        start = previous = last_detail = time.monotonic()
-        clients = self.admitted['clients']
+        previous = time.monotonic_ns()
         try:
-            while not self.stop.is_set():
+            while not self.stop.is_set() and not self.error:
                 at = time.monotonic()
                 need(not (self.path / 'stop').exists() or self.closing, 'operator stop')
                 need(at < self.deadline or self.closing, 'payload phase duration exhausted')
-                need(at - previous <= TIMES['heartbeat_gap_seconds'], 'hardware heartbeat gap')
                 row = {**self.device.quick(), **_headroom(self.path), 'at_ns': time.monotonic_ns()}
                 group = self.group
                 if group is not None and _group_populated(group):
-                    controls(group, self.unit)
                     with suppress(FileNotFoundError):
+                        controls(group, self.unit)
                         row.update(_group_usage(group))
                     need(self.closing or 'cgroup_peak_bytes' in row, 'cgroup telemetry disappeared')
                 elif group is not None:
                     need(self.closing, 'owned scope unexpectedly emptied')
-                need(time.monotonic() - previous <= TIMES['heartbeat_gap_seconds'], 'hardware collection gap')
+                need(time.monotonic_ns() - previous <= TIMES['heartbeat_gap_seconds']*1e9, 'hardware collection gap')
                 self.emit('heartbeat', **row)
                 guard(row)
-                previous = at
-                if at - last_detail >= TIMES['detail_seconds'] or at == start:
-                    pids = group_pids(group) if group is not None else []
-                    active = self.device.clients(pids)
-                    new = active.keys() - clients.keys()
-                    changed = [key for key, counters in active.items() if key in clients and counters != clients[key]]
-                    # No target desktop rendering on c34; static monitor handles are acceptable.
-                    need(not new and not changed, f'foreign R9700 activity: new={sorted(new)}, changed={changed}')
-                    detail = {**row, 'scratch_bytes': _scratch(self.path.parent), 'clients': active, 'pids': pids}
-                    if self.pair and not self.closing:
-                        need(pair_in(pids, {'adapter': ADAPTER, 'engine': ENGINE}) == self.pair, 'owned pair changed')
-                        detail['processes'] = [_usage(ident) for ident in self.pair.values()]
-                    self.emit('detail', **detail, collected_ns=time.monotonic_ns())
-                    guard(detail)
-                    self.detail = detail
-                    last_detail = at
-                need(time.monotonic() - last_detail <= TIMES['detail_gap_seconds'], 'detailed telemetry gap')
-                self.lease_ping()
                 self.last = row
+                previous = row['at_ns']
+                detail = self.detail
+                if not self.error and detail and time.monotonic_ns() - detail['at_ns'] <= TIMES['detail_gap_seconds']*1e9:
+                    self.lease_ping()
                 self.stop.wait(max(0, TIMES['heartbeat_seconds'] - (time.monotonic() - at)))
         except Exception as error:
-            self.error = self.error or f'{type(error).__name__}: {error}'
-            try:
-                self.emit('trip', reason=self.error)
-            finally:
-                scope_kill(self.unit)
+            self.trip(f'{type(error).__name__}: {error}')
+
+    def watch_details(self):
+        clients = self.admitted['clients']
+        try:
+            while not self.stop.is_set() and not self.error:
+                heartbeat = self.last
+                begin = time.monotonic_ns()
+                if heartbeat is None:
+                    self.stop.wait(.01)
+                    continue
+                group, pair = self.group, self.pair
+                pids = group_pids(group) if group is not None else []
+                active = self.device.clients(pids)
+                new = active.keys() - clients.keys()
+                changed = [key for key, counters in active.items() if key in clients and counters != clients[key]]
+                # No target desktop rendering on c34; static monitor handles are acceptable.
+                need(not new and not changed, f'foreign R9700 activity: new={sorted(new)}, changed={changed}')
+                detail = {**heartbeat, 'at_ns': begin, 'heartbeat_at_ns': heartbeat['at_ns'],
+                          'scratch_bytes': _scratch(self.path.parent), 'clients': active, 'pids': pids}
+                if pair and not self.closing:
+                    need(pair_in(pids, {'adapter': ADAPTER, 'engine': ENGINE}) == pair, 'owned pair changed')
+                    detail['processes'] = [_usage(ident) for ident in pair.values()]
+                done = time.monotonic_ns()
+                need(done - begin <= TIMES['detail_gap_seconds']*1e9, 'detailed telemetry collection gap')
+                if not self.stop.is_set() and not self.error:
+                    guard(detail)
+                    self.emit('detail', **detail, collected_ns=done)
+                    self.detail = detail
+                self.stop.wait(max(0, TIMES['detail_seconds'] - (time.monotonic_ns()-begin)/1e9))
+        except Exception as error:
+            self.trip(f'{type(error).__name__}: {error}')
 
     def check(self):
-        need(not self.error and self.thread.is_alive(), self.error or 'monitor no longer running')
-        need(self.last is not None and time.monotonic_ns() - self.last['at_ns'] <=
-             TIMES['heartbeat_gap_seconds']*1e9, 'monitor heartbeat is stale')
+        need(not self.error and self.thread.is_alive() and self.details.is_alive(), self.error or 'monitor no longer running')
+        now = time.monotonic_ns()
+        need(self.last is not None and now - self.last['at_ns'] <= TIMES['heartbeat_gap_seconds']*1e9,
+             'monitor heartbeat is stale')
+        need(self.detail is not None and now - self.detail['at_ns'] <= TIMES['detail_gap_seconds']*1e9,
+             'monitor details are stale')
 
 
 if __name__ == '__main__':

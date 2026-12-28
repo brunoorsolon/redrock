@@ -201,8 +201,9 @@ class Pair:
         self.monitor = g.Monitor(self.dir, self.device, self.unit, self.emit, self.admitted, start + duration,
                                  lease_ping=self.lease.ping)
         self.monitor.thread.start()
+        self.monitor.details.start()
         self.monitor.lease.start()
-        while self.monitor.last is None and not self.monitor.error and time.monotonic() < start + 1:
+        while self.monitor.detail is None and not self.monitor.error and time.monotonic() < start + 1:
             time.sleep(.01)
         self.monitor.check()
         self.emit('launch', at_ns=time.monotonic_ns(), unit=self.unit, command=argv, payload_seconds=duration)
@@ -229,6 +230,7 @@ class Pair:
         props_ok(props)
         runtime = g.verify_runtime(self.identity, pins)
         self.owned()
+        self.idle_sample(time.monotonic_ns())
         startup_log = self.tail()
         placement(startup_log)
         self.emit('ready', at_ns=time.monotonic_ns(), pair=self.identity, runtime=runtime,
@@ -311,8 +313,10 @@ class Pair:
             deadline = time.monotonic() + g.TIMES['baseline_return_seconds']
             while time.monotonic() < deadline:
                 pop = (self.monitor.group is not None and _group_populated(self.monitor.group))
-                active = g.systemctl('show', self.unit, '-p', 'ActiveState', '--value', check=False)
-                empty = not pop and active.stdout.strip() in ('inactive', 'failed')
+                state = unit_state(self.unit)
+                empty = not pop and not state['ControlGroup'] and state['ActiveState'] in ('inactive', 'failed')
+                if empty and (self.proc is None or self.proc.poll() is not None):
+                    self.lease.payload(False)
                 sample = {**self.device.quick(), **_headroom(self.dir), 'scratch_bytes': _scratch(self.dir.parent),
                           'at_ns': time.monotonic_ns()}
                 self.emit('cleanup-observation', **sample, empty=empty)
@@ -323,9 +327,10 @@ class Pair:
             else:
                 empty = False
             self.monitor.stop.set()
-            self.monitor.thread.join(timeout=3)
-            self.monitor.lease.join(timeout=5)
-            need(not self.monitor.thread.is_alive() and not self.monitor.lease.is_alive(), 'hardware monitor did not stop')
+            for worker in (self.monitor.thread, self.monitor.details, self.monitor.lease):
+                worker.join(timeout=3)
+            need(not any(worker.is_alive() for worker in (self.monitor.thread, self.monitor.details, self.monitor.lease)),
+                 'hardware monitor did not stop')
             try:
                 g.guard(sample)
             except Exception as error:
@@ -336,8 +341,6 @@ class Pair:
             self.emit('cleanup', start_ns=begin, elapsed_ns=elapsed, cleaned=clean, failure=failure,
                       monitor_error=self.monitor.error, returncode=self.proc.returncode if self.proc else None,
                       sample=sample, unit=self.unit)
-        if clean:
-            self.lease.payload(False)
         need(clean and not failure and not self.monitor.error, 'scoped teardown or monitor failed')
 
 
@@ -452,7 +455,8 @@ def run(directory, expected, lease):
         pair = None
         trace.emit('completed')
     except Exception as error:
-        trace.emit('failure', stage=stage, reason=f'{type(error).__name__}: {error}',
+        trace.emit('failure', stage=stage, reason=(pair.monitor.error if pair and pair.monitor and pair.monitor.error
+                                                  else f'{type(error).__name__}: {error}'),
                    classification=('refused' if stage in ('verify', 'admission', 'restart-admission') else 'interrupted'
                                    if 'foreign R9700' in str(error) or 'operator stop' in str(error) else 'failed'))
         if pair is not None and pair.monitor is not None and not pair.monitor.stop.is_set():
@@ -524,6 +528,7 @@ def replay(path, *, sealed=False):
     report = {'interval': interval, 'recovery': recovery}
     pairs, ready, launches, admits, quiets, heart, details, offsets, tasks, ids, cleanups = ({} for _ in range(11))
     detail_rows, rows, baseline, start, end, cycle, cycle_begin, fault = {}, [], None, None, None, None, None, None
+    prior_heartbeat = {}
     exit_boundaries = {}
 
     def covered(phase, witness):
@@ -606,11 +611,15 @@ def replay(path, *, sealed=False):
                         need('cgroup_peak_bytes' in row and 'cgroup_current_bytes' in row,
                              'owned live heartbeat missing hard-cgroup telemetry')
                     heart[phase] = at
+                    prior_heartbeat[row['at_ns']] = phase
                 else:
                     need(row['clients'].keys() <= admits[phase]['sample']['clients'].keys() and
                          all(value == admits[phase]['sample']['clients'][key] for key, value in row['clients'].items()),
                          'foreign device client changed')
                     need(at <= row['collected_ns'] <= received, 'telemetry collection timestamp mismatch')
+                    need(prior_heartbeat.get(row['heartbeat_at_ns']) == phase and
+                         0 <= at - row['heartbeat_at_ns'] <= g.TIMES['heartbeat_gap_seconds']*NS,
+                         'detail sample lacks its fresh heartbeat source')
                     if phase in details:
                         gap = (at - details[phase])/NS
                         need(0 < gap <= g.TIMES['detail_gap_seconds'], 'resource detail sample gap')
@@ -863,6 +872,29 @@ def reconcile_refusal(path):
     return value
 
 
+def reconcile_watchdog(path, rows):
+    """Use a separate retained witness for the stopped 001, never alter its frozen verdict."""
+    receipt = json.loads((path / 'externally-observed-cleanup.json').read_text())
+    original = next(row for row in rows if row['event'] == 'launch')
+    admitted = next(row for row in rows if row['event'] == 'admitted')['sample']
+    roles = next(row for row in rows if row['event'] == 'ready')['pair']
+    controller = f'redrock111-{path.name}-controller.service'
+    units = {controller, original['unit'], f'redrock111-{path.name}-replacement.scope'}
+    need(path.name == '001' and receipt['trace_sha256'] == g.historical.file_digest(path/'trace.jsonl')
+         and receipt['classification'] == 'incomplete-harness-telemetry' and receipt['stage'] == 'warmup'
+         and receipt['scope_states'].keys() == units and receipt['owned_pids_absent'] == roles
+         and any('Watchdog timeout' in line for line in receipt['journal'][controller])
+         and not any(row['event'] in ('window-start', 'injection', 'completed') for row in rows)
+         and sum(row['event'] == 'launch' for row in rows) == 1, 'unreconciled stopped first attempt')
+    need(all(unit_state(u)['ActiveState'] in ('inactive', 'failed') and not unit_state(u)['ControlGroup'] for u in units)
+         and not any(Path(f'/proc/{p["pid"]}').exists() for p in roles.values()), 'old controller/scope or PID alive')
+    samples = receipt['post_cleanup_samples']
+    need(len(samples) >= 10 and all(not row['busy'] and all(row[k] <= admitted[k] + g.TOLERANCE[k]
+             for k in ('vram_bytes', 'gtt_bytes')) for row in samples), 'old device baseline not restored')
+    report = json.loads((path / 'replay-offline.json').read_text())
+    need(not report['interval']['passed'] and not report['recovery']['passed'], 'unexpected successful first verdict')
+
+
 def submit(expected):
     need(expected == shared.digest(frozen()), 'reviewed digest does not match local plan')
     g.ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -875,6 +907,9 @@ def submit(expected):
                 reconcile_refusal(path)
                 continue
             rows = list(read_trace(path / 'trace.jsonl'))
+            if (path / 'externally-observed-cleanup.json').exists():
+                reconcile_watchdog(path, rows)
+                continue
             launched = {r['unit'] for r in rows if r['event'] == 'launch'}
             cleaned = {r['unit'] for r in rows if r['event'] == 'cleanup' and r['cleaned'] and not r['failure']}
             need((path / 'replay.json').is_file() and launched == cleaned and all(

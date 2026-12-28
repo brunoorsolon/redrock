@@ -58,6 +58,44 @@ class Guards(unittest.TestCase):
             turn.send(raw)
         self.assertEqual(done.exception.value['quality'], 'miss')
 
+    def test_slow_detail_collection_does_not_hide_fast_guards(self):
+        import threading
+        with tempfile.TemporaryDirectory() as st, patch.dict(g.TIMES, heartbeat_gap_seconds=.3, detail_gap_seconds=2):
+            directory = Path(st)/'attempt'
+            directory.mkdir()
+            entered = threading.Event()
+            resume = threading.Event()
+            pings = []
+            vr = {'vram_bytes': 0, 'gtt_bytes': 0, 'busy': 0}
+
+            def slow_clients(_):
+                entered.set()
+                resume.wait(2)
+                return {}
+
+            device = SimpleNamespace(quick=lambda: dict(vr), clients=slow_clients)
+            m = g.Monitor(directory, device, 'fixture-owned.scope', lambda *_, **kw: None, {'clients': {}},
+                          time.monotonic()+8, lease_ping=lambda: pings.append(time.monotonic_ns()))
+            with patch.object(g, 'scope_kill') as kill:
+                for worker in (m.thread, m.details, m.lease):
+                    worker.start()
+                try:
+                    self.assertTrue(entered.wait(.5))
+                    first = m.last['at_ns']
+                    time.sleep(.45)
+                    self.assertIsNone(m.error)
+                    self.assertGreater(m.last['at_ns'], first)
+                    self.assertFalse(pings, 'unvalidated detail must not renew external lease')
+                    vr['vram_bytes'] = g.STOP['whole_vram_bytes']
+                    m.thread.join(1)
+                    kill.assert_called_once_with('fixture-owned.scope')
+                    self.assertIn('whole-card VRAM early stop', m.error)
+                finally:
+                    m.stop.set()
+                    resume.set()
+                    for worker in (m.thread, m.details, m.lease):
+                        worker.join(2)
+
     def test_only_verified_prelaunch_refusal_reconciles(self):
         with tempfile.TemporaryDirectory() as st:
             path = Path(st) / '001'
@@ -80,7 +118,7 @@ class Guards(unittest.TestCase):
 
     def test_heartbeat_expiry_kills_only_named_scope(self):
         with tempfile.TemporaryDirectory() as st:
-            m = g.Monitor(Path(st), None, 'fixture-owned.scope', None, None, time.monotonic() + 10)
+            m = g.Monitor(Path(st), None, 'fixture-owned.scope', lambda *_, **kw: None, None, time.monotonic() + 10)
             with patch.object(g, 'scope_kill') as kill:
                 m.lease.start()
                 m.lease.join(3)
@@ -122,7 +160,8 @@ class LifecycleReplay(unittest.TestCase):
 
             def sample(phase, pair=None):
                 sample = dict(host, **group)
-                row('heartbeat', phase, **sample)
+                hb = row('heartbeat', phase, **sample)
+                sample['heartbeat_at_ns'] = hb['at_ns']
                 sample['at_ns'] = at + 1000000
                 if pair:
                     sample['processes'] = [dict(identity=ident, **dict.fromkeys(COUNTERS, 0)) for ident in pair.values()]
@@ -215,7 +254,7 @@ class LifecycleReplay(unittest.TestCase):
                     self.assertTrue(report['interval']['passed'], report)
                     self.assertEqual(report['recovery']['passed'], change is None, (change, report))
                     if change:
-                        self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup')
+                        self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup|heartbeat source')
 
 
 @unittest.skipUnless(os.environ.get('REDROCK_HY4_SOAK_CPU_TEST') == '1', 'requires pinned c34 CPU adapter and user cgroup')
@@ -232,19 +271,21 @@ from pathlib import Path
 import hy4_soak as s
 from hy4_soak import g
 root, unit = Path(sys.argv[1]), sys.argv[2] + '.scope'
+(root/'attempt').mkdir()
 with g.SystemdLease() as lease:
     lease.payload(True)
     device = type('Device', (), {'quick': lambda _: dict(vram_bytes=0, gtt_bytes=0, busy=0),
                                  'clients': lambda _, pids: {}})()
-    m = g.Monitor(root, device, unit, lambda *_, **kw: None, {'clients': {}}, time.monotonic()+14, lease_ping=lease.ping)
+    m = g.Monitor(root/'attempt', device, unit, lambda event, **kw: print(event, kw.get('reason', ''), flush=True) if event == 'trip' else None, {'clients': {}}, time.monotonic()+14, lease_ping=lease.ping)
     m.thread.start()
+    m.details.start()
     payload = subprocess.Popen(['systemd-run','--user','--scope','--quiet','--unit='+unit,
         '-p','RuntimeMaxSec=14', '--', 'bwrap','--die-with-parent','--unshare-pid','--ro-bind','/','/',
         '/usr/bin/sleep','13'])
     until = time.monotonic()+4
     while time.monotonic()<until:
         group = g._cgroup(payload.pid)
-        if group.name == unit and len(g.group_pids(group)) >= 2 and m.last:
+        if group.name == unit and len(g.group_pids(group)) >= 2 and m.detail:
             (root/'group').write_text(str(group))
             break
         time.sleep(.025)
