@@ -391,7 +391,7 @@ class LifecycleReplay(unittest.TestCase):
                     if change == 'terminal':
                         next(r for r in altered if r.get('phase') == 'replacement' and r['event'] == 'cleanup')['recorded_at_ns'] += 2*s.NS
                         altered[-1]['recorded_at_ns'] += 2*s.NS
-                    if change in ('cleanup-busy', 'cleanup-survivor', 'quiet-spliced'):
+                    if change in ('cleanup-busy', 'cleanup-survivor'):
                         cleanup = next(r for r in altered if r['event'] == 'cleanup' and r['phase'] == 'original')
                         if change == 'cleanup-busy':
                             cleanup['sample']['busy'] = 69
@@ -420,7 +420,9 @@ class LifecycleReplay(unittest.TestCase):
                     else:
                         self.assertTrue(report['interval']['passed'], report)
                         self.assertEqual(report['recovery']['passed'], change is None, (change, report))
-                        if change:
+                        if change == 'quiet-spliced':
+                            self.assertEqual(report['recovery']['failure'], 'insufficient quiet evidence')
+                        elif change:
                             self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup|heartbeat source|incomparable memory|not yet admissible|teardown failed|insufficient quiet evidence')
 
 
