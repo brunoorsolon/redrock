@@ -239,7 +239,7 @@ class LifecycleReplay(unittest.TestCase):
                 row('cleanup', 'replacement', cleaned=True, failure=None, monitor_error=None, start_ns=at,
                     elapsed_ns=1000000, sample=host, unit=replacement_unit)
                 row('completed')
-                for change in (None, 'stream', 'process', 'terminal'):
+                for change in (None, 'stream', 'process', 'terminal', 'replacement-stale-idle', 'window-stale-idle'):
                     altered = deepcopy(fixture)
                     if change == 'stream':
                         altered = [r for r in altered if not (r.get('phase') == 'replacement' and r['event'] == 'heartbeat')]
@@ -248,13 +248,26 @@ class LifecycleReplay(unittest.TestCase):
                     if change == 'terminal':
                         next(r for r in altered if r.get('phase') == 'replacement' and r['event'] == 'cleanup')['recorded_at_ns'] += 2*s.NS
                         altered[-1]['recorded_at_ns'] += 2*s.NS
+                    if change and change.endswith('stale-idle'):
+                        event, phase = ('replacement-baseline', 'replacement') if change.startswith('replacement') else ('window-end', 'original')
+                        target = next(r for r in altered if r['event'] == event)
+                        stamp = target['idle' if phase == 'replacement' else 'witness']['at_ns']
+                        record = next(r for r in altered if r['event'] == 'detail' and r['at_ns'] == stamp)
+                        key = 'idle' if phase == 'replacement' else 'witness'
+                        earlier = [r for r in altered if r['event'] == 'heartbeat' and r.get('phase') == phase
+                                   and r['at_ns'] < record['heartbeat_at_ns']][-1]
+                        record['heartbeat_at_ns'] = target[key]['heartbeat_at_ns'] = earlier['at_ns']
                     write(altered)
                     playback.side_effect = [expected, expected, reply, {'prompt': 29, 'produced': 1}]
                     report = s.replay(path)
-                    self.assertTrue(report['interval']['passed'], report)
-                    self.assertEqual(report['recovery']['passed'], change is None, (change, report))
-                    if change:
-                        self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup|heartbeat source')
+                    if change == 'window-stale-idle':
+                        self.assertFalse(report['interval']['passed'], report)
+                        self.assertIn('telemetry seal', report['interval']['failure'])
+                    else:
+                        self.assertTrue(report['interval']['passed'], report)
+                        self.assertEqual(report['recovery']['passed'], change is None, (change, report))
+                        if change:
+                            self.assertRegex(report['recovery']['failure'], 'telemetry|process/cgroup|heartbeat source|incomparable memory')
 
 
 @unittest.skipUnless(os.environ.get('REDROCK_HY4_SOAK_CPU_TEST') == '1', 'requires pinned c34 CPU adapter and user cgroup')

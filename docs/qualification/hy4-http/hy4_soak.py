@@ -168,6 +168,10 @@ def quiet(directory, device, trace, label):
         time.sleep(max(0, .25 - (time.monotonic() - at)))
 
 
+def idle_after(sample, after):
+    return after < sample['heartbeat_at_ns'] <= sample['at_ns'] and 'processes' in sample
+
+
 class Pair:
     def __init__(self, directory, label, device, admitted, trace, lease=None):
         self.dir, self.label, self.device, self.admitted, self.trace = directory, label, device, admitted, trace
@@ -279,7 +283,7 @@ class Pair:
         while time.monotonic() < deadline:
             self.owned()
             sample = self.monitor.detail
-            if sample and sample['at_ns'] > after and 'processes' in sample:
+            if sample and idle_after(sample, after):
                 return sample
             time.sleep(.025)
         raise ValueError('missing equal occupancy idle sample')
@@ -680,7 +684,7 @@ def replay(path, *, sealed=False):
                     tasks[phase] = exchange_identity(raw, tasks[phase], ids[phase])
             elif ev == 'cycle-end':
                 need(phase == 'original' and cycle == row['cycle'] and rows and detail_rows.get(row['idle']['at_ns']) == row['idle']
-                     and rows[0]['recorded_at_ns'] >= cycle_begin and rows[-1]['recorded_at_ns'] < row['idle']['at_ns']
+                     and rows[0]['recorded_at_ns'] >= cycle_begin and idle_after(row['idle'], rows[-1]['recorded_at_ns'])
                      and received - cycle_begin <= g.TIMES['cycle_seconds']*NS, 'cycle duration, occupancy or evidence missing')
                 summary = playback(rows, w.cycle(cycle), pairs[phase], phase, cycle)
                 need(summary == row['summary'], 'cycle summary changed on replay')
@@ -722,7 +726,8 @@ def replay(path, *, sealed=False):
                 start = at
             elif ev == 'window-end':
                 need(start and end is None and cycle is None and row['pair'] == pairs['original'] and
-                     detail_rows.get(row['witness']['at_ns']) == row['witness'] and at <= row['witness']['at_ns'] <= received,
+                     detail_rows.get(row['witness']['at_ns']) == row['witness'] and idle_after(row['witness'], at)
+                     and row['witness']['at_ns'] <= received,
                      'no live telemetry seal after window')
                 covered('original', received)
                 end = at
@@ -754,7 +759,7 @@ def replay(path, *, sealed=False):
                 fixed = playback(rows, idle_control(), replacement, 'replacement', 'recovery-idle')
                 need(recovery.get('first_reply_quality') == 'pass' and fixed['prompt'] == row['occupancy'] == baseline[1]
                      and fixed['produced'] == 1 and detail_rows.get(row['idle']['at_ns']) == row['idle']
-                     and rows[-1]['recorded_at_ns'] < row['idle']['at_ns'], 'wrong first reply or incomparable memory')
+                     and idle_after(row['idle'], rows[-1]['recorded_at_ns']), 'wrong first reply or incomparable memory')
                 recovery['deltas'] = compare_idle(baseline[0], row['idle'], pairs['original'], replacement, absolute=True)
                 need(row['deltas'] == recovery['deltas'], 'replacement memory calculations differ')
                 rows = []
