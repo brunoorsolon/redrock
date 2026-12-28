@@ -1,6 +1,10 @@
 # B · Reuse shared prefixes after a conversation changes
 
-[Roadmap](README.md) · Proposal [#96](https://github.com/brunoorsolon/redrock/issues/96) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Source: [#96](https://github.com/brunoorsolon/redrock/issues/96) · [Hardware and evidence rules](evidence.md)
+
+**B1–B2 investigated; B3–B4 parked.** The [CPU checkpoint](https://github.com/brunoorsolon/redrock/issues/96#issuecomment-8152963452) found an opportunity but no verified safe new restore position. Keep exact extensions and fresh fallback. Look for an upstream solution that preserves sliding-window rows, sparse state and ownership before proposing another diagnostic. Do not design a new cache by default.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
 
 **Question:** How much repeated prefill can we safely avoid on edited coding conversations? [Hy4 HTTP](../qualification/hy4-http.md) reused 40,003 of 40,020 positions for a true extension. It reused none on the modified ledger replay at 262,144 context. The middle replay took 312.69 seconds to first token versus 0.82 seconds in a different llama.cpp setup. These timings motivate an investigation, not a predicted gain.
 

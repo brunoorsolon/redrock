@@ -17,8 +17,18 @@ cmake --build "$build" --parallel 4 --target engine_test literals_test picture_c
 # These two require a private full expert pack; they remain part of attended model validation.
 ctest --test-dir "$build" --output-on-failure --no-tests=error --timeout 120 --parallel 2 \
   --exclude-regex '^(expert_parity|pool_test)$'
+python3 "$root/tests/qwen4_grid_rewind.py" --test "$build/bin/qwen4_conversations_test"
 "$build/bin/engine_test" "$root/frontend/tests/fake-engine.py"
 for test in literals_test picture_cache_test hy4_sampling_test; do
   "$build/bin/$test"
 done
 timeout 180 bash "$root/frontend/tests/e2e.sh" "$build/bin/unbiased-strata"
+timeout 30 python3 "$root/frontend/tests/test_owned_run.py" -v
+timeout 30 python3 "$root/docs/qualification/qwen4-rtx3080/test_soak.py" -v
+trace_dir=$(mktemp -d "$build/mixed-turns-XXXXXX")
+timeout 45 python3 "$root/frontend/tests/mixed_turns.py" "$build/bin/unbiased-strata" \
+  "$root/third_party/llama.cpp/models/ggml-vocab-qwen35.gguf" "$trace_dir/attempt"
+timeout 45 python3 "$root/frontend/tests/test_soak_replay.py" -v --adapter "$build/bin/unbiased-strata" \
+  "$root/third_party/llama.cpp/models/ggml-vocab-qwen35.gguf" "$trace_dir/rehearsal"
+timeout 75 python3 "$root/frontend/tests/test_soak_recovery.py" -v --adapter "$build/bin/unbiased-strata" \
+  "$root/third_party/llama.cpp/models/ggml-vocab-qwen35.gguf" "$trace_dir/recovery"

@@ -2,6 +2,10 @@
 
 [Roadmap](README.md) · [Hardware and evidence rules](evidence.md) · Source: [#11](https://github.com/brunoorsolon/redrock/issues/11). **Critical:** routing or slot reuse can disclose another request’s data. Opt in explicitly. Keep single-request defaults, cache and supported speculation unchanged.
 
+**Upstream check only.** Look for an existing engine and protocol that admit overlapping decode with isolated routing, state and cancellation. If absent, document the gap and keep serial behavior. Do not start a scheduler or serving-stack rewrite. Any future integration still needs the isolation and failure tests below.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
+
 ## Proposed work
 
 | ID | Requires | Result |

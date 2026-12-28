@@ -19,7 +19,10 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_GEN_FILE   if set, append every received GEN/GENI line to this file
   FAKE_REUSED     number reused tokens reported in DONE (default 0)
   FAKE_ARGS_FILE  if set, write the received arguments there, one per line, before READY
+  FAKE_PLAN_FILE  if set, read one JSON {mode, tokens} plan per GEN (mixed_turns.py)
+  FAKE_WIRE_FILE  if set, append timestamped protocol lines as JSONL
 """
+import json
 import os
 import select
 import sys
@@ -28,12 +31,23 @@ import time
 out = sys.stdout
 
 
+env = os.environ.get
+wire = env("FAKE_WIRE_FILE")
+
+
+def trace(direction, line):
+    if wire:
+        event = {"at_ns": time.monotonic_ns(), "pid": os.getpid(), "direction": direction, "line": line}
+        with open(wire, "a") as f:
+            f.write(json.dumps(event) + "\n")
+
+
 def say(s):
     out.write(s + "\n")
     out.flush()
+    trace("out", s)
 
 
-env = os.environ.get
 if env("FAKE_ARGS_FILE"):
     with open(env("FAKE_ARGS_FILE") + ".part", "w") as f:
         f.writelines(a + "\n" for a in sys.argv[1:])
@@ -71,8 +85,20 @@ def stop_requested():
     return stop
 
 
+def hold_for_stop():
+    # Timed only by the client: prefill/decode cannot race ahead of the disconnect.
+    # The outer adapter/test deadline bounds teardown if STOP never arrives.
+    line = readline()
+    trace("in", line)
+    if line == "QUIT":
+        sys.exit(0)
+    if line != "STOP":
+        raise RuntimeError(f"expected STOP before another request, got {line!r}")
+
+
 while True:
     line = readline()
+    trace("in", line)
     if line == "QUIT":
         sys.exit(0)
     if line == "STOP" or line == "":
@@ -87,6 +113,36 @@ while True:
     if env("FAKE_GEN_FILE"):
         with open(env("FAKE_GEN_FILE"), "a") as f:
             f.write(line + "\n")
+    if env("FAKE_PLAN_FILE"):
+        with open(env("FAKE_PLAN_FILE")) as f:
+            plan = json.load(f)
+        mode = plan["mode"]
+        tokens = plan["tokens"][:max_new]
+        if mode == "error":
+            say("ERR fixture error")
+            continue
+        if mode != "stall":
+            say("RESUME 0")
+            processed = 1 if mode == "prefill" else prompt_n
+            say(f"PP {processed} {prompt_n} 1 1000")
+            if mode == "decode":
+                tokens = tokens[:1]
+            for token in tokens:
+                if mode != "prefill":
+                    say(f"T {token}")
+        if mode in ("prefill", "decode", "stall", "missing-terminal"):
+            hold_for_stop()
+            if mode in ("stall", "missing-terminal"):
+                # No natural DONE. Give the cancelled request a distinct recovery terminal
+                # so the adapter can prove that it drains before accepting the next GEN.
+                say("ERR fixture released by STOP")
+                continue
+            finish = "cancel"
+        else:
+            finish = "stop"
+        produced = len(tokens) if mode in ("reply", "decode") else 0
+        say(f"DONE {produced} {prompt_n} 1 1 {finish} 0 0 0")
+        continue
     if env("FAKE_ERR"):
         say("ERR " + env("FAKE_ERR"))
         continue

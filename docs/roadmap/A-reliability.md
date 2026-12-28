@@ -1,6 +1,10 @@
 # A · Continuous server reliability
 
-[Roadmap](README.md) · Proposal [#95](https://github.com/brunoorsolon/redrock/issues/95) · [Hardware and evidence rules](evidence.md)
+[Roadmap](README.md) · Source: [#95](https://github.com/brunoorsolon/redrock/issues/95) · [Hardware and evidence rules](evidence.md)
+
+**Measurement complete.** [PR #146](https://github.com/brunoorsolon/redrock/pull/146) records two passing uninterrupted windows: [80 Qwen4 CUDA cycles and a separate restart pass](https://github.com/brunoorsolon/redrock/issues/108#issuecomment-8138143764), and [90 Hy4 HIP cycles with a failed recovery criterion](https://github.com/brunoorsolon/redrock/issues/111#issuecomment-8158524365). The Hy4 replacement replied and cleaned up, but 35 → 27 threads exceeded the frozen ±4 tolerance. Preserve the failure; it is not proof of a leak. Keep regression fixtures here. Future routine soaks and optional A5 grading belong in Kopernik.
+
+> [Historical scope](README.md#specifications) below preserves the original tests and work IDs, not instructions to start them.
 
 **Question:** Can one adapter and one engine serve a mixed workload for hours without leaking state or resources? The [Hy4 ledger](../qualification/report-cards/hy4-redrock-hip/attempts.json) records 252 native requests across 58 attempts with requests, but no more than 16 within an attempt. The longest attempt lasted about 32 minutes. The [coding driver](../qualification/qwen4-hip-control/run.py) starts a separate server per task. Adding more tasks does not test the lifetime of one server.
 
@@ -10,7 +14,7 @@
 |---|---|---|
 | A1 | — | CPU-only repeatable request cycles. Correlate client calls, native completion, process identity and follow-up. Detect a wrong reply and a stalled response. |
 | A2 | A1 | Exercise admission, telemetry, bounded shutdown and recovery under injected faults. Reproduce the verdict from recorded evidence. |
-| A3 | A2 and verified z20 integrity | Run the pilot on the exact Qwen4 CUDA configuration. Report only that configuration. |
+| A3 | A2 and verified z20 integrity | Run the bounded historical-edit diagnostics first, then [corrected-build endurance](../qualification/qwen4-rtx3080/soak.md#corrected-endurance-only) on the exact Qwen4 CUDA configuration. Require a final-binary cache comparison before warm-up; earlier diagnostics do not qualify it. No cumulative execution expiry; retain guarded phase limits, scratch retention and both #87 checks. Report the four independent qualification verdicts for that configuration only. |
 | A4 | A2, independent of A3 | Test the [9 GiB expert-arena Hy4 setup](../qualification/hy4-http.md) on the R9700. Record Qwen4 separately if tested. |
 | A5 | Separate value decision | Optional quality study. It does not block or substitute for A1–A4. |
 

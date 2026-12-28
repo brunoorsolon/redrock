@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
 #include <random>
 #include <thread>
 
@@ -32,7 +33,7 @@ uint64_t mix(uint64_t h, int32_t t) { return (h ^ (uint64_t) (uint32_t) t) * 0x9
 struct Fake {
     static constexpr int64_t ctx = 1 << 16;
     uint64_t h = 1;
-    int64_t at = 0, read = 0;
+    int64_t at = 0, read = 0, last_loaded = -1;
     size_t state = 8;   // bytes a checkpoint takes; the hash is the first 8
     std::vector<uint64_t> a = std::vector<uint64_t>(ctx), b = std::vector<uint64_t>(ctx);
 
@@ -45,7 +46,7 @@ struct Fake {
     }
     size_t state_bytes() const { return state; }
     void save_state(uint8_t* dst) const { std::memcpy(dst, &h, 8); }
-    void load_state(const uint8_t* src, int64_t pos) { std::memcpy(&h, src, 8), at = pos; }
+    void load_state(const uint8_t* src, int64_t pos) { std::memcpy(&h, src, 8), at = last_loaded = pos; }
     size_t row_bytes() const { return 16; }
     void save_rows(int64_t first, int64_t n, uint8_t* dst) const {
         std::memcpy(dst, &a[(size_t) first], (size_t) n * 8);
@@ -753,8 +754,123 @@ void spill() {
     check(std::memcmp(s->data(), want.data(), n) == 0, "and reads back the same after its pages left");
 }
 
-int main() {
+// This isolates checkpoint choice and the restored fake rows/state, not GPU arithmetic.
+void grid_rewind(const std::vector<int32_t>& long_ids, const std::vector<int32_t>& extension,
+                 const std::vector<int32_t>& edit) {
+    check(long_ids.size() == 33845 && extension.size() == 33871 && edit.size() == 33871, "frozen prompt lengths");
+    for (const int64_t read_width : {0, 33870}) {
+        far = read_width;  // checkpoint capture/eviction via before() and inside()
+        for (const bool grid : {false, true}) {
+            CacheOptions o = options(grid ? 64 : 0);
+            o.grid_on_prompt_end_rewind = grid;
+            Chat c(o);
+            auto first = long_ids;
+            check(c.ask(first, 0) == 0, "long prompt is cold");
+            // Echo the five actually evaluated answer tokens in the extension (not the displayed EOS).
+            for (const int32_t t : {2232, 220, 15, 15, 16}) {
+                c.e.eval(&t, 1);
+                c.kept.read(&t, 1);
+                first.push_back(t);
+            }
+            check(std::equal(first.begin(), first.end(), extension.begin()), "frozen live extension");
+            auto next = extension;
+            check(c.ask(next, 0) == 33850 && c.e.last_loaded == -1, "live append does not restore");
+            auto edited = edit;
+            const int64_t desired = grid ? 32768 : 33844;
+            check(c.ask(edited, 0) == desired && c.e.last_loaded == desired && c.e.holds(edit),
+                  "exact edited prompt restores the expected retained mark and correct rows");
+            check(c.ask(edited, 0) == 33870 && c.e.last_loaded == 33870,
+                  "unchanged 33871-token edit still reads just the last token");
+        }
+    }
+}
+
+void grid_neighbors() {
+    for (const int64_t read_width : {0, 40}) {
+        far = read_width;
+        for (const int64_t n : {14, 17}) {  // incidental off-grid and grid-aligned prompt ends
+            CacheOptions o = options(64);
+            o.park_min = 1;
+            o.every = 8;
+            o.grid_on_prompt_end_rewind = true;
+            const auto prefix = text(12, (int) n);
+            const auto extended = prefix + text(13, 5);
+            const auto prepare = [&](Chat& c, int64_t turn = -1) {
+                auto p = prefix;
+                check(c.ask(p, 0, turn) == 0, "neighbor prefix starts cold");
+                check(c.ask(p, 0, turn) == n - 1 && c.e.last_loaded == n - 1, "unchanged prefix keeps its end mark");
+                auto q = extended;
+                check(c.ask(q, 0) == n, "exact prefix extends live");
+            };
+            for (const int64_t edit_at : {int64_t{7}, int64_t{8}, int64_t{9}, n - 2, n - 1, n}) {
+                Chat c(o);
+                prepare(c);
+                auto edited = extended;
+                edited[(size_t) edit_at] ^= 1;
+                // Stay at or below the common prefix, including equality at the grid.
+                const int64_t want = edit_at < 8 ? 0 : edit_at >= 16 ? 16 : 8;
+                c.e.last_loaded = -1;
+                check(c.ask(edited, 0) == want && c.e.last_loaded == (want ? want : -1),
+                      "edit before, at, and after the periodic or prompt-end boundary");
+            }
+
+            Chat parked(o);
+            prepare(parked);
+            auto off_topic = std::vector<int32_t>{-1, 2, 3};
+            check(parked.ask(off_topic, 0) == 0 && parked.kept.parked() == 1, "extension is parked");
+            auto edited = extended;
+            edited[(size_t) n] ^= 1;
+            const int64_t want = n == 14 ? 8 : 16;
+            check(parked.ask(edited, 0) == want && parked.e.last_loaded == want, "parked slot restores grid");
+            parked.e.last_loaded = -1;
+            check(parked.ask(edited, 0, -1, false) == 0 && parked.e.last_loaded == -1, "cache_prompt bypass preserved");
+        }
+        CacheOptions o = options(0);
+        o.grid_on_prompt_end_rewind = true;
+        for (const int64_t every : {0, 8}) {
+            o.every = every;
+            for (const int64_t turn : {-1, 13}) {
+                Chat c(o);
+                auto p = text(12, 14);
+                c.ask(p, 0, turn);
+                auto q = p + text(13, 5);
+                c.ask(q, 0);
+                check(c.kept.pin_current("prefix") == Restored::ok, "pin inherits mark origin");
+                auto other = std::vector<int32_t>{-1, 2, 3};
+                c.ask(other, 0);
+                q[14] ^= 1;
+                const int64_t want = turn >= 0 ? 13 : every;
+                check(c.ask(q, 0) == want && c.e.last_loaded == (want ? want : -1),
+                      "explicit turn, periodic fallback, and no grid through cached slots");
+            }
+        }
+        CacheOptions o_turn = options(0);
+        o_turn.every = 8;
+        o_turn.grid_on_prompt_end_rewind = true;
+        Chat turn_inside(o_turn);
+        auto p = text(12, 20);
+        turn_inside.ask(p, 0, 13);
+        p[14] ^= 1;
+        check(turn_inside.ask(p, 0) == 13 && turn_inside.e.last_loaded == 13, "explicit turn survives inside() capture");
+    }
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1) {
+        check(argc == 2 && std::strcmp(argv[1], "--frozen") == 0, "usage: conversations_test [--frozen]");
+        std::vector<int32_t> prompts[3];
+        for (auto& ids : prompts) {
+            size_t n = 0;
+            check(bool(std::cin >> n) && n <= Fake::ctx, "fixture length");
+            ids.resize(n);
+            for (auto& token : ids) check(bool(std::cin >> token), "fixture token");
+        }
+        grid_rewind(prompts[0], prompts[1], prompts[2]);
+        std::printf("conversations_test: exact #108 reproducer passed (%d checks)\n", checks);
+        return 0;
+    }
     spill();
+    grid_neighbors();
     for (const int64_t f : {0, 6000, 700}) {   // 700: reads that start and end between checkpoints
         far = f;
         one_conversation();
