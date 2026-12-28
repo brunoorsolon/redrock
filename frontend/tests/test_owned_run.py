@@ -168,6 +168,59 @@ class OwnedRunTests(unittest.TestCase):
                          {p["pid"] for p in pair.values()})
         self.assertIsNone(sentinel.poll())
 
+    def test_teardown_resamples_adopted_engine_from_stale_scope(self):
+        for over_limit in (False, True):
+            with self.subTest(over_limit=over_limit):
+                run = self.run_fixture(name=f"adopt-{over_limit}", mode="leak")
+                with fault_worker(f"""
+real_scope, real_signal, real_usage = owned_run._scope, owned_run._signal, owned_run._usage
+stale = []
+engine_pid = None
+
+def signal_after_snapshot(owner, ident, sig):
+    global engine_pid
+    if sig != owned_run.signal.SIGTERM:
+        return real_signal(owner, ident, sig)
+    stale.extend(real_scope(owner))
+    engine_pid, = (p['pid'] for p in stale if p['ppid'] == ident['pid'])
+    fd = owned_run.os.pidfd_open(ident['pid'])
+    try:
+        sent = real_signal(owner, ident, sig)
+        assert sent and owned_run.select.select([fd], [], [], .6)[0], 'adapter did not exit'
+    finally:
+        owned_run.os.close(fd)
+    return sent
+
+def first_stale_scope(owner):
+    if stale:
+        snapshot = stale[:]
+        stale.clear()
+        return snapshot
+    return real_scope(owner)
+
+def sample(ident):
+    usage = real_usage(ident)
+    if {over_limit!r} and ident['pid'] == engine_pid and ident['ppid'] == owned_run.os.getpid():
+        usage['rss_bytes'] = 1 << 40
+    return usage
+
+owned_run._signal = signal_after_snapshot
+owned_run._scope = first_stale_scope
+owned_run._usage = sample
+"""):
+                    with self.assertRaises(RunFailed), run:
+                        pair = wait_event(run, "owned-pair")["identity"]
+                result = wait_event(run, "teardown")
+                self.assertTrue(result["cleaned"])
+                self.assertEqual({a["identity"]["pid"] for a in result["actions"] if a["sent"]},
+                                 {p["pid"] for p in pair.values()})
+                if over_limit:
+                    self.assertIn("memory or no-swap limit violated during teardown", result["guard_failure"])
+                    self.assertGreaterEqual(result["last_scope_sample"]["scope_rss_bytes"], 1 << 40)
+                else:
+                    self.assertIsNone(result["guard_failure"])
+                    self.assertEqual({p["pid"] for p in result["leaked"]}, {pair["engine"]["pid"]})
+
     def test_scratch_guard_checks_final_snapshot_after_fast_clean_exit(self):
         run = self.run_fixture(mode="write-on-term")
         with fault_worker("real_signal = owned_run._signal\n"

@@ -336,11 +336,18 @@ def _teardown(adapter, adapter_identity, limits, graceful, directory, group):
                             raise RunFailed("owned process left its guarded scope during teardown")
                     else:
                         samples.append(_usage(ident))
-                except (OSError, RunFailed):
-                    with suppress(ProcessLookupError, FileNotFoundError):
+                except (OSError, RunFailed) as exc:
+                    try:
                         actual, state = _identity(ident["pid"])
-                        if actual["start_ticks"] == ident["start_ticks"] and state != "Z":
-                            raise
+                    except (ProcessLookupError, FileNotFoundError):
+                        continue
+                    if actual["start_ticks"] != ident["start_ticks"] or state == "Z":
+                        continue
+                    if (group is not None or not isinstance(exc, RunFailed) or ident["ppid"] == owner
+                            or actual != {**ident, "ppid": owner}):
+                        raise
+                    # An orphan can become our direct child after the teardown scope scan.
+                    samples.append(_usage(actual))
             if group is not None:
                 try:
                     controls = _controls(group, group.name, limits)
