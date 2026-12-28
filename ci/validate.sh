@@ -5,6 +5,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 build=${1:?usage: ci/validate.sh BUILD_DIRECTORY}
 export PYTHONDONTWRITEBYTECODE=1
 python3 "$root/tools/redrock.py" check
+python3 "$root/docs/qualification/qwen4-cache-replay.py"
 python3 -m unittest discover -s "$root/tools" -p 'test_*.py'
 cmake -S "$root" -B "$build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$build/bin" \
