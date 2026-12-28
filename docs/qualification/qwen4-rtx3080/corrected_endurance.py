@@ -6,10 +6,10 @@ import re
 import soak_workload as w
 
 WORKLOAD = 'corrected-endurance-v1'
-# Bind only after the separate engine PR's independent review and required CI pass.
-SOURCE = ''
-ENGINE_PR = ''
-SHA = ''
+# Separate engine PR's reviewed Linux-CI-green head, packaged for z20 CUDA 86.
+SOURCE = '28070e71b6a662317aee10aac5a2e0317168c8e7'
+ENGINE_PR = 'https://github.com/brunoorsolon/redrock/pull/136'
+SHA = '2506f78eba0d43257024e5b185bd72afeeea031542de2b1c944b00b66bc244cf'
 BUILD = Path('/var/tmp/redrock-108-qualification-build.1jLoQM')
 SOURCE_CHECKOUT = BUILD/'src'
 SCRATCH = (BUILD, Path('/tmp/redrock-deliver-95.R4d4fs'), *map(Path, (
