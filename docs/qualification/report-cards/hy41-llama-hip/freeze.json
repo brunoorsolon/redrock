@@ -1,0 +1,635 @@
+{
+  "schema": 1,
+  "purpose": "Public projection of private frozen C3 comparison controls and evidence identities; this file does not grant hardware operation.",
+  "integration_base": "1b28ef7d089f089a238c046e5901e72ee0ec10c1",
+  "protocol_version": "2.1",
+  "protocol_sha256": "ee468fa05d62296fc4c470cbc95d7428854d32e129983ca7486171740d269ce1",
+  "model_sha256": "86827008018bbe43f3bf709c834b1b9ec4752e6f55189047d329b15b64c306d0",
+  "llama_cpp_commit": "fd36a77cf9f29abaabf0ab43dbd0667110077e15",
+  "engine_sha256": "f4c5e9a67dcd5003a983c555d692fc1289cf4114521734e08abfb23241b19d84",
+  "renderer_effective_sha256": "7ef2cd67236bbafd9477e436fe2882340c2c3cc07ab5a538424cb7c5b2f6065a",
+  "grading_image": "b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340",
+  "scored": {
+    "context": 98304,
+    "seeds": [
+      7,
+      8,
+      9
+    ],
+    "sampling": {
+      "temperature": 0.6,
+      "top_k": 20,
+      "top_p": 0.95,
+      "reasoning_effort": "high"
+    },
+    "cache_prompt": true,
+    "max_tokens": {
+      "tool": 4096,
+      "recovery": 4096,
+      "retrieval-10": 8192,
+      "retrieval-50": 8192,
+      "retrieval-90": 8192,
+      "retrieval-use": 8192
+    },
+    "coding_reply_ceiling": 24576,
+    "reserve": 8704,
+    "coding_tasks": [
+      "bugfix",
+      "md-toc",
+      "kvstore",
+      "investigate",
+      "trap",
+      "long-session"
+    ]
+  },
+  "pre_run_receipts": [
+    {
+      "name": "preflight",
+      "sha256": "7b0ce77f7136cfbb986dc2095c51184685ee7bf66c25a1fb851d67920c3be3e6"
+    },
+    {
+      "name": "grading",
+      "sha256": "284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675"
+    },
+    {
+      "name": "cadence",
+      "sha256": "721946fb3485b3ddb97a1662ab9114dbdfb9fb74200d760f3e5b482ec58721f9"
+    },
+    {
+      "name": "reply-cap",
+      "sha256": "d4c67899cd34022a70b40149f81091e01988d28fb3f71f52b03f30cf08ef2cc2"
+    },
+    {
+      "name": "headroom",
+      "sha256": "688e8dc3e644123bfca1be71a22764b637e3668702a423fcc57a6a91978f1327"
+    },
+    {
+      "name": "headroom-second",
+      "sha256": "cd4848142b52024c9e2809ba2390e2ffc16022e0f9e7e02dc676f67bda2144fd"
+    },
+    {
+      "name": "idle-final",
+      "sha256": "f6a0ff499e3b3f6b229cb4bda48a8a55fda7fd22fbe5af2795cd774e7c7125f7"
+    }
+  ],
+  "frozen_fit": {
+    "262144": {
+      "prefix_record_count": 6229,
+      "longest_prompt_tokens": 253418,
+      "occupancy": 0.9667129516601562,
+      "next_prefix_longest": 253459,
+      "reserve": 8704,
+      "requests": {
+        "retrieval-10": {
+          "prompt_sha256": "f9ace6437a657daa7bf7c053150a50a9c9069c0787b9c4ee5c3f4b554b31f095",
+          "prompt_ids_sha256": "444a0351b6d8852a9bb1b48d2eebd6402fd73d1229c4040b9565bc825aadfe06",
+          "prompt_tokens": 253392,
+          "messages_sha256": "e0f5b04f392a892bd27ae477818c1e0ee2b1865c40074045eecd2e00a8db197a"
+        },
+        "retrieval-50": {
+          "prompt_sha256": "1519b56ebf2438c12a7a9837d256e7c7df8dfd13ac4623af8533f222d8fd22df",
+          "prompt_ids_sha256": "beee03508de6f5636310b9933a46d86141f3f8df91f1bb31e3cf21f820164917",
+          "prompt_tokens": 253393,
+          "messages_sha256": "73f6b0f90c486051e71abcfa5d5da2e68de77114f1ac3e4dc3536fbefe2d6432"
+        },
+        "retrieval-90": {
+          "prompt_sha256": "5469cd34bc1bcaedebc80133228501c200c2ba85add921d4e959b37905596c53",
+          "prompt_ids_sha256": "1365eacbe8eb39e0a356b2a41272f28e8a654d56a67f0c00d9bbe4acbde146ba",
+          "prompt_tokens": 253393,
+          "messages_sha256": "42d65bcd156eda68eddb8046bbff25277a2df2cba308a6f36bfc219d32920411"
+        },
+        "retrieval-use": {
+          "prompt_sha256": "4e607d4034192bb1d4022fc224d684dee64ca0c90f71dee78304adb56e93f14a",
+          "prompt_ids_sha256": "3ba8ff13c955a0b87cb7590690d8a83bbfbbc0d7d1c3357c1382eac5a45b70eb",
+          "prompt_tokens": 253418,
+          "messages_sha256": "9b048d58538f22e4ff7f385c731aa79eab2fe0c6fb48787380d761d2e4660b87"
+        }
+      },
+      "answers": [
+        {
+          "name": "retrieval-10",
+          "index": 622,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 622? Reply with the seal only.",
+          "answer": "6acac35244"
+        },
+        {
+          "name": "retrieval-50",
+          "index": 3114,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 3114? Reply with the seal only.",
+          "answer": "a35e80ecef"
+        },
+        {
+          "name": "retrieval-90",
+          "index": 5605,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 5605? Reply with the seal only.",
+          "answer": "4ab3c2008d"
+        },
+        {
+          "name": "retrieval-use",
+          "index": [
+            622,
+            3114,
+            5605
+          ],
+          "question": "Using the ledger entries above, concatenate in order the seals of ledger entries 622, 3114 and 5605 with hyphens, then a colon, then the sum of their crate quantities. Reply with exactly that string and nothing else.",
+          "answer": "6acac35244-a35e80ecef-4ab3c2008d:688"
+        }
+      ]
+    },
+    "196608": {
+      "prefix_record_count": 4618,
+      "longest_prompt_tokens": 187886,
+      "occupancy": 0.9556376139322916,
+      "next_prefix_longest": 187925,
+      "reserve": 8704,
+      "requests": {
+        "retrieval-10": {
+          "prompt_sha256": "5a2a43a44f16aa355c4ba6f544f81c3874104ef7a64bd65992f3e32d6d1e28f9",
+          "prompt_ids_sha256": "21cf301de974b4c544aa4688884308fb1f85b5e2082bf292bb828812cdd8dca1",
+          "prompt_tokens": 187860,
+          "messages_sha256": "6e6348e2f14f544324c6f7b0656320819dbc793c489ffa65704bb38124bf7081"
+        },
+        "retrieval-50": {
+          "prompt_sha256": "8d41426ed154c07d89bde84fbdef00c6d9f864e2d56f5b8d453616bb8d46a0ba",
+          "prompt_ids_sha256": "8cdfd8f68f1b214a879e3b4897bcf963e90384f3af98f5629ff67c44133ac435",
+          "prompt_tokens": 187861,
+          "messages_sha256": "040e254d28033ca7801cba49fad3b50b50c56e8123219fb756040c8d6ff678d5"
+        },
+        "retrieval-90": {
+          "prompt_sha256": "799e2fde88a2c0334e6d4cd276ce2dcf1880b4de6f0fa93d358abb496717915f",
+          "prompt_ids_sha256": "45dfc2bb949b16e4d7c9ec56a89614f3db5e375c7db53d0a64515daa433f7973",
+          "prompt_tokens": 187861,
+          "messages_sha256": "aea4204118f1bb331630a0d4d108c34a11bb0f2f76e960e2d6bddc9e9a7cec17"
+        },
+        "retrieval-use": {
+          "prompt_sha256": "537754dcfe368b200a84240a9577a2f2d969e3c858a746f23ea88db625359597",
+          "prompt_ids_sha256": "1c39545febb9eb16adcb69edd24740c3e5677cc1924c2358e4a216cfa88609b4",
+          "prompt_tokens": 187886,
+          "messages_sha256": "b802ce6f247ad61ef5bc97e8e69e555faf46cd83b0313714e7e3337db055cbaf"
+        }
+      },
+      "answers": [
+        {
+          "name": "retrieval-10",
+          "index": 461,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 461? Reply with the seal only.",
+          "answer": "cb6eb13160"
+        },
+        {
+          "name": "retrieval-50",
+          "index": 2308,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 2308? Reply with the seal only.",
+          "answer": "53171d406c"
+        },
+        {
+          "name": "retrieval-90",
+          "index": 4155,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 4155? Reply with the seal only.",
+          "answer": "6250b0654d"
+        },
+        {
+          "name": "retrieval-use",
+          "index": [
+            461,
+            2308,
+            4155
+          ],
+          "question": "Using the ledger entries above, concatenate in order the seals of ledger entries 461, 2308 and 4155 with hyphens, then a colon, then the sum of their crate quantities. Reply with exactly that string and nothing else.",
+          "answer": "cb6eb13160-53171d406c-6250b0654d:989"
+        }
+      ]
+    },
+    "131072": {
+      "prefix_record_count": 3007,
+      "longest_prompt_tokens": 122366,
+      "occupancy": 0.9335784912109375,
+      "next_prefix_longest": 122406,
+      "reserve": 8704,
+      "requests": {
+        "retrieval-10": {
+          "prompt_sha256": "2073fbb04cbc54badd961b799782f36b9ea806e22a507b7fe80bf42ecf8fb6f9",
+          "prompt_ids_sha256": "b23e8642102ffae21f5165b7a7a7cc164c900667bc30c57a2195aabf48419ea6",
+          "prompt_tokens": 122340,
+          "messages_sha256": "999e6bc8bac43840b9708aeb9a4365c8ffe91d7cf4f539859e9c6b6eeecbfd12"
+        },
+        "retrieval-50": {
+          "prompt_sha256": "483a9ddd3fe9827a00677085847099e2eecd979222f473f02a714ff42c1d4232",
+          "prompt_ids_sha256": "c1cc867be832389c910632f31eec569c75dd9e092c1452fbe514e65d4457753a",
+          "prompt_tokens": 122341,
+          "messages_sha256": "0b7d6528015271224a6a602e3566d2d26922ef4e0f09e7a22dc41d84a73b8df9"
+        },
+        "retrieval-90": {
+          "prompt_sha256": "2bc3241bb89f2d06508a7385f5da502ebf20bf6127c5bb0d0efff5ca364c9cb8",
+          "prompt_ids_sha256": "1473489aca83b02d5fa4999b048ee66e53b770e5c019fff36a34920000147929",
+          "prompt_tokens": 122341,
+          "messages_sha256": "80360c0ce840ecc453824ba7e03d76e8aee27910bd7753c52c2c840df9ffe6c1"
+        },
+        "retrieval-use": {
+          "prompt_sha256": "e2c6fe93f7dfe8b3c05194cbceefa083bac3e7068f6f180df59f31f19f4bcdde",
+          "prompt_ids_sha256": "4780b415a1440494488a36d847292936c95a2654d363075354cb2812fb462269",
+          "prompt_tokens": 122366,
+          "messages_sha256": "fa87bb92ff58ad63a7e89c8229d3542e86157b921694896dc443a3b0f9a9b7ef"
+        }
+      },
+      "answers": [
+        {
+          "name": "retrieval-10",
+          "index": 300,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 300? Reply with the seal only.",
+          "answer": "008b4cc6f2"
+        },
+        {
+          "name": "retrieval-50",
+          "index": 1503,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 1503? Reply with the seal only.",
+          "answer": "9afaf2ae58"
+        },
+        {
+          "name": "retrieval-90",
+          "index": 2705,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 2705? Reply with the seal only.",
+          "answer": "c4db162ff5"
+        },
+        {
+          "name": "retrieval-use",
+          "index": [
+            300,
+            1503,
+            2705
+          ],
+          "question": "Using the ledger entries above, concatenate in order the seals of ledger entries 300, 1503 and 2705 with hyphens, then a colon, then the sum of their crate quantities. Reply with exactly that string and nothing else.",
+          "answer": "008b4cc6f2-9afaf2ae58-c4db162ff5:1327"
+        }
+      ]
+    },
+    "98304": {
+      "prefix_record_count": 2201,
+      "longest_prompt_tokens": 89580,
+      "occupancy": 0.9112548828125,
+      "next_prefix_longest": 89621,
+      "reserve": 8704,
+      "requests": {
+        "retrieval-10": {
+          "prompt_sha256": "ac67ee0ae8ba435a7aa00a7cf2fa259a76cf922833a7fee570036bbb62fa39d6",
+          "prompt_ids_sha256": "0ec9dbd2136679a6c48c75988cc299e69ec40b217e3cd921bc31cabe406d5443",
+          "prompt_tokens": 89554,
+          "messages_sha256": "92d468d4034786e0fc5bfc45a952bbf7f67aece4971d883f8a2eb9510cf3c0fb"
+        },
+        "retrieval-50": {
+          "prompt_sha256": "731459c1945f0a0c7729673b854fca3e0dff79e91f578325504183cc7cfa59b4",
+          "prompt_ids_sha256": "1380149e4a9321ea9d864c1326fdb6fc3281b9385bc9680c804ee60f7f9610fd",
+          "prompt_tokens": 89555,
+          "messages_sha256": "27fabf964b27ac8ec7889ef5f6896b0c4f18940c56f17c4cf09a50eb5dc4f8bc"
+        },
+        "retrieval-90": {
+          "prompt_sha256": "5637594fa5f014322f53e2669e516a20caa7f4b1d1ed2f7b621d6ca87d3d0aee",
+          "prompt_ids_sha256": "6e0f26f508d705cff7e0aeb26613e7861d2ac862dc63a4d827f50c26cc604d6d",
+          "prompt_tokens": 89555,
+          "messages_sha256": "220a55fc88471282942bd498cc4cc0341f13f1d83ffa392b12297c046d442e13"
+        },
+        "retrieval-use": {
+          "prompt_sha256": "a91a232770db1198270797bd92a2242a4b4cd2fef4797a95a786a4f44978b349",
+          "prompt_ids_sha256": "71cb0d910d38e12cd21130f8e0a40c6fc4177b4713b59cda717516f62438afd5",
+          "prompt_tokens": 89580,
+          "messages_sha256": "4e4dfca15d307bbc6979490e3bd104f7de0c45d5ec481a6c1cc27ae568e0c995"
+        }
+      },
+      "answers": [
+        {
+          "name": "retrieval-10",
+          "index": 220,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 220? Reply with the seal only.",
+          "answer": "c16201bb72"
+        },
+        {
+          "name": "retrieval-50",
+          "index": 1100,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 1100? Reply with the seal only.",
+          "answer": "308b320308"
+        },
+        {
+          "name": "retrieval-90",
+          "index": 1980,
+          "question": "From the ledger entries above, what is the manifest seal of ledger entry 1980? Reply with the seal only.",
+          "answer": "ea1af805e3"
+        },
+        {
+          "name": "retrieval-use",
+          "index": [
+            220,
+            1100,
+            1980
+          ],
+          "question": "Using the ledger entries above, concatenate in order the seals of ledger entries 220, 1100 and 1980 with hyphens, then a colon, then the sum of their crate quantities. Reply with exactly that string and nothing else.",
+          "answer": "c16201bb72-308b320308-ea1af805e3:1496"
+        }
+      ]
+    }
+  },
+  "initial_coding_prompts": {
+    "bugfix": {
+      "prompt_sha256": "32190eb1c1ddfcef7da6e60108e788363172c68798dcee0e349bbc3efdc1cdbe",
+      "prompt_ids_sha256": "ef6fa3614efa41c6a657c4ec7e26e4ee2a6a08aacee3a22e2891a3a63174e77c",
+      "prompt_tokens": 1501,
+      "messages_sha256": "880feeda0d2c3d6524009e8902e4e809798e4968c999601687314df57c1804f8"
+    },
+    "md-toc": {
+      "prompt_sha256": "248aadda6bc40cb7fe5e034880382e884da9928ecb2cebb71c8cd7e7d4a51d60",
+      "prompt_ids_sha256": "1cb5b2368953e49dbdbc59e75ab32a65aecf74814291e547d088d7593fca7906",
+      "prompt_tokens": 1710,
+      "messages_sha256": "295390f78d40f9af49ce85c404289f51311f8ce5d95ba9ba4ff01987a07041f9"
+    },
+    "kvstore": {
+      "prompt_sha256": "1953ea511901bdcfd1cd7323b610511330aa0505f617dd1bad5f28ee30b2563c",
+      "prompt_ids_sha256": "63c2b61b96799f252fa6eb59aad008734edad730a68c10cb6a4ee61529fdc1fd",
+      "prompt_tokens": 1681,
+      "messages_sha256": "84deb140d1bd2a7661b9381b4911f4137ff27846fce6c40d7e7ed5a60d180f2d"
+    },
+    "investigate": {
+      "prompt_sha256": "5b4c71b5933125b10e5d9a4eccf629ff4dac06c587fcf6134f9fa2f2240a1ea0",
+      "prompt_ids_sha256": "7d432aad6e27c2437b2276f529a2ab0f8e68f37ed706870ff0b1ab29bdc65ed6",
+      "prompt_tokens": 1501,
+      "messages_sha256": "15fb9e312d8c117edb6ae5e784040ba218c514118b1a63ce8d81c450a4d7bfcd"
+    },
+    "trap": {
+      "prompt_sha256": "c7ef659355f8d424a629f967da1beaf8fad52fc64b184633528a098b51250701",
+      "prompt_ids_sha256": "d9a873633e57dd0c587d27a172d549ae9f67f402e5b47f598f14874f88ef3a50",
+      "prompt_tokens": 1481,
+      "messages_sha256": "efe39365de5bb94aa1d8916b91b881ce313a81ce7d5f1e3d85010373cd810ed6"
+    },
+    "long-session": {
+      "prompt_sha256": "f3cb71d2faa2510b48e47c63e04a4613422ef9ca723ce6011725fbf67e4b7ecb",
+      "prompt_ids_sha256": "e2d1902d4638da765882d3cb798e12212a8fb2be6df2b9a4f6ecf5722425fc3e",
+      "prompt_tokens": 74872,
+      "messages_sha256": "2f0fa2173b70795bd55631db280b035302c911fecb15f4ace1939c775857f1f8"
+    }
+  },
+  "initial_tool_recovery_prompts": {
+    "tool-first": {
+      "prompt_sha256": "580cbfabd9732bb43caede82f10bc9be42d10a9eb8684d96536c0680c2546619",
+      "prompt_ids_sha256": "a6f1340040fcc4a48dd5632b6828131faad262de480c60cef2ad2d706f5178e8",
+      "prompt_tokens": 194,
+      "messages_sha256": "464dfd715ebcb2db5105389e284146efb46e49c9519daf73fc3f867f37df18e4"
+    },
+    "recovery-cancel": {
+      "prompt_sha256": "30ff36b4c1fadeebde60be25e6e17100203523945591c74aacfe8d82a4de606e",
+      "prompt_ids_sha256": "676b2aaec070c6d0606f0afdf01b5426a8935b50e8aeca4aa225ff130944618d",
+      "prompt_tokens": 36,
+      "messages_sha256": "4e371e576b3c291555f0b112575117ae5f124124b5cb1092f0b8002a7e454a2c"
+    },
+    "recovery-after": {
+      "prompt_sha256": "c21a3cad42bde9e94eb5ef8d5a72132f6f8d9c4c761635b6d766e8912261fbb9",
+      "prompt_ids_sha256": "430fb82a7622195ad9118da8c54d569270ae3bda7bcb3d9cb57f56eda804314e",
+      "prompt_tokens": 26,
+      "messages_sha256": "d07e6215f015ff7588c7ca77bc4e266d958c6077dbdff237d4b9dcb76fd4fe8e"
+    }
+  },
+  "initial_budget": {
+    "total_seconds": 57600,
+    "protected_ceiling_seconds": 47700,
+    "preflight_charge": 398,
+    "unassigned_seconds": 9502,
+    "sum_individual_maxima_seconds": 77550,
+    "schedule_rule": "Only one bounded phase at a time; require its full allowance plus frozen later protected windows. Stop on failed-out admission; the maxima are not a dispatchable aggregate.",
+    "rate_derivation": {
+      "observed_density_prompt": 24423,
+      "average_pp": 82.76505850562457,
+      "late_pp": 83.71421975992614,
+      "decode": 5.766646867845754,
+      "reserved_pp_96k_base": 66.21204680449965,
+      "reserved_decode_96k_base": 4.901649837668891
+    }
+  },
+  "planned_phase_bounds": {
+    "retrieval-262144": {
+      "context": 262144,
+      "kind": "retrieval",
+      "allowance": 7110,
+      "read_gib": 220,
+      "reserve_after": 43200,
+      "protected_seconds": 4500,
+      "first_request_seconds": 5970,
+      "followup_seconds": 1050
+    },
+    "retrieval-196608": {
+      "context": 196608,
+      "kind": "retrieval",
+      "allowance": 5190,
+      "read_gib": 200,
+      "reserve_after": 39690,
+      "protected_seconds": 3510,
+      "first_request_seconds": 4110,
+      "followup_seconds": 990
+    },
+    "retrieval-131072": {
+      "context": 131072,
+      "kind": "retrieval",
+      "allowance": 3600,
+      "read_gib": 180,
+      "reserve_after": 37260,
+      "protected_seconds": 2430,
+      "first_request_seconds": 2580,
+      "followup_seconds": 930
+    },
+    "retrieval-98304": {
+      "context": 98304,
+      "kind": "retrieval",
+      "allowance": 4170,
+      "read_gib": 160,
+      "reserve_after": 35070,
+      "protected_seconds": 2190,
+      "first_request_seconds": 1860,
+      "followup_seconds": 870
+    },
+    "tool-recovery": {
+      "context": 98304,
+      "kind": "tool-recovery",
+      "allowance": 1380,
+      "read_gib": 150,
+      "reserve_after": 34170,
+      "protected_seconds": 900,
+      "request_seconds": 510
+    },
+    "service-restart": {
+      "context": 98304,
+      "kind": "service",
+      "allowance": 420,
+      "read_gib": 150,
+      "reserve_after": 33870,
+      "protected_seconds": 300
+    },
+    "prefix-replay": {
+      "context": 98304,
+      "kind": "prefix",
+      "allowance": 3720,
+      "read_gib": 190,
+      "reserve_after": 31080,
+      "protected_seconds": 2790,
+      "request_seconds": 1620,
+      "followup_seconds": 480
+    },
+    "coding-bugfix-7": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 840,
+      "read_gib": 150,
+      "reserve_after": 30540,
+      "protected_seconds": 540,
+      "task_seconds": 805
+    },
+    "coding-md-toc-7": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 3960,
+      "read_gib": 150,
+      "reserve_after": 27990,
+      "protected_seconds": 2550,
+      "task_seconds": 3925
+    },
+    "coding-kvstore-7": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 4410,
+      "read_gib": 150,
+      "reserve_after": 25080,
+      "protected_seconds": 2910,
+      "task_seconds": 4375
+    },
+    "coding-investigate-7": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 2850,
+      "read_gib": 150,
+      "reserve_after": 23370,
+      "protected_seconds": 1710,
+      "task_seconds": 2815
+    },
+    "coding-trap-7": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 3690,
+      "read_gib": 150,
+      "reserve_after": 20940,
+      "protected_seconds": 2430,
+      "task_seconds": 3655
+    },
+    "coding-long-session-7": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 2370,
+      "read_gib": 170,
+      "reserve_after": 19380,
+      "protected_seconds": 1560,
+      "task_seconds": 2335
+    },
+    "coding-bugfix-8": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 780,
+      "read_gib": 150,
+      "reserve_after": 18870,
+      "protected_seconds": 510,
+      "task_seconds": 745
+    },
+    "coding-md-toc-8": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 4680,
+      "read_gib": 150,
+      "reserve_after": 16350,
+      "protected_seconds": 2520,
+      "task_seconds": 4645
+    },
+    "coding-kvstore-8": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 3180,
+      "read_gib": 150,
+      "reserve_after": 14310,
+      "protected_seconds": 2040,
+      "task_seconds": 3145
+    },
+    "coding-investigate-8": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 3540,
+      "read_gib": 150,
+      "reserve_after": 11880,
+      "protected_seconds": 2430,
+      "task_seconds": 3505
+    },
+    "coding-trap-8": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 2220,
+      "read_gib": 150,
+      "reserve_after": 10470,
+      "protected_seconds": 1410,
+      "task_seconds": 2185
+    },
+    "coding-long-session-8": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 2370,
+      "read_gib": 170,
+      "reserve_after": 9000,
+      "protected_seconds": 1470,
+      "task_seconds": 2335
+    },
+    "coding-bugfix-9": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 990,
+      "read_gib": 150,
+      "reserve_after": 8580,
+      "protected_seconds": 420,
+      "task_seconds": 955
+    },
+    "coding-md-toc-9": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 4710,
+      "read_gib": 150,
+      "reserve_after": 6090,
+      "protected_seconds": 2490,
+      "task_seconds": 4675
+    },
+    "coding-kvstore-9": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 3090,
+      "read_gib": 150,
+      "reserve_after": 4350,
+      "protected_seconds": 1740,
+      "task_seconds": 3055
+    },
+    "coding-investigate-9": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 2340,
+      "read_gib": 150,
+      "reserve_after": 2940,
+      "protected_seconds": 1410,
+      "task_seconds": 2305
+    },
+    "coding-trap-9": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 3690,
+      "read_gib": 150,
+      "reserve_after": 1470,
+      "protected_seconds": 1470,
+      "task_seconds": 3655
+    },
+    "coding-long-session-9": {
+      "context": 98304,
+      "kind": "coding",
+      "allowance": 2250,
+      "read_gib": 170,
+      "reserve_after": 0,
+      "protected_seconds": 1470,
+      "task_seconds": 2215
+    }
+  },
+  "recovery": "Revisions preserved phase settings. No model result was replaced. One author-relay failure is a documented void; one unscored prefix diagnostic resumed after a watchdog stop; three not-started admissions were deferred."
+}

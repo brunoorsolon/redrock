@@ -1,0 +1,22 @@
+{
+  "title": "Report card: Hy4.1-Flash 220B-A12B Q2_K_XL with llama.cpp on the R9700",
+  "identity": {
+    "Rules": "[Protocol 2.1](../comparison-protocol.md) at `1b28ef7d089f089a238c046e5901e72ee0ec10c1`; [C3 freeze](../hy41-c3.md#setup-and-freeze)",
+    "Model": "Serveurperso Hy4.1 XL text `Hy4.1-flash-220B-A12B-v1.0-Q2_K_XL.gguf` at `f5e9853bb5456fef209ac82121a1ef308385d9d8`, 127,144,956,416 B, SHA-256 `86827008018bbe43f3bf709c834b1b9ec4752e6f55189047d329b15b64c306d0`; embedded fused Q8_0 Engram; Tencent Hy License v1.0",
+    "Engine and HTTP adapter": "Unmodified, separately built llama.cpp `fd36a77cf9f29abaabf0ab43dbd0667110077e15` / HIP `gfx1201`, exact `llama-server` SHA-256 `f4c5e9a67dcd5003a983c555d692fc1289cf4114521734e08abfb23241b19d84`; [C2 build and runtime](../hy41-c2.md#exact-inputs-and-build)",
+    "GPU and host": "Radeon AI PRO R9700, `gfx1201`, `0000:03:00.0`, `GPU-26508202313fa2ac`; Ryzen 7 9800X3D, 123 GiB RAM, NVMe, Fedora 44 kernel `7.3.9-200.fc44.x86_64`",
+    "Placement": "Exactly C2's 14/43 layers offloaded (including output), CPU mmap and lazy row reads, F16 KV, one slot with 128-token batch and microbatch, no context shift, drafting off",
+    "Scored settings": "Reasoning `high`, temperature 0.6, top-k 20, top-p 0.95 and prompt reuse enabled; seeds 7, 8, 9 at 98,304; only seed 7 above the floor",
+    "Grader": "Protocol 2.1 acceptance runner and judge rules, immutable local OCI image `b9923edc852c32779e1540e6347ef0da72d3d9460e64a5d4353fc1b78fbe9340` verified at every invocation",
+    "Limits": "Initially 16 hours cumulative (later waived by owner, not exceeded), 80 GiB hard memory/no swap, 16 GiB global reserve, 25 GiB conservative whole-card guard for candidate within 28 GiB card, and per-phase physical read/teardown margins; see [C3 accounting](../hy41-c3.md#safety-and-accounting)",
+    "Grading freeze SHA-256": "`284d98d53052b00008af4f4dc0ae367283c786cefb2fea2998114ce5d7ae6675`; [frozen inputs and limits](hy41-llama-hip/freeze.json)",
+    "Date": "2026-12-27 to 2026-12-28 (UTC)"
+  },
+  "engine_correctness": "This is the upstream control itself, not a new native operator or same-weight numerical candidate. No independent CPU/HIP noise floor, T0, T1 or T2 was measured for this XL file in C3. Neither previously measured Hy4 setup has the same weights and neither is a numerical oracle for Hy4.1. The matched edited-tail diagnostic compares task output and runtime counters, not logit parity.",
+  "notes": [
+    "Read the accompanying [C3 qualification record](../hy41-c3.md) for phase provenance, the difference between fit and actual occupied requests, service and reuse results, and whole-setup comparisons against the two Hy4 cards.",
+    "Larger context results have only one seed per question. The fixed 98,304 context receives all grade points; the edited-tail check is ungraded.",
+    "Physical disk reads are conservative device-wide upper bounds and may include other workloads; no OS cache was forcibly evicted. Whole-card VRAM is sampled, not an attributed candidate-only high-water mark.",
+    "The 196,608-token use request failed after the pinned engine printed a vector assertion; final usage and terminal SSE did not arrive. It remains a failed first result. The seed-7 long-session model run is void only because the author relay rejected a valid smaller reply allowance before the second call reached the server; the protocol replacement is separately identified. Three pre-launch admissions and one ungraded telemetry interruption are not model grades."
+  ]
+}
