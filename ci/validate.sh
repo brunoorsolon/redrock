@@ -17,6 +17,7 @@ cmake --build "$build" --parallel 4 --target engine_test literals_test picture_c
 # These two require a private full expert pack; they remain part of attended model validation.
 ctest --test-dir "$build" --output-on-failure --no-tests=error --timeout 120 --parallel 2 \
   --exclude-regex '^(expert_parity|pool_test)$'
+python3 "$root/tests/qwen4_grid_rewind.py" --test "$build/bin/qwen4_conversations_test"
 "$build/bin/engine_test" "$root/frontend/tests/fake-engine.py"
 for test in literals_test picture_cache_test hy4_sampling_test; do
   "$build/bin/$test"

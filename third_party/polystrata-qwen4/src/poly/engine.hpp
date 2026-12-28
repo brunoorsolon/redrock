@@ -374,6 +374,7 @@ public:
     double numa_share() const { return node_share_; }
     int64_t pos() const { return pos_; }
     int64_t meta_u(const char* key, int64_t fallback) const;
+    bool is_qwen4() const;
     /// The mapped bytes of each of the model's files, the one with the metadata first; {nullptr, 0} for a file
     /// without tensors.
     std::vector<std::pair<const uint8_t*, size_t>> model_views() const;
