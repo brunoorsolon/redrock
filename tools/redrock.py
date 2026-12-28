@@ -203,8 +203,17 @@ def strata_hy4_recipe(args):
                   documents=("docs/HY4.md", "docs/HY4_HIP_FEASIBILITY.md", "docs/KERNEL_POLICY.md"))
 
 
+def strata_dsv41_recipe(args):
+    # DSV41 links its own kernels, not the CUDA K-quant sidecar used by strata/strata-poly.
+    return Recipe(source=ROOT, targets=(args.engine,), outputs=(args.engine,),
+                  defines=(("STRATA_BUILD_DSV41", "ON"),),
+                  documents=("docs/DEEPSEEK41-1017.md", "data/dsv41/unsloth-1017-UD-Q8_K_XL.sha256",
+                             "data/dsv41/chat_template-unsloth-1017.jinja", "tools/dsv41/pack_gguf.py"))
+
+
 RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe,
-           "strata-poly-qwen4": strata_poly_qwen4_recipe, "strata-hy4": strata_hy4_recipe}
+           "strata-poly-qwen4": strata_poly_qwen4_recipe, "strata-hy4": strata_hy4_recipe,
+           "strata-dsv41": strata_dsv41_recipe}
 
 
 def configure_args(args, build, compilers):
@@ -217,7 +226,6 @@ def configure_args(args, build, compilers):
         "CMAKE_SKIP_RPATH": "ON", "STRATA_GGML_DIR": str(recipe.ggml or ROOT / DEPENDENCY),
         "STRATA_PORTABLE": "ON", "STRATA_NATIVE_EXPERTS": "ON",
         "STRATA_FRONTEND": "OFF", "STRATA_BUILD_TESTS": "OFF",
-        "STRATA_BUILD_DSV41": "OFF",
     }
     rest = {
         "STRATA_ENABLE_CUDA": "ON" if args.backend == "cuda" else "OFF",

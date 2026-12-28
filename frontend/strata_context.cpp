@@ -303,6 +303,7 @@ struct strata_context_impl {
     std::vector<std::string> engine_args;
     bool                     engine_is_poly = false;
     bool                     engine_is_qwen4 = false;
+    bool                     engine_is_dsv41 = false;
     bool                     engine_is_hy4 = false;
     bool                     engine_is_ik2 = false;
     bool                     engine_is_inkling_metal = false;
@@ -318,6 +319,7 @@ struct strata_context_impl {
         if (engine_is_inkling_metal) return "strata-inkling";
         if (engine_is_ik2) return "strata-ik2";
         if (engine_is_qwen4) return "strata-poly-qwen4";
+        if (engine_is_dsv41) return "strata-dsv41";
         return engine_is_poly ? "strata-poly" : "strata";
     }
 
@@ -1426,7 +1428,9 @@ bool strata_context::start_engine(const common_params & params, const std::strin
     if (is_pack && !identify_inkling_pack(checkpoint.string(), impl->engine_is_inkling_metal, err)) return false;
 #endif
     impl->engine_is_hy4 = is_pack && !impl->engine_is_inkling_metal;
-    impl->engine_is_qwen4 = !is_pack && std::filesystem::path(engine_exe).filename() == "strata-poly-qwen4";
+    const auto name = std::filesystem::path(engine_exe).filename();
+    impl->engine_is_qwen4 = !is_pack && name == "strata-poly-qwen4";
+    impl->engine_is_dsv41 = !is_pack && name == "strata-dsv41";
     std::vector<std::string> argv;
     argv.push_back(engine_exe);
     argv.push_back("--serve");
@@ -1509,14 +1513,16 @@ bool strata_context::load(common_params & params, std::string & err) {
         if (!I.model) return false;
     } else
 #endif
-    {
+    if (!I.engine_is_dsv41) {
         I.model = llama_model_load_from_file(params.model.path.c_str(), mparams);
     }
     if (I.model == nullptr && !I.engine_is_hy4) {
         // An architecture this llama.cpp does not know (GLM 5.3 Flash's file says "glm5-next", from neurall's fork)
         // still has an ordinary vocabulary and chat template; the engine, not llama.cpp, runs the tensors. A
         // vocabulary-only load reads nothing architecture-specific, so the name is overridden to one llama.cpp knows.
-        LOG_WRN("vocabulary load failed; retrying with general.architecture overridden to \"llama\" (vocabulary only)\n");
+        if (!I.engine_is_dsv41) {
+            LOG_WRN("vocabulary load failed; retrying with general.architecture overridden to \"llama\" (vocabulary only)\n");
+        }
         llama_model_kv_override ov[3] = {};
         snprintf(ov[0].key, sizeof(ov[0].key), "%s", "general.architecture");
         ov[0].tag = LLAMA_KV_OVERRIDE_TYPE_STR;
@@ -1529,7 +1535,12 @@ bool strata_context::load(common_params & params, std::string & err) {
             return id >= 0 && gguf_get_kv_type(meta.get(), id) == GGUF_TYPE_STRING
                 ? gguf_get_val_str(meta.get(), id) : "";
         };
-        if (meta_string("general.architecture") == "inkling2") {
+        const auto arch = meta_string("general.architecture");
+        if (I.engine_is_dsv41 && arch != "deepseek41") {
+            err = "strata-dsv41 requires -m pointing to the DeepSeek V4.1 GGUF's first shard";
+            return false;
+        }
+        if (arch == "inkling2") {
             const std::string pre = meta_string("tokenizer.ggml.pre");
             if (pre == "inkling2" || pre == "inkling" || pre == "gpt-4o") {
                 snprintf(ov[1].key, sizeof(ov[1].key), "%s", "tokenizer.ggml.pre");
@@ -1537,9 +1548,14 @@ bool strata_context::load(common_params & params, std::string & err) {
                 snprintf(ov[1].val_str, sizeof(ov[1].val_str), "%s", "granite-embed-multi-97m");
             }
         }
-        meta.reset();
         mparams.kv_overrides = ov;
-        I.model = llama_model_load_from_file(params.model.path.c_str(), mparams);
+        if (arch == "deepseek41") {
+            // Filename loading follows split.count even in vocab-only mode; the pinned ggml cannot parse the MXFP8 shard.
+            I.model = llama_model_init_from_user(meta.get(), nullptr, nullptr, mparams);
+        } else {
+            meta.reset();
+            I.model = llama_model_load_from_file(params.model.path.c_str(), mparams);
+        }
     }
     if (I.model == nullptr) {
         if (err.empty()) err = "could not read the vocabulary from " + params.model.path;

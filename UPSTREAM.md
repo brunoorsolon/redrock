@@ -410,6 +410,8 @@ architecture, so the engine is upstream Strata's third one, `strata-dsv41` - its
   vocabulary load falls back to the `general.architecture` override (USTRAT-6's path) because the pinned llama.cpp
   does not know `deepseek41`.
 
+Redrock now selects the target through `tools/redrock.py`; see the [1017 text contract](docs/DEEPSEEK41-1017.md). For the pinned Unsloth set, the adapter initializes from the first shard's GGUF metadata so it never tries to parse MXFP8 in the later shards. The runtime package carries the former Strata template fixture with its `dict()` calls adapted for pinned minja; the historical ISTA template is unchanged.
+
 ## Removed
 
 Each entry names the rule above that it satisfies.
