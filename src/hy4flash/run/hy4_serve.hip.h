@@ -8,13 +8,13 @@
 //   stdout, per request:     [RESUME n]  PP <read> <total> <ms> <tok/s> (per prefill chunk)  T <id> (per token)  DONE <generated> <prompt_tokens> <prompt_ms> <decode_ms> <finish>
 //   stdin, any time:         STOP (end the running request at the next token / chunk boundary: DONE ... cancel)   QUIT (or EOF: free the GPU and exit)
 //
-// Only protocol lines go to stdout; everything else goes to stderr. v1 keeps no session between requests (each GEN reads its whole prompt) unless --session-reuse 1: then a
-// prompt that extends the tokens whose KV is resident exactly (no rollback) reads only the rest and says RESUME n. Rollback to a shorter common prefix is not attempted (the SWA ring
-// and the IndexPool's pooled groups would need the care the design note describes); that case resets and reads everything.
+// --session-reuse 1 tries exact extension first. On the R9700 text runner, a matching
+// full-chunk boundary with surviving live state can also resume; otherwise prefill starts at zero.
 //
 // Written against Runner's committed API (init, forward_chunk, head, logits, d_argmax, prefetch_engram, eio); no kernel is touched.
 #pragma once
 #include "hy4_line_input.h"
+#include "hy4_live_rewind.h"
 #include <atomic>
 #include <algorithm>
 #include <chrono>
@@ -263,7 +263,14 @@ inline int hy4_serve_main(const ServeOpts& o) {
     const int V = r.c.vocab, EOS = r.c.eos, EOT = 120008;
     std::vector<int32_t> tok;
     tok.reserve((size_t)max_ctx + 16);  // a stable host buffer: the Engram prefetch thread reads it
-    int fwd = 0;                        // positions whose KV is resident (tok[0, fwd) went through forward_chunk)
+    int fwd = 0;                        // committed IDs in tok, excluding emitted-only IDs
+    LiveRewind live;
+#if defined(HY4_R9700_HIP)
+    const bool live_rewind = !use_spec && o.draft == "off" && o.vision.empty() &&
+                             o.peer_devs.empty() && r.index_on && r.c.kpool == 4 && r.tail_skip == 0;
+#else
+    const bool live_rewind = false;
+#endif
     std::vector<float> hl((size_t)V);
     size_t f2 = 0, t2 = 0;
     HCK(hipMemGetInfo(&f2, &t2));
@@ -364,9 +371,10 @@ inline int hy4_serve_main(const ServeOpts& o) {
             if (vf < ((size_t)4 << 30)) venc.unload();
             r.vis = &vctx;
         }
-        // KV reuse: only a pure extension of what is resident
-        int start = 0;
-        if (!has_images && o.session_reuse && fwd > 0 && fwd < T0 && (int)tok.size() >= fwd && std::equal(tok.begin(), tok.begin() + fwd, q.ids.begin())) start = fwd;
+        const int start = live.start(tok, fwd, q.ids, !has_images && o.session_reuse,
+                                     live_rewind && !r.kv_is_host && T0 <= r.kv_alloc_pos - 16,
+                                     r.kv_gen, r.Tc, r.ring, r.c.window);
+        live.begin(start, r.kv_gen);
         tok.assign(q.ids.begin(), q.ids.end());
         fwd = 0;
         if (start > 0) proto("RESUME %d", start);
@@ -393,6 +401,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
             const double ms = (now_s() - t0) * 1000.0;
             proto("PP %d %d %.0f %.1f", done, T0, ms, (done - start) / std::max(1e-9, ms / 1000.0));
             fwd = done;
+            live.commit(done - T, T, T == r.Tc);
             if (!last && in->stop.load()) {
                 cancelled = true;
                 break;
@@ -408,8 +417,8 @@ inline int hy4_serve_main(const ServeOpts& o) {
         const double t1 = now_s();
         if (cancelled) {
             r.discard_engram_prefetch();
+            live.invalidate(fwd);
             proto("DONE 0 %d %.1f 0.0 cancel", T0, prompt_ms);
-            fwd = 0;
             continue;
         }
         const int room = max_ctx - T0 - 1;
@@ -456,6 +465,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
             }
             if (in->stop.load()) {
                 finish = "cancel";
+                live.disallow_rewind();
                 break;
             }
             if (made >= limit) break;
@@ -464,9 +474,10 @@ inline int hy4_serve_main(const ServeOpts& o) {
                 failed = true;
                 break;
             }
-            fwd = pos + 1;
             r.head(1, 0);
             HCK(hipStreamSynchronize(r.st));
+            fwd = pos + 1;
+            live.commit(pos, 1, false);
             r.pflush();
         }
         if (failed) {
@@ -474,7 +485,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
             return LineInput::exit_if_reading(1);
         }
         if (nonfinite) finish = "nonfinite";
-        if (!o.session_reuse || has_images) fwd = 0;
+        if (!o.session_reuse || has_images || nonfinite) live.invalidate(fwd);
         r.vis = nullptr;
         const double decode_ms = (now_s() - t1) * 1000.0;
         proto("DONE %d %d %.1f %.1f %s 0 0 %d", made, T0, prompt_ms, decode_ms, finish, start);
