@@ -25,6 +25,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       commit: ${{ steps.version.outputs.commit }}
+      targets: ${{ steps.version.outputs.targets }}
     steps:
       - name: Resolve the published release, accepting lightweight and annotated tags
         id: version
@@ -39,6 +40,9 @@ jobs:
           jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false' "$RUNNER_TEMP/release.json"
           commit=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          targets='["gfx1201","gfx1101","sm86"]'
+          if [[ "$TAG" == v1.1.0 ]]; then targets='["gfx1201"]'; fi
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
           printf 'tag=%s\nversion=%s\ncommit=%s\n' "$TAG" "${TAG#v}" "$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (Node 24)
         with:
@@ -56,8 +60,12 @@ jobs:
     permissions:
       contents: read
 
-  hip-bundle:
+  bundle:
     needs: [identity, validate]
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.identity.outputs.targets) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     # No self-hosted runner, GPU devices, host mounts or release credentials.
@@ -69,13 +77,18 @@ jobs:
     env:
       PYTHONDONTWRITEBYTECODE: '1'
       VERSION: ${{ needs.identity.outputs.version }}
+      TARGET: ${{ matrix.target }}
     steps:
       - name: Provision disposable builder (never the operator's host)
-        run: >-
-          dnf install -y git gcc gcc-c++ cmake ninja-build python3 binutils xxd
-          rocm-hip-devel rocblas-devel hipblas-devel rocm-device-libs
-          rocm-comgr-devel rocm-clang-devel numactl-devel libdrm-devel
-          elfutils-libelf-devel libcurl-devel openssl-devel libzstd-devel
+        run: |
+          packages=(git gcc gcc-c++ cmake ninja-build python3 binutils xxd libcurl-devel openssl-devel libzstd-devel numactl-devel)
+          if [[ "$TARGET" == sm86 ]]; then
+            packages+=(tar xz)
+          else
+            packages+=(rocm-hip-devel rocblas-devel hipblas-devel rocm-device-libs rocm-comgr-devel
+                       rocm-clang-devel libdrm-devel elfutils-libelf-devel)
+          fi
+          dnf install -y "${packages[@]}"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (Node 24)
         with:
           ref: ${{ needs.identity.outputs.commit }}
@@ -86,21 +99,34 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE/third_party/llama.cpp"
       - name: Reconstruct the pinned ROCr repair and exercise its policy regression
+        if: matrix.target != 'sm86'
         run: bash ci/prepare-rocr.sh "$RUNNER_TEMP/rocr-source"
-      - name: Compile both HIP engines, adapter and repaired ROCr; assemble source and binary assets
-        run: python3 -B ci/build_release.py --version "$VERSION" --rocr "$RUNNER_TEMP/rocr-source" --work "$RUNNER_TEMP/release-build"
+      - name: Prepare the checksum-pinned CUDA compiler and link-only driver stub
+        if: matrix.target == 'sm86'
+        run: bash ci/prepare-cuda.sh "$RUNNER_TEMP/cuda"
+      - name: Build all selected engines and the matching adapter without a GPU
+        run: |
+          args=()
+          if [[ "$VERSION" != 1.1.0 ]]; then args+=(--target "$TARGET"); fi
+          if [[ "$TARGET" == sm86 ]]; then
+            export CUDA_PATH="$RUNNER_TEMP/cuda"
+            export PATH="$CUDA_PATH/bin:$PATH" LD_LIBRARY_PATH="$CUDA_PATH/lib"
+          else
+            args+=(--rocr "$RUNNER_TEMP/rocr-source")
+          fi
+          python3 -B ci/build_release.py --version "$VERSION" --work "$RUNNER_TEMP/release-build" "${args[@]}"
       - name: Verify every asset checksum
         working-directory: ${{ runner.temp }}/release-build/dist
         run: sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
         with:
-          name: release-bundles
+          name: release-${{ matrix.target }}
           path: ${{ runner.temp }}/release-build/dist/*
           if-no-files-found: error
           retention-days: 30
 
   upload:
-    needs: [identity, hip-bundle]
+    needs: [identity, bundle]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -114,8 +140,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7 (Node 24)
         with:
-          name: release-bundles
+          pattern: release-*
           path: assets
+          merge-multiple: ${{ needs.identity.outputs.version == '1.1.0' }}
       - name: Upload only missing assets to the existing release and verify their digests
         env:
           GH_TOKEN: ${{ github.token }}

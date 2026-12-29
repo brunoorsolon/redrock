@@ -56,6 +56,55 @@ class PublishTest(unittest.TestCase):
     def publish(self):
         publisher.publish('owner/repo', 'v1.1.0', 'a' * 40, self.directory)
 
+    def multi_target(self):
+        root = self.directory / 'artifacts'
+        for target, engines in publisher.ENGINES.items():
+            folder = root / ('release-' + target)
+            folder.mkdir(parents=True)
+            backend, arch = publisher.platform(target)
+            info = {'version': '1.2.0', 'source_commit': self.commit, 'backend': backend, 'architecture': arch}
+            stem = '1.2.0' if target == 'gfx1201' else '1.2.0-' + target
+            paths = ['bin/' + name for name in (*engines, 'unbiased-strata')]
+            paths.append('bin/libstrata_kq.so' if target == 'sm86' else 'lib/libhsa-runtime64.so.1')
+            (folder / (stem + '.json')).write_text(json.dumps(dict(info, schema='redrock-build-candidate/1',
+                status='unqualified', engines=engines, artifacts=[{'path': name} for name in paths])))
+            (folder / (stem + '-runtime.json')).write_text(json.dumps(info))
+            (folder / f'redrock-1.2.0-linux-x86_64-{target}.tar.gz').write_text(target)
+            if target == 'gfx1201':
+                (folder / 'redrock-1.2.0-source.tar.gz').touch()
+                (folder / 'rocr-filtered-gpu-memory-policy.patch').touch()
+            self.part_checksums(folder)
+        return root
+
+    def part_checksums(self, folder):
+        (folder / 'SHA256SUMS').write_text(''.join(f'{publisher.digest(p)}  {p.name}\n'
+                                                for p in folder.iterdir() if p.name != 'SHA256SUMS'))
+
+    def test_complete_matrix_has_one_reproducible_checksum_list(self):
+        root = self.multi_target()
+        files, digests = publisher.release_assets(root, '1.2.0', self.commit)
+        self.assertEqual(len(files), 12)
+        self.assertEqual({name: publisher.digest(p) for name, p in files.items()}, digests)
+        self.assertEqual((root / 'SHA256SUMS').read_text().splitlines(),
+                         [f'{digests[name]}  {name}' for name in sorted(files.keys() - {'SHA256SUMS'})])
+        self.assertEqual(publisher.release_assets(root, '1.2.0', self.commit), (files, digests))
+
+    def test_wrong_runtime_missing_sidecar_or_missing_target_refuses_before_network(self):
+        root = self.multi_target()
+        cuda = root / 'release-sm86'
+        for suffix, key, value in [('-runtime.json', 'architecture', 'gfx1201'), ('.json', 'artifacts', [])]:
+            path = cuda / ('1.2.0-sm86' + suffix)
+            original = path.read_text()
+            path.write_text(json.dumps(json.loads(original) | {key: value}))
+            self.part_checksums(cuda)
+            with self.assertRaises(ValueError):
+                publisher.publish('owner/repo', 'v1.2.0', self.commit, root)
+            path.write_text(original)
+        cuda.rename(self.directory / 'missing')
+        with self.assertRaises(ValueError):
+            publisher.publish('owner/repo', 'v1.2.0', self.commit, root)
+        self.assertEqual(self.requests, [])
+
     def test_uploads_to_existing_release_with_checksums_last_and_preserves_notes(self):
         self.publish()
         self.assertEqual(set(self.uploads), set(self.names) | {'SHA256SUMS'})

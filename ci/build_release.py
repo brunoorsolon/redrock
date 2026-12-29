@@ -226,6 +226,7 @@ def assemble(args):
     output.mkdir()
     cuda = Path(compilers['gpu']).parent.parent if backend == 'cuda' else None
     runtime = runtime_inventory(payloads, rocr, arch, cuda)
+    runtime.update(backend=backend, architecture=arch, source_commit=source['redrock_commit'], version=args.version)
     stem = prefix(args.version, target)
     paths = [(ROOT, '${SOURCE}'), (work, '${WORK}'), (rocr_source or cuda, '${ROCR_SOURCE}' if rocr else '${CUDA_PATH}')]
     def normalize(arg):
@@ -241,7 +242,7 @@ def assemble(args):
         'artifacts': [{'path': str(p.relative_to(bundle)), **identity(p)}
                       for p in sorted(bundle.rglob('*')) if p.is_file() and p.parent.name in ('bin', 'lib')],
         'commands': [[normalize(a) for a in command] for command in commands],
-        'compiler_versions': {name: run(path, '--version').splitlines()[0] for name, path in compilers.items()},
+        'compiler_versions': {name: run(path, '--version') for name, path in compilers.items()},
         'packages': run('rpm', '-qa', '--qf', '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n').splitlines(),
     }
     for name, value in [(stem + '.json', manifest), (stem + '-runtime.json', runtime)]:

@@ -18,4 +18,6 @@ f1d6e5fa74d91c7c18ebeeb13d0067530ad288b6b173b643167a97b8870a3826 cuda_cudart/lin
 ac479efa183ae2e7913b4fe13299ad5c093613b525f88e55433d9c7ffda04ed1 libcublas/linux-x86_64/libcublas-linux-x86_64-13.11.0.59-archive.tar.xz
 COMPONENTS
 rm component.tar.xz
+# nvcc.profile searches lib64; the redistributable archives unpack into lib.
+ln -s lib lib64
 test -x bin/nvcc && test -f lib/stubs/libcuda.so && test -f lib/libcublas.so
