@@ -44,7 +44,11 @@ public:
         if (p0 == full_end_ && full_prompt_chunk) full_end_ += count;
     }
 
-    void invalidate() { full_end_ = 0; }
+    void disallow_rewind() { full_end_ = 0; }
+    void invalidate(int& fwd) {
+        fwd = 0;
+        disallow_rewind();
+    }
 
 private:
     uint64_t kv_gen_ = 0;

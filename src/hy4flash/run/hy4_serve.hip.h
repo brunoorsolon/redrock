@@ -417,8 +417,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
         const double t1 = now_s();
         if (cancelled) {
             r.discard_engram_prefetch();
-            fwd = 0;
-            live.invalidate();
+            live.invalidate(fwd);
             proto("DONE 0 %d %.1f 0.0 cancel", T0, prompt_ms);
             continue;
         }
@@ -466,7 +465,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
             }
             if (in->stop.load()) {
                 finish = "cancel";
-                live.invalidate();
+                live.disallow_rewind();
                 break;
             }
             if (made >= limit) break;
@@ -486,8 +485,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
             return LineInput::exit_if_reading(1);
         }
         if (nonfinite) finish = "nonfinite";
-        if (!o.session_reuse || has_images) fwd = 0;
-        if (!fwd || nonfinite) live.invalidate();
+        if (!o.session_reuse || has_images || nonfinite) live.invalidate(fwd);
         r.vis = nullptr;
         const double decode_ms = (now_s() - t1) * 1000.0;
         proto("DONE %d %d %.1f %.1f %s 0 0 %d", made, T0, prompt_ms, decode_ms, finish, start);

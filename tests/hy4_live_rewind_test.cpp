@@ -91,6 +91,9 @@ int main(int argc, char** argv) {
     upstream_history.tok = shorter;
     upstream_history.commit(shorter, 4299, 1, true);
     assert(upstream_history.positions[1] == 4609 && upstream_history.select(early) == 0);
+    // Same 4300 forwarded IDs as the positive seed, but the prior writes
+    // reach beyond Strata's conservative halo margin at the 4096 boundary.
+    assert(upstream_history.select(late) == 0);
     r.run(shorter, 0, trace("short"));
     r.run(early, 0, trace("early-after-short"));
     r.run(shorter, 0, trace("late-seed"));
@@ -108,7 +111,14 @@ int main(int argc, char** argv) {
     assert(r.live.start(r.tok, r.fwd + 2, late, true, true, r.gen, chunk, ring, window) == 0);
     r.run(late, chunk, trace("late-edit"));
     assert(r.fwd == 4300 && r.positions[4095] == 4095 && r.tok.size() == 4301);
+    assert(r.written_ids[4096] == late[4096] && r.written_ids[4096] != shorter[4096]);
     assert(r.select(early) == 0);
+    auto nonfinite = r;
+    auto late_extension = late;
+    late_extension.push_back(9707);
+    assert(nonfinite.select(late_extension) == 4300);
+    nonfinite.live.invalidate(nonfinite.fwd);
+    assert(nonfinite.select(late_extension) == 0 && nonfinite.select(shorter) == 0);
 
     Replay shortened;
     shortened.run(shorter, 0);
@@ -145,8 +155,7 @@ int main(int argc, char** argv) {
     prefill.live.begin(203, prefill.gen);
     prefill.tok = a;
     prefill.commit(a, 203, chunk, true);
-    prefill.fwd = 0;
-    prefill.live.invalidate();
+    prefill.live.invalidate(prefill.fwd);
     prefill.run(shorter, 0);
     assert(prefill.select(late) == chunk);
 
@@ -155,7 +164,7 @@ int main(int argc, char** argv) {
     decode.run(IDs(a.begin(), a.begin() + 208), 205);
     decode.commit(decode.tok, 208, 1, false);
     decode.tok.push_back(1234);  // emitted when STOP wins, never forwarded
-    decode.live.invalidate();
+    decode.live.disallow_rewind();
     assert(decode.select(decode.tok) == 209);
     decode.run({3681, 26, 13}, 0);
 
