@@ -1,0 +1,22 @@
+--- a/third_party/polystrata-qwen4/src/hy4flash/cpu/hy4_cpu.cpp
++++ b/third_party/polystrata-qwen4/src/hy4flash/cpu/hy4_cpu.cpp
+@@ -757,0 +758 @@
++    int logit_tail = 0;
+@@ -771,0 +773,7 @@
++        else if (a == "--diagnostic-logit-tail" && i + 1 < argc) {
++            const std::string arg = nxt();
++            char* end = nullptr;
++            const long n = std::strtol(arg.c_str(), &end, 10);
++            if (*end || n < 1 || n > 208) die("invalid diagnostic logit tail");
++            logit_tail = (int)n;
++        }
+@@ -775,0 +784 @@
++    if (logit_tail && (!dump || all_logits)) die("diagnostic logit tail requires --dump without --all-logits");
+@@ -788,0 +798 @@
++    if (logit_tail > T) die("diagnostic logit tail exceeds input");
+@@ -803 +813 @@
+-        if (dump) save_npy(out_dir + "/" + nm + ".npy", v.data(), shape);
++        if (dump && (!logit_tail || nm == "logits")) save_npy(out_dir + "/" + nm + ".npy", v.data(), shape);
+@@ -866 +876 @@
+-    int t0 = all_logits ? 0 : T - 1, nt = T - t0;
++    int t0 = all_logits ? 0 : T - (logit_tail ? logit_tail : 1), nt = T - t0;
