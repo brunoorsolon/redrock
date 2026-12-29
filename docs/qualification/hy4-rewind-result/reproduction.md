@@ -15,4 +15,20 @@ Use the #157 output-only [`cpu-logit-tail.patch`](../hy4-rewind-feasibility/cpu-
 
 ## Stock after removal
 
-`git diff 507a898d1c71c98f237ed4d71e96d72e52a9d69b HEAD -- CMakeLists.txt UPSTREAM.md src/hy4flash frontend tests redrock.lock.json docs/qualification/hy4-prefix-b2` must be empty. Confirm source stock line input, exact extension and edit reread. The prior qualified package native and real HTTP runs are separate positive evidence on the pinned artifact; the rollback doesn't claim a new hardware configuration or run the diagnostic binary as stock. Inspect the final promotion diff against before #158, not just against the reversible candidate commits.
+Verify that the historical rollback exactly restored the tree from before #158. This comparison is independent of later changes on `main`:
+
+```sh
+git diff --exit-code 507a898d1c71c98f237ed4d71e96d72e52a9d69b d49895fd4a2bc2c7b5df821446636c8116929c37
+```
+
+Separately, from the repository root with `HEAD` at the promotion candidate, compare against the synced `main` baseline that includes #162. The diff must be empty outside the #157 and #159 evidence:
+
+```sh
+git diff --exit-code e19b57d56ae5914ff07a783384d01a05306c64c4 HEAD -- . \
+  ':(exclude)docs/qualification/hy4-rewind-feasibility.md' \
+  ':(exclude)docs/qualification/hy4-rewind-feasibility/' \
+  ':(exclude)docs/qualification/hy4-rewind-result.md' \
+  ':(exclude)docs/qualification/hy4-rewind-result/'
+```
+
+Confirm source stock line input, exact extension and edit reread. The prior qualified package native and real HTTP runs are separate positive evidence on the pinned artifact; the rollback doesn't claim a new hardware configuration or run the diagnostic binary as stock.
