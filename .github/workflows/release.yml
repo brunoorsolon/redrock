@@ -98,6 +98,9 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE/third_party/llama.cpp"
+      - name: Prepare the locked Qwen4 tokenizer backport offline
+        if: matrix.target != 'gfx1101' && needs.identity.outputs.version != '1.1.0'
+        run: python3 -B tools/redrock.py qwen4-source --out "$RUNNER_TEMP/qwen4"
       - name: Reconstruct the pinned ROCr repair and exercise its policy regression
         if: matrix.target != 'sm86'
         run: bash ci/prepare-rocr.sh "$RUNNER_TEMP/rocr-source"
@@ -107,7 +110,10 @@ jobs:
       - name: Build all selected engines and the matching adapter without a GPU
         run: |
           args=()
-          if [[ "$VERSION" != 1.1.0 ]]; then args+=(--target "$TARGET"); fi
+          if [[ "$VERSION" != 1.1.0 ]]; then
+            args+=(--target "$TARGET")
+            if [[ "$TARGET" != gfx1101 ]]; then args+=(--qwen4 "$RUNNER_TEMP/qwen4"); fi
+          fi
           if [[ "$TARGET" == sm86 ]]; then
             export CUDA_PATH="$RUNNER_TEMP/cuda"
             export PATH="$CUDA_PATH/bin:$PATH" LD_LIBRARY_PATH="$CUDA_PATH/lib"

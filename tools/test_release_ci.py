@@ -25,8 +25,9 @@ class ReleaseTest(unittest.TestCase):
         for target, extras in [('gfx1201', {'strata-ik2', 'strata-hy4', 'strata-poly-qwen4'}),
                                ('gfx1101', set()), ('sm86', {'strata-poly-qwen4', 'libstrata_kq.so'})]:
             with self.subTest(target=target):
-                plans = list(release.engine_plan(target, Path('/tmp/work'),
-                             {'cc': 'gcc', 'cxx': 'g++', 'gpu': '/sdk/bin/nvcc' if target == 'sm86' else 'clang++'}))
+                qwen4 = Path('/prepared/llama.cpp') if 'strata-poly-qwen4' in extras else None
+                compilers = {'cc': 'gcc', 'cxx': 'g++', 'gpu': '/sdk/bin/nvcc' if target == 'sm86' else 'clang++'}
+                plans = list(release.engine_plan(target, Path('/tmp/work'), compilers, qwen4))
                 outputs = [name for _, _, names, _ in plans for name in names]
                 self.assertCountEqual(outputs, common | extras)
                 self.assertEqual(len(plans), len({build for build, *_ in plans}))
@@ -34,6 +35,8 @@ class ReleaseTest(unittest.TestCase):
                     self.assertIn('-DSTRATA_FRONTEND=' + ('ON' if 'unbiased-strata' in names else 'OFF'), configure)
                     self.assertIn('-DCMAKE_CUDA_ARCHITECTURES=86' if target == 'sm86'
                                   else '-DCMAKE_HIP_ARCHITECTURES=' + target, configure)
+                    self.assertEqual('-DSTRATA_GGML_DIR=/prepared/llama.cpp' in configure,
+                                     bool(qwen4 and 'unbiased-strata' in names))
                     if 'strata-poly-qwen4' in names:
                         self.assertEqual(names, ['strata-poly-qwen4'])
                         self.assertIn('strata-poly', compile_cmd)

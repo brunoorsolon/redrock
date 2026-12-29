@@ -130,7 +130,7 @@ def archive(destination, epoch, *, directory=None, repositories=()):
                     temporary.unlink()
 
 
-def engine_plan(target, work, compilers):
+def engine_plan(target, work, compilers, qwen4):
     backend, arch = platform(target)
     projects = {}
     for engine in ENGINES[target]:
@@ -147,6 +147,8 @@ def engine_plan(target, work, compilers):
         if root:
             # Enable all selected optional targets in one configure, sharing the costly kernel compilation.
             options = {'STRATA_FRONTEND': 'ON'}
+            if qwen4:
+                options['STRATA_GGML_DIR'] = str(qwen4)
             for _, recipe in entries:
                 options.update(recipe.defines)
             flags = [f for f in flags if f[2:].split('=')[0] not in options]
@@ -167,6 +169,12 @@ def assemble(args):
     target = args.target
     backend, arch = platform(target)
     redrock.require(bool(args.rocr) == (backend == 'hip'), 'Supply --rocr for HIP only')
+    redrock.require(bool(args.qwen4) == ('strata-poly-qwen4' in ENGINES[target]),
+                    'Supply --qwen4 only and always for targets with the Qwen4 engine')
+    qwen4 = args.qwen4.resolve(strict=True) / 'llama.cpp' if args.qwen4 else None
+    if qwen4:
+        patch = source['sources'][redrock.PATCHED_SOURCE]
+        redrock.require(redrock.tree_digest(qwen4) == patch['tree_sha256'], 'Unexpected Qwen4 adapter source')
     rocr_source = args.rocr.resolve(strict=True) if args.rocr else None
     if rocr_source:
         lock = source['sources']['rocr_r9700']
@@ -186,7 +194,7 @@ def assemble(args):
     metadata = bundle / 'share/redrock'
     metadata.mkdir(parents=True)
     commands, payloads, imports = [], [], {}
-    for build, recipes, outputs, steps in engine_plan(target, work, compilers):
+    for build, recipes, outputs, steps in engine_plan(target, work, compilers, qwen4):
         for command in steps:
             subprocess.run(command, env=environment, check=True)
         commands.extend(steps)
@@ -198,6 +206,18 @@ def assemble(args):
             redrock.copy_documents(recipe, metadata)
             if recipe.imported:
                 imports[recipe.imported] = redrock.imported_source_record(recipe, build, source['sources'])
+    if qwen4:
+        redrock.require(redrock.tree_digest(qwen4) == patch['tree_sha256'], 'Qwen4 source changed during build')
+        imports[redrock.PATCHED_SOURCE] = patch
+        # This pinned fixture is vocabulary-only. Exercise the real qwen4 pre-tokenizer, not its qwen35 fallback.
+        vocab = (ROOT / redrock.DEPENDENCY / 'models/ggml-vocab-qwen35.gguf').read_bytes()
+        key = b'tokenizer.ggml.pre' + (8).to_bytes(4, 'little')
+        old = key + (6).to_bytes(8, 'little') + b'qwen35'
+        redrock.require(vocab.count(old) == 1, 'Expected one qwen35 pre-tokenizer field')
+        model = work / 'qwen4-vocab.gguf'
+        model.write_bytes(vocab.replace(old, key + (5).to_bytes(8, 'little') + b'qwen4'))
+        subprocess.run([sys.executable, '-B', ROOT / 'frontend/tests/qwen4_chat.py', bundle / 'bin/unbiased-strata',
+                        model, ROOT / 'frontend/tests/data/qwen4-chat-template.jinja'], check=True, timeout=90)
     rocr = None
     if rocr_source:
         steps = [
@@ -229,6 +249,9 @@ def assemble(args):
     runtime.update(backend=backend, architecture=arch, source_commit=source['redrock_commit'], version=args.version)
     stem = prefix(args.version, target)
     paths = [(ROOT, '${SOURCE}'), (work, '${WORK}'), (rocr_source or cuda, '${ROCR_SOURCE}' if rocr else '${CUDA_PATH}')]
+    if qwen4:
+        paths.append((qwen4, '${QWEN4_SOURCE}/llama.cpp'))
+
     def normalize(arg):
         for path, label in paths:
             arg = arg.replace(str(path), label)
@@ -271,6 +294,7 @@ def main():
     parser.add_argument('--version', type=version, required=True)
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--target', choices=ENGINES, default='gfx1201')
+    parser.add_argument('--qwen4', type=Path, help='Directory prepared by tools/redrock.py qwen4-source')
     parser.add_argument('--rocr', type=Path, help='Clean checkout of the repaired locked tree')
     assemble(parser.parse_args())
 
