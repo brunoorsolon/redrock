@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_targets import ENGINES, platform, prefix
@@ -19,6 +20,51 @@ def api(repository, endpoint):
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def verify_bundle(archive, manifest, records):
+    # Inspect as a stream: never extract or run code from an artifact in the write-enabled job.
+    root = archive.name.removesuffix('.tar.gz')
+    wanted = {a['path']: (a['bytes'], a['sha256']) for a in manifest['artifacts']}
+    if len(wanted) != len(manifest['artifacts']):
+        raise ValueError('Duplicate payload in manifest')
+    link = 'lib/libhsa-runtime64.so.1'
+    if manifest['backend'] == 'hip':
+        libs = [p for p in wanted if re.fullmatch(r'lib/libhsa-runtime64[.]so[.]1[.][0-9.]+', p)]
+        if len(libs) != 1 or wanted[link] != wanted[libs[0]]:
+            raise ValueError('Invalid ROCr loader inventory')
+        loader = Path(libs[0]).name
+    for path in records:
+        wanted['share/redrock/' + path.name] = (path.stat().st_size, digest(path))
+    seen = set()
+    with tarfile.open(archive, 'r|gz') as bundle:
+        for member in bundle:
+            parts = member.name.split('/')
+            if parts[0] != root or any(p in ('', '.', '..') for p in parts) or member.name in seen:
+                raise ValueError(f'Unexpected archive path: {member.name}')
+            seen.add(member.name)
+            if member.isdir():
+                continue
+            name = '/'.join(parts[1:])
+            if name == link:
+                if manifest['backend'] != 'hip' or not member.issym() or member.linkname != loader:
+                    raise ValueError('Invalid ROCr loader link')
+                wanted.pop(name)
+                continue
+            if not member.isfile():
+                raise ValueError(f'Unexpected archive link or special file: {name}')
+            if name not in wanted:
+                if not name.startswith('share/redrock/'):
+                    raise ValueError(f'Unlisted payload: {name}')
+                continue
+            if name.startswith('bin/') and not name.endswith('.so') and not member.mode & 0o111:
+                raise ValueError(f'Not executable: {name}')
+            with bundle.extractfile(member) as stream:
+                actual = (member.size, hashlib.file_digest(stream, 'sha256').hexdigest())
+            if actual != wanted.pop(name):
+                raise ValueError(f'Payload differs from manifest: {name}')
+    if wanted:
+        raise ValueError(f'Missing archive payloads: {sorted(wanted)}')
 
 
 def verify_part(directory, version, commit, target):
@@ -55,6 +101,8 @@ def verify_part(directory, version, commit, target):
         runtime = json.loads(files[f'{stem}-runtime.json'].read_text())
         if any(runtime.get(k) != manifest[k] for k in ('backend', 'architecture', 'source_commit', 'version')):
             raise ValueError(f'Runtime manifest mismatch: {target}')
+        verify_bundle(files[f'redrock-{version}-linux-x86_64-{target}.tar.gz'], manifest,
+                      [files[f'{stem}.json'], files[f'{stem}-runtime.json']])
     return {name: files[name] for name in expected}, recorded
 
 

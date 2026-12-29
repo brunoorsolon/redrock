@@ -1,4 +1,7 @@
 import copy
+import hashlib
+import io
+import tarfile
 import importlib.util
 import json
 from pathlib import Path
@@ -56,7 +59,7 @@ class PublishTest(unittest.TestCase):
     def publish(self):
         publisher.publish('owner/repo', 'v1.1.0', 'a' * 40, self.directory)
 
-    def multi_target(self):
+    def multi_target(self, omit=None):
         root = self.directory / 'artifacts'
         for target, engines in publisher.ENGINES.items():
             folder = root / ('release-' + target)
@@ -65,11 +68,29 @@ class PublishTest(unittest.TestCase):
             info = {'version': '1.2.0', 'source_commit': self.commit, 'backend': backend, 'architecture': arch}
             stem = '1.2.0' if target == 'gfx1201' else '1.2.0-' + target
             paths = ['bin/' + name for name in (*engines, 'unbiased-strata')]
-            paths.append('bin/libstrata_kq.so' if target == 'sm86' else 'lib/libhsa-runtime64.so.1')
+            link = 'lib/libhsa-runtime64.so.1'
+            paths.extend(['bin/libstrata_kq.so'] if target == 'sm86' else [link, link + '.18.0'])
+            data = {name: b'payload' for name in paths}
+            inventory = [{'path': name, 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+                         for name, raw in data.items()]
             (folder / (stem + '.json')).write_text(json.dumps(dict(info, schema='redrock-build-candidate/1',
-                status='unqualified', engines=engines, artifacts=[{'path': name} for name in paths])))
+                status='unqualified', engines=engines, artifacts=inventory)))
             (folder / (stem + '-runtime.json')).write_text(json.dumps(info))
-            (folder / f'redrock-1.2.0-linux-x86_64-{target}.tar.gz').write_text(target)
+            data.update({'share/redrock/' + f.name: f.read_bytes() for f in folder.glob('*.json')})
+            base = f'redrock-1.2.0-linux-x86_64-{target}'
+            with tarfile.open(folder / (base + '.tar.gz'), 'w:gz') as tar:
+                for name, raw in data.items():
+                    if name == omit:
+                        continue
+                    member = tarfile.TarInfo(base + '/' + name)
+                    if name == link:
+                        member.type = tarfile.SYMTYPE
+                        member.linkname = 'libhsa-runtime64.so.1.18.0'
+                        tar.addfile(member)
+                    else:
+                        member.size = len(raw)
+                        member.mode = 0o755
+                        tar.addfile(member, io.BytesIO(raw))
             if target == 'gfx1201':
                 (folder / 'redrock-1.2.0-source.tar.gz').touch()
                 (folder / 'rocr-filtered-gpu-memory-policy.patch').touch()
@@ -89,7 +110,13 @@ class PublishTest(unittest.TestCase):
                          [f'{digests[name]}  {name}' for name in sorted(files.keys() - {'SHA256SUMS'})])
         self.assertEqual(publisher.release_assets(root, '1.2.0', self.commit), (files, digests))
 
-    def test_wrong_runtime_missing_sidecar_or_missing_target_refuses_before_network(self):
+    def test_missing_sidecar_with_valid_outer_checksums_refuses_before_network(self):
+        root = self.multi_target(omit='bin/libstrata_kq.so')
+        with self.assertRaisesRegex(ValueError, 'Missing archive payloads'):
+            publisher.publish('owner/repo', 'v1.2.0', self.commit, root)
+        self.assertEqual(self.requests, [])
+
+    def test_wrong_runtime_inventory_or_missing_target_refuses_before_network(self):
         root = self.multi_target()
         cuda = root / 'release-sm86'
         for suffix, key, value in [('-runtime.json', 'architecture', 'gfx1201'), ('.json', 'artifacts', [])]:
