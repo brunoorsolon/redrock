@@ -21,6 +21,7 @@ This is the starting inventory, not a claim about the latest upstream heads. The
 | Hy4 Flash | Integrated: `strata-hy4` | [R9700 SQ-64 and linked Engram-Q8](../qualification/hy4-http.md). Not Hy4.1. |
 | DeepSeek V4 Flash 0731, GLM 5.3 Flash, Qwen3.6, Gemma 4 MoE and LFM2 MoE | Integrated architectures: `strata-poly` | [Exact text inputs, launch and evidence](../strata-poly-models.md). CUDA `86` package built; upstream model runs and CPU adapter fixtures are not Redrock runtime or hardware qualification. |
 | DeepSeek V4.1 Flash 1017 | Integrated: [`strata-dsv41`](../DEEPSEEK41-1017.md) | Pinned Unsloth `UD-Q8_K_XL` text path. Build and synthetic contract checks are not Redrock inference evidence or compatibility with 1214 or EXL3. |
+| DeepSeek V4.1 Flash 1214 GGUF | Integrated: [`strata-dsv41-1214`](../DEEPSEEK41-1214.md) | Strata direct ISTA IQ2_XXS + IQ4_NL Engram, HIP and CUDA. No 1017 pack, Maya-M or external EXL3 input claim. Real-model execution unverified. |
 | Hy4.1 Flash and Mistral 5 Nano | Separate llama.cpp paths, not integrated Redrock engines | [Hy4.1 decision](../qualification/hy41-decision.md) and [Mistral exploration](https://github.com/brunoorsolon/redrock/issues/88#issuecomment-8122061454). Use the existing runtime unless a distinct upstream integration is justified. |
 
 ## Specifications

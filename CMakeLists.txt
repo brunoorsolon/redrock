@@ -358,6 +358,10 @@ if(STRATA_BUILD_TESTS)
     target_link_libraries(dsv41_quit_test PRIVATE Threads::Threads)
     add_test(NAME dsv41_quit_test COMMAND dsv41_quit_test)
     set_tests_properties(dsv41_quit_test PROPERTIES TIMEOUT 5)
+    add_executable(dsv41_1214_quit_test tests/dsv41/quit_1214_test.cpp)
+    target_link_libraries(dsv41_1214_quit_test PRIVATE Threads::Threads)
+    add_test(NAME dsv41_1214_quit_test COMMAND dsv41_1214_quit_test)
+    set_tests_properties(dsv41_1214_quit_test PROPERTIES TIMEOUT 5)
   endif()
 
   # the imported Qwen4 engine's --serve ends while its stdin stays open (#63): its real main.cpp, a stand-in engine, no
@@ -2408,4 +2412,14 @@ endif()
 if(STRATA_HIP_GFX906)
   add_executable(gfx906_qsa_query_swizzle_probe bench/gfx906_qsa_query_swizzle_probe.cpp)
   target_link_libraries(gfx906_qsa_query_swizzle_probe PRIVATE strata_kernels ${_strata_gpu_runtime_target})
+endif()
+
+option(STRATA_BUILD_DSV41_1214 "Build the DeepSeek-V4.1-Flash-1214 engine" OFF)
+if(STRATA_BUILD_DSV41_1214 AND (NOT (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP) OR STRATA_HIP_GFX906))
+  message(FATAL_ERROR "STRATA_BUILD_DSV41_1214 requires CUDA or wave32 HIP")
+endif()
+# Exercise the direct GGUF/Engram reader in CPU CI without enabling either GPU backend.
+if(STRATA_BUILD_DSV41_1214 OR (STRATA_BUILD_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
+   CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT STRATA_ENABLE_HIP AND NOT STRATA_ENABLE_CUDA))
+  add_subdirectory(third_party/strata-dsv41-1214/engine/src/dsv41 dsv41-1214)
 endif()

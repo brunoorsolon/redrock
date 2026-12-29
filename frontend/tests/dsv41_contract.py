@@ -95,8 +95,9 @@ def pack_check(folder, paths, engines):
     return out
 
 
-def adapter_check(adapter, folder, model, pack):
-    native = folder / "strata-dsv41"
+def adapter_check(adapter, folder, model, options, *, direct=False):
+    native = folder / ("strata-dsv41-1214" if direct else "strata-dsv41")
+    template = ROOT / "data/dsv41/chat_template-ista-1214.jinja" if direct else TEMPLATE
     native.symlink_to(HERE / "fake-engine.py")
     args, plan, wire = (folder / name for name in ("args", "plan", "wire"))
     with socket.socket() as sock:
@@ -134,9 +135,9 @@ def adapter_check(adapter, folder, model, pack):
             time.sleep(.025)
         raise AssertionError("adapter or native protocol did not become ready")
 
-    options = ["--pack", str(pack), "--max-context", "4096", "--dspark", "none", "--vision", "off", "--eos", "1"]
+    expected = ["--serve", "--model", str(model)] if direct else ["--serve"]
     with (folder / "adapter.log").open("w+") as log:
-        child = subprocess.Popen([adapter, "--engine", native, "-m", model, "--jinja", "--chat-template-file", TEMPLATE,
+        child = subprocess.Popen([adapter, "--engine", native, "-m", model, "--jinja", "--chat-template-file", template,
                                   "--port", str(port), "--", *options], stdout=log, stderr=log,
                                  env={**os.environ, "FAKE_ARGS_FILE": str(args), "FAKE_PLAN_FILE": str(plan),
                                       "FAKE_WIRE_FILE": str(wire)})
@@ -147,13 +148,20 @@ def adapter_check(adapter, folder, model, pack):
 
             wait_for(healthy)
             with request("/props") as props:
-                assert json.load(props)["engine"] == "strata-dsv41"
-            assert args.read_text().splitlines() == ["--serve", *options], args.read_text()
+                assert json.load(props)["engine"] == native.name
+            assert args.read_text().splitlines() == [*expected, *options], args.read_text()
             assert tokens(BOS + USER + "ab" + ASSISTANT + "<think>") == [0, 3, len(TOKENS) - 1, 4, 6]
             messages = [{"role": "user", "content": "Hi"}]
             plain = {"messages": messages, "chat_template_kwargs": {"enable_thinking": False}}
             rendered = post("/apply-template", plain)["prompt"]
             assert rendered == BOS + USER + "Hi" + ASSISTANT + "</think>", rendered
+            if direct:
+                default = post("/apply-template", {"messages": messages})["prompt"]
+                medium = post("/apply-template", {"messages": messages, "chat_template_kwargs": {"reasoning_effort": "medium"}})["prompt"]
+                none = post("/apply-template", {"messages": messages, "reasoning_effort": "none"})["prompt"]
+                assert "Reasoning Effort: 75 " in default and default.endswith(ASSISTANT + "<think>"), default
+                assert medium == default, medium
+                assert none == rendered, none
             tool = {"type": "function", "function": {"name": "look", "parameters": {"type": "object",
                     "properties": {"city": {"type": "string"}}, "required": ["city"]}}}
             chat = {"messages": messages, "tools": [tool], "max_tokens": 512, "stream": True}
@@ -217,7 +225,8 @@ def main():
         folder = Path(tmp)
         paths = fixture(folder)
         pack = pack_check(folder, paths, args.pack_info)
-        adapter_check(args.adapter, folder, paths[0], pack)
+        options = ["--pack", str(pack), "--max-context", "4096", "--dspark", "none", "--vision", "off", "--eos", "1"]
+        adapter_check(args.adapter, folder, paths[0], options)
     print("1017 synthetic pack and adapter contract passed")
 
 
