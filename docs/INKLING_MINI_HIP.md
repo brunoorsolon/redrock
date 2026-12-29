@@ -1,10 +1,23 @@
-# Inkling 2 Mini on R9700/HIP — issue #8
+# Inkling 2 Mini Old_Support · AMD HIP
 
 **Qualified on 2026-11-27 for the exact single-request, text-only configuration below.** Selected-device numerical checks and the real-model headless API proof passed. This is a bounded model-support result, not a new release, blanket AMD support or automatic qualification of fresh builds. Existing Qwen installations and release records are unchanged.
 
 For the distinct `inkling2_loop` layout, see [mainline Inkling via `strata-poly-qwen4`](INKLING_MINI_MAINLINE.md). This qualification applies only to the `Old_Support` artifact below.
 
 Contents: [Boundary](#qualified-boundary) · [Evidence](#results-and-evidence) · [Inputs](#immutable-inputs-and-attribution) · [Reconstruction](#reconstruction) · [Checks](#checks-and-reruns) · [Limitations](#limitations).
+
+## Serve the retained layout
+
+Use the [verified gfx1201 bundle](README.md#use-a-release-bundle), [bundled ROCr](AMD_HIP.md) and [exact Old_Support file](#immutable-inputs-and-attribution). The unusual `.gguf_file` suffix is part of the published filename. This example follows the [adapter checks](../tools/qualify_inkling.py).
+
+```sh
+MODEL=/absolute/path/to/Old_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf_file
+"$BUNDLE/bin/unbiased-strata" --engine "$BUNDLE/bin/strata-ik2" -m "$MODEL" \
+  --jinja --host 127.0.0.1 --port 8080 --parallel 1 --alias inkling-mini -- \
+  --model "$MODEL" --max-context 8192 --chunk 256
+```
+
+Use `temperature: 0` and `reasoning_effort: "none"` for the recorded request settings. The evidence below applies to the original binary pair, not a new release build.
 
 ## Qualified boundary
 

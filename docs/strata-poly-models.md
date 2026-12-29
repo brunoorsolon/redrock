@@ -1,6 +1,6 @@
 # `strata-poly` model support and launch
 
-These are **text GGUF** paths in Redrock's root `strata-poly` engine, not the separate `strata-poly-qwen4` engine. Start with one exact upstream file set below. No native pack, tokenizer export, model conversion, expert profile, draft model or projector is required for these launches. Redrock does not fetch models. Build commands assume a clean Linux x86-64 checkout and the [provisioned toolchain and runtime](../README.md#prepare-explicitly).
+These are **text GGUF** paths in Redrock's root `strata-poly` engine, not the separate `strata-poly-qwen4` engine. Start with one exact upstream file set below. No native pack, tokenizer export, model conversion, expert profile, draft model or projector is required for these launches. Redrock does not fetch models.
 
 ## Model files and loaders
 
@@ -12,37 +12,20 @@ The [build target](../CMakeLists.txt) links all five model implementations. [`En
 | **GLM 5.3 Flash** · `glm5-next` or `glm5next` → [`Glm5Next`](../src/poly/glm5next.cpp): hyper-connections, KDA and indexed attention, and routed plus shared experts. | [neuralll, `7feedfeb`][glm], `GLM-5.3-Flash-GSQ-RCO-3.0bit-q4kattn.gguf`. [Inherited CUDA runs and hash][fork-record]. | Mixed GSQ-RCO/Q4Kattn GGUF, no embedded draft in this file. `--draft-model` is for a matching external `nextn` block, not a second arbitrary GLM model. See [the recorded draft provenance][fork-record]; draft extraction is not part of this launch. Model: MIT. |
 | **Qwen3.6 35B-A3B** · `qwen35moe` → [`Qwen35`](../src/poly/qwen35.cpp): recurrent/attention layers, MoE and Qwen3.6 rotary sections. | [Unsloth MTP, `5bc3e238`][qwen], `Qwen3.6-35B-A3B-UD-IQ4_XS.gguf` or `Qwen3.6-35B-A3B-UD-Q3_K_M.gguf`. [Inherited CUDA runs and hashes][fork-record]. | Each file is a complete GGUF with an embedded `nextn` block. Use the actual MTP repository; the non-MTP repository has identically named trunks with different bytes. Dense Qwen and the separate `strata` route are not covered here. Model: Apache-2.0. |
 | **Gemma 4 26B-A4B IT** · `gemma4` → [`Gemma4`](../src/poly/gemma4.cpp): mixed full/sliding attention and MoE. Loader requires expert metadata and rejects shared KV layers and per-layer token embeddings; dense Gemma 4 is not implied. | [Unsloth, `c099eb48`][gemma], `gemma-4-26B-A4B-it-UD-Q4_K_M.gguf`. [PolyStrata manifest][poly-files] and [reported CUDA run][poly-runs]. | Mixed K-quant GGUF. Optional same-revision `MTP/mtp-gemma-4-26B-A4B-it-Q8_0.gguf` is a distinct `gemma4-assistant` file; the loader checks its geometry against the target. It is not the same-named QAT assistant. Neither assistant nor projector is needed for text without drafting. Model: Apache-2.0. |
-| **LFM2 MoE (LFM2.5 24B-A2B)** · `lfm2moe` → [`Lfm2Moe`](../src/poly/lfm2moe.cpp): layer-wise attention or 3-tap short convolution and sigmoid expert routing. | [Unsloth, `aacc778`][lfm], `LFM2.5-24B-A2B-UD-Q4_K_XL.gguf`, or [Liquid AI, `d790f11`][lfm-qad], `LFM2.5-24B-A2B-QAD-Q4_0.gguf`. [Inherited CUDA runs](LFM.md#how-fast) and [upstream file identities][poly-lfm-pins]. | Single GGUF: mixed dynamic quantization or Liquid AI's quantization-aware Q4_0. No draft or image companion. [LFM Open License v1.0][lfm-license], not the engine's MIT license. |
+| **LFM2 MoE (LFM2.5 24B-A2B)** · `lfm2moe` → [`Lfm2Moe`](../src/poly/lfm2moe.cpp): layer-wise attention or 3-tap short convolution and sigmoid expert routing. | [Unsloth, `aacc778`][lfm], `LFM2.5-24B-A2B-UD-Q4_K_XL.gguf`, or [Liquid AI, `d790f11`][lfm-qad], `LFM2.5-24B-A2B-QAD-Q4_0.gguf`. [Inherited CUDA runs](https://github.com/brunoorsolon/redrock/blob/v1.2.0/docs/LFM.md#how-fast) and [upstream file identities][poly-lfm-pins]. | Single GGUF: mixed dynamic quantization or Liquid AI's quantization-aware Q4_0. No draft or image companion. [LFM Open License v1.0][lfm-license], not the engine's MIT license. |
 
 The publisher metadata at the linked revisions lists these filenames and LFS SHA-256 values. Compare local `sha256sum` output against the linked manifests/records before starting (check **all three** DeepSeek shards). The old LFM Unsloth revision `faa77113` in the upstream run manifest no longer resolves through the publisher API; `aacc778` lists the same named file at the same size and SHA-256, not a replacement quantization. Upstream runs document those inputs on their respective builds and devices, not Redrock runtime results.
 
-## Prepare and build
+## Select the binaries
 
-In the Redrock checkout:
+From the [matching release bundle](README.md#use-a-release-bundle):
 
 ```sh
-python3 tools/redrock.py prepare  # source only; network needed if the pinned dependency is absent
-python3 tools/redrock.py check    # offline
-
-WORK="$HOME/redrock-candidates"  # choose a location outside the checkout
-mkdir -p "$WORK"
-CANDIDATE="$WORK/poly-cuda86"     # must not already exist
-python3 tools/redrock.py build --engine strata-poly --backend cuda --arch 86 \
-  --candidate "$CANDIDATE"
-ENGINE="$CANDIDATE/runtime/bin/strata-poly"
-
-ADAPTER_BUILD="$WORK/poly-adapter-cpu"
-cmake -S . -B "$ADAPTER_BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$ADAPTER_BUILD/bin" \
-  -DSTRATA_PORTABLE=ON -DSTRATA_FRONTEND=ON -DSTRATA_BUILD_TESTS=OFF \
-  -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_ENABLE_HIP=OFF \
-  -DGGML_NATIVE=OFF -DGGML_CPU_KLEIDIAI=OFF -DGGML_OPENMP_FETCH=OFF \
-  -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
-cmake --build "$ADAPTER_BUILD" --target unbiased-strata
-ADAPTER="$ADAPTER_BUILD/bin/unbiased-strata"
+ENGINE="$BUNDLE/bin/strata-poly"
+ADAPTER="$BUNDLE/bin/unbiased-strata"
 ```
 
-For AMD, replace only the engine build's backend/arch flags with `--backend hip --arch gfx1201 --gpu-compiler /opt/rocm/llvm/bin/clang++` (or `--arch gfx1101` for that target), set a fresh `CANDIDATE`, and use the ROCm compiler path on your host. Keep the CUDA sidecar `libstrata_kq.so` beside the CUDA engine. The adapter is CPU-only; this does not provide a CPU-only `strata-poly` inference engine. The [builder](../tools/redrock.py) writes `runtime/share/redrock/build.json` and does not activate the candidate. If it reports ambient build overrides, unset them and use `--cc`, `--cxx` or `--gpu-compiler` to select tools explicitly.
+For [source builds](BUILD.md), use `--engine strata-poly` and set the variables to the separately built engine and adapter instead. Preserve the CUDA sidecar beside the engine. A CPU-only adapter does not provide CPU-only inference.
 
 ## Launch one model
 
@@ -91,7 +74,7 @@ The native CLI emits token IDs, not templated chat. For an offline token-protoco
 | Evidence level | Result |
 | --- | --- |
 | **Source integration** | All five dispatch paths and native/HTTP text entry points are selectable. Checked at Redrock [`feea138`][redrock] (UnbiasedStrata baseline [`9f75192`][upstream], pinned [llama.cpp `db1f382`][llama]). The adapter's GLM fallback overrides `general.architecture` to `llama` **only** for vocabulary loading; the engine still receives the original GGUF. |
-| **Build verification** | The Redrock wrapper compiled and packaged CUDA `86` `strata-poly` and `libstrata_kq.so` at `feea138` with GCC 16.2.1 and CUDA 13.5.37. The same-tree CPU adapter built separately. This covers the common artifact, not selected tensor loads. HIP `gfx1201`/`gfx1101` are recipe selections; no corresponding compile result is reported here. |
+| **Build verification** | The [release preflight](https://github.com/brunoorsolon/redrock/pull/168) built and packaged the common executable on HIP `gfx1201`/`gfx1101` and CUDA `86`. This does not establish model loading. |
 | **CPU tokenizer and adapter fixtures** | Pinned llama.cpp `test-tokenizer-0-{qwen35,gemma-4}` passed their fixed-ID vocab-only cases; `test-chat` passed, including V4 Flash 0731 DSML, GLM-family XML, Qwen3.5 XML, Gemma 4 and LFM2-family Pythonic call fixtures. Redrock's [engine protocol](../frontend/tests/engine_test.cpp), [HTTP e2e](../frontend/tests/e2e.sh) and [mixed turns](../frontend/tests/mixed_turns.py) passed over fake children, including cancellation/recovery and shutdown. None executes a model graph. |
 | **Runtime verification** | Not established for the Redrock build on any of these exact files. First check a named engine/adapter build, backend and file SHA-256 set: load, generate natively and serve one streamed text/tool-result turn, then verify STOP and clean shutdown. A successful fake-child request or upstream report is not that check. |
 | **Hardware qualification** | None claimed here. A real smoke would not establish numerical parity, endurance, useful context or model capability on any host. |
@@ -116,7 +99,7 @@ CPU adapter probes also embedded the publisher API's Jinja metadata in vocab-onl
 [lfm]: https://huggingface.co/unsloth/LFM2.5-24B-A2B-GGUF/tree/aacc77834f6aa568c93b4dbd6d295059736be98c
 [lfm-qad]: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF/tree/d790f111166905bfb36a81e12a403701ac23a1ca
 [lfm-license]: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B/blob/4d5edc994e9146ba9c02985c126b1c5c10be758e/LICENSE
-[fork-record]: MODEL-FILES.md
+[fork-record]: https://github.com/brunoorsolon/redrock/blob/v1.2.0/docs/MODEL-FILES.md
 [poly-files]: https://github.com/simplexai-labs/PolyStrata/blob/de199322e3e839c69090258c755aca1f477e6943/docs/bench-results/2026-10-24-community-rtx3060-polystrata-poly2-poly3/models.json
 [poly-runs]: https://github.com/simplexai-labs/PolyStrata/blob/de199322e3e839c69090258c755aca1f477e6943/docs/bench-results/2026-10-24-community-rtx3060-polystrata-poly2-poly3/README.md#october-24-32k-allocation-driver-59159
 [poly-lfm-pins]: https://github.com/simplexai-labs/PolyStrata/blob/de199322e3e839c69090258c755aca1f477e6943/terminal/setup.py#L964-L993

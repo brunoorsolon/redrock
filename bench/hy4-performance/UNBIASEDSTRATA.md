@@ -25,7 +25,7 @@ Native rows use the engine's timers. HTTP rows use time to first streamed token 
 
 ## Reproduce through HTTP
 
-Start the verified two-GPU server using [the serving command](../../docs/HY4.md#serving-sq-64-on-a-4090-and-a6000). Use `measure.py` to produce the stock reference and its `prompt.ids`, then send those same token IDs to UnbiasedStrata.
+Start the verified two-GPU server using [the serving command](https://github.com/brunoorsolon/redrock/blob/v1.2.0/docs/HY4.md#serving-sq-64-on-a-4090-and-a6000). Use `measure.py` to produce the stock reference and its `prompt.ids`, then send those same token IDs to UnbiasedStrata.
 
 ```sh
 python3 bench/hy4-performance/measure_http.py \

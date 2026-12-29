@@ -1,5 +1,7 @@
 # Inkling 2 Mini validation, 2026-11-22
 
+> Historical upstream measurements, not Redrock build instructions or hardware qualification. See [Redrock evidence](../../docs/roadmap/README.md#capability-inventory).
+
 ## Generation speed
 
 Cold starts on one RTX A6000 (48 GB, 300 W, driver 550.163.01, CUDA 12.4, i9-9900K). Both engines used the same SM86 build target, Unsloth UD-Q4_K_XL weights, exact input token IDs, greedy decoding, FP8 KV, 344,064 context and 2,048-token chunks. Each run produced 400 tokens. The engine times the 399 intervals after the first token. Every paired 400-token output matched. Each cell gives prefill / decode in tokens per second.
