@@ -8,7 +8,7 @@ The separate [#111 endurance measurement](hy4-http/soak.md) passed a two-hour mi
 
 ## Setup and controls
 
-One request at a time, text only and drafting off. A real Fedora 44/R9700 `gfx1201` on kernel `7.3.9-200.fc44.x86_64` uses the selected repaired ROCr library, not a system/runtime change. The released `.strata` files and the #40 native build are byte-pinned. Each final pack filename was exposed only after whole-file hashing. The verified pair is identified by its acquisition receipt, immutable path and stat identity on this host. In the 196,608-token live attempt, `/proc` showed both expected pack file descriptors and the exact mapped libraries, including repaired ROCr, system HIP, and COMGR. Starting with the automated provenance check, attempts verify the pack stat identity and measure loaded libraries rather than assuming `ldd` is the runtime. The later FD check records the actual open pack descriptors and compares them directly to acquisition pins, not a re-stat of the filenames; [live read-only proof](hy4-http/live-input-fds.json) records the descriptors, mapped hashes and negative comparisons. The HTTP adapter is a separate offline CPU build, using llama.cpp only for tokenization, chat rendering/parsing and HTTP support. One fresh server per long-context scored request. The exposed ROCr device mask selects only the R9700; AMD requires the second enumerated render node at discovery. The coding harness and grader use the unchanged pinned image and scripts; [the isolation test](hy4-http/test-coding-isolation.sh) proves the networkless grading path can only reach the bound local server socket and that the parent cgroup caps memory and disables swap.
+One request at a time, text only and drafting off. A real Fedora 44/R9700 `gfx1201` on kernel `7.3.9-200.fc44.x86_64` uses the selected repaired ROCr library, not a system/runtime change. The released `.strata` files and the #40 native build are byte-pinned. Each final pack filename was exposed only after whole-file hashing. The verified pair is identified by its acquisition receipt, immutable path and stat identity on this host. In the 196,608-token live attempt, `/proc` showed both expected pack file descriptors and the exact mapped libraries, including repaired ROCr, system HIP, and COMGR. Starting with the automated provenance check, attempts verify the pack stat identity and measure loaded libraries rather than assuming `ldd` is the runtime. The later FD check records the actual open pack descriptors and compares them directly to acquisition pins, not a re-stat of the filenames; [live read-only proof](hy4-http/live-input-fds.json) records the descriptors, mapped hashes and negative comparisons. The HTTP adapter is a separate offline CPU build, using llama.cpp only for tokenization, chat rendering/parsing and HTTP support. One fresh server per long-context scored request. The exposed ROCr device mask selects only the R9700; AMD requires the second enumerated render node at discovery. The coding harness and grader use the unchanged pinned image and scripts; [the isolation test](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/hy4-http/test-coding-isolation.sh) proves the networkless grading path can only reach the bound local server socket and that the parent cgroup caps memory and disables swap.
 
 The first 262,144-token startup used 12 GiB expert VRAM and was stopped at 25.59 GiB of whole-card VRAM, from a 59,916,288-byte baseline. This is a potential candidate-cap overrun; the candidate-only peak is unknown. The sampled whole card remained below 28 GiB. Adapter READY and the scored request were never reached; retain the failed startup, without scoring it or calling it a void. Do not repeat that configuration. At 9 GiB expert VRAM, keeping the 52 decimal GB CPU tier and 4,096-token chunks, the first occupied pass peaked at 22.71 GiB whole card. The first successful 9 GiB runs retained the earlier 25 GiB trip; following attempts leave headroom using a 24 GiB whole-card monitoring trip point below the 25 GiB candidate cap. Each attempt records its actual trip limit. The earlier attempts also lack automatic per-run FD/map observation; do not impute that to them. The maximums are sampled lower bounds; cumulative cgroup memory uses the kernel's own peak.
 
@@ -94,28 +94,6 @@ The nine hard-task runs (`hard-queue`, `hard-stock`, `hard-speed`, seeds 7–9) 
 
 ## Repeat
 
-Use the [native recipe](../HY4.md#r9700hip-native-candidate) to build the engine offline or reuse its exact preserved package, using the locally prepared pinned dependency. Build the matching adapter from the source commit in [identity.json](hy4-http/identity.json), not from an active install:
+The [historical commands and runner revisions](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/hy4-http.md#repeat) belong to this measurement, not to the current build or release process.
 
-```sh
-cmake -S . -B "$scratch/adapter" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DSTRATA_FRONTEND=ON -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_ENABLE_HIP=OFF \
-  -DSTRATA_GGML_DIR="$prepared_llama_cpp"
-cmake --build "$scratch/adapter" -j 12 --target unbiased-strata
-```
-
-Use the two pinned binaries (or links) in one directory and the verified model pair at the acquisition-pinned path; do not activate them. A different host or copy needs its own acquisition and runtime identity rather than inheriting the original stat record. The deadline is a future authorized epoch, not the historical mission deadline. Example of one first-result request, with a fresh evidence directory and sufficient approved headroom:
-
-```sh
-python3 -B docs/qualification/hy4-http/run.py retrieval \
-  --label scored-262144-retrieval-10-7 --test retrieval-10 --seed 7 --ctx 262144 \
-  --freeze docs/qualification/hy4-http/high-262144.json \
-  --gpu GPU-26508202313fa2ac --bin "$bin" --out "$scratch/runs" --scratch "$scratch" \
-  --model "$models/Hy4-Flash-SQ-64.strata" --rocr "$repaired_rocr" --deadline "$approved_epoch"
-```
-
-[Queue](hy4-http/queue.sh) lists the required core with `q` bound to the same pinned inputs. The raw logs, replies, resource samples, coding outputs and judges remain in the private NVMe evidence root; the [attempt ledger](report-cards/hy4-redrock-hip/attempts.json) records results and attachment hashes. Regenerate the report with:
-
-```sh
-python3 -B docs/qualification/hy4-http/run.py collect "$scratch/runs" "$scratch/attempts.json"
-python3 -B tools/report_card.py docs/qualification/report-cards/hy4-redrock-hip/card.json "$scratch/attempts.json"
-```
+The raw logs, replies, resource samples, coding outputs and judges remain in the private NVMe evidence root; the [attempt ledger](report-cards/hy4-redrock-hip/attempts.json) records results and attachment hashes.

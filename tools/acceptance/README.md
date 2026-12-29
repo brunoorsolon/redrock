@@ -2,13 +2,9 @@
 
 These tasks and their judges are inputs to the [frozen comparison protocol](../../docs/qualification/comparison-protocol.md), not a standing release gate. The [qualification policy](../../docs/qualification/README.md) separates model capability from numerical, protocol and stability checks. Preserve the recorded prompts, seeds and scoring rules.
 
-## What runs
+## Frozen tasks
 
-The agent is [pi](https://pi.dev) 0.85.1 in a Docker container (`Dockerfile`, image `us2-acceptance:0.85.1`: node 22,
-pi, python3 + pytest, git, make, gcc; user `node`, no network but the model server). It gets one prompt
-(`tasks/<task>/prompt.md`), its tools on, a fresh work directory, and no extensions, skills or context files. The
-model server is outside the container, reached as `host.docker.internal:<port>`; `models.tsv` maps the model id to
-the port on this Mac (an ssh tunnel to the box that serves it).
+The historical runs used pi 0.85.1 in a container. The protocol pins the runner, Dockerfile, tasks and judges by hash. They are retained for interpreting the scores, not for launching new campaigns.
 
 | Task | Work | Judge (`judge.sh`) |
 | --- | --- | --- |
@@ -25,16 +21,4 @@ the port on this Mac (an ssh tunnel to the box that serves it).
 | `hard-route` | `route.py`, a planner for delivery tours with 10 seconds for each plan | `hard_judge.py`: the plans of eight hidden problems are valid; their cost against a long search is measured |
 | `minesweeper` | a single-file browser Minesweeper (9x9, 10 mines, flood fill, flags, counter, timer, new game) | headless Chromium (lookingglass): 81 `.cell`s, a click reveals cells, no console error; screenshot kept |
 
-`run-task.sh <model> <task> [tag]` does one run: writes a pi config dir (provider `UnbiasedStrata 2`, sampling
-temperature 0.6, top_k 20, top_p 0.95, seed 7; `TEMP=`, `SEED=`, `THINKING=` override; `CTX=` is the context size the agent is told, 32,768 by default, `MAX_TOKENS=` the longest reply, 24,576 by default, and `TOKEN_BUDGET=` what all replies together may use, unlimited by default; with it, a reply cut off at `MAX_TOKENS` ends the run, see `budget.js`), starts the container, opens
-a window in tmux session `us2-acceptance` that tails the agent's turns (`tmux attach -t us2-acceptance`), waits
-(`TIMEOUT_S`, default 90 min), judges, and writes `runs/<utc>-<model>-<task>[-tag]/`: `pi.jsonl` (pi's JSON event
-stream), `pi.log`, `work/`, `judge.json`, `meta.json` (exit code, wall time, turns, tool calls, token counts, errors),
-`server-before/after.json` (`/props`), and the pi config used. `run-all.sh <model>` runs the four tasks at the
-defaults and minesweeper again at temperature 1.0, then appends to `runs/summary.tsv`.
-
-## Reading a run
-
-`meta.json` → `judge.pass` is the verdict. A failed judge with `pi_exit` 0 is the model's work falling short; `pi_exit`
-non-zero or `errors` non-empty points at the server (`server-after.json`, the server log on the box). The pretty
-tail in the tmux window is `pretty.py` over `pi.jsonl`.
+For the [original execution procedure](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/tools/acceptance/README.md#what-runs), use the revision recorded by the report. A failed task is not sufficient evidence of a server defect.

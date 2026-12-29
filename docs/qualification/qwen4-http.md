@@ -124,19 +124,6 @@ These are the `long-*` attempts here and in [#31](qwen4-hip-control.md#context),
 
 ## Repeat
 
-Build the engine as in [#41](qwen4-r9700.md), and the server with CMake and `-DSTRATA_FRONTEND=ON -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_ENABLE_HIP=OFF -DSTRATA_GGML_DIR=<prepared source>/llama.cpp`, where `python3 tools/redrock.py qwen4-source` prepares the source. Put both programs into one folder. Then for example:
-
-```sh
-python3 docs/qualification/qwen4-http/run.py interface --label interface --ctx 98304 \
-  --gpu GPU-26508202313fa2ac --bin /path/to/bin --out /path/to/new-evidence \
-  --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --table /path/to/Qwen4-35B-A3B-ngram-BF16.gguf
-```
-
-[queue.sh](qwen4-http/queue.sh) is the list of all 42 attempts as they ran. `run.py collect` joins the records, and this writes the card again:
-
-```sh
-cd docs/qualification/report-cards
-python3 ../../../tools/report_card.py qwen4-redrock-hip/card.json qwen4-redrock-hip/attempts.json
-```
+The [historical commands and runner revisions](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-http.md#repeat) belong to this measurement, not to the current build or release process.
 
 The logs, the coding runs and the model's programs are on this host in `~/.local/share/redrock/evidence-43`. `attempts.json` has the SHA-256 of each attempt's log.

@@ -1,6 +1,6 @@
 # #111 · Hy4 HIP endurance on c34
 
-This measures the historical [#42 configuration](../hy4-http.md), not a new binary or coding grade. It is independent of the CUDA pilot. The live run requires the owner’s separate grant and a review of the exact plan digest before `submit`. An estimate is not a deadline. See [the qualification policy](../README.md) and [hardware rules](../../roadmap/evidence.md#hardware-delivery-and-review).
+This measures the historical [#42 configuration](../hy4-http.md), not a new binary or coding grade. It is independent of the CUDA pilot. The live campaign is closed. See [the qualification policy](../README.md) and [hardware rules](../../roadmap/evidence.md#hardware-delivery-and-review).
 
 ## Freeze and admission
 
@@ -17,16 +17,7 @@ After every cycle compare idle memory, FDs and threads at the same fixed one-tok
 
 ## Commands and attempt accounting
 
-```sh
-python3 -B docs/qualification/hy4-http/hy4_soak.py inspect
-python3 -B docs/qualification/hy4-http/hy4_soak.py plan
-REDROCK_HY4_SOAK_CPU_TEST=1 python3 -B docs/qualification/hy4-http/test_hy4_soak.py -v
-# Only after independent review, substitute the reviewed plan digest:
-python3 -B docs/qualification/hy4-http/hy4_soak.py submit REVIEWED_DIGEST
-python3 -B docs/qualification/hy4-http/hy4_soak.py replay /path/to/trace.jsonl
-```
-
-The controller is an owned detached user service; attempt directories under `/mnt/storage/ai/redrock-hy4/soak-111/` survive worker sessions. `submission.json`, monotonic ordered `trace.jsonl`, controller and payload logs, and replayed verdicts record the attempted work. To request a scoped stop, create `stop` only in the active attempt directory. Before proposing a retry, account for the original refusal/failure, reconcile scope and host cleanup, repair/rehearse offline, and refresh the affected review. Never replace, splice or delete an earlier attempt. A verified pre-service refusal is reconciled only with a nonzero submit result, no service start or output in the user manager/journal, and no controller/attempt trace; it retains its submission and refusal receipts. Ambiguous submissions and started attempts without reconciled cleanup are not accepted as such refusals. Replay the full trace from the recorded harness checkout (`submission.json` → `head`) so source hashes match; no c34 model files or processes are needed for replay. Incomplete replay preserves observed progress, fault stage and classification, any first replacement reply, teardown and available I/O counters without salvaging either verdict.
+[Historical commands and attempt accounting](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/hy4-http/soak.md#commands-and-attempt-accounting) describe the retired c34 controller. For offline replay, use the exact harness from each attempt’s `submission.json`, not a later revision.
 
 
 ## Attempt 001 · stopped before the interval

@@ -26,14 +26,7 @@ With Maya’s MTP drafter, context 262,144, draft context 65,536 and 384 generat
 | Copy code | 512 | 188.1 | 217.17 | 213.51 |
 | Long document | 63,981 | 124.8 | 139.19 | 139.57 |
 
-Generate the A6000 inputs and run either executable with the following commands. For the drafter, select a `draft-*.ids` input, set `IK2_DRAFT_CTX=65536`, use `--ctx 262144 --gen 384`, and add `--draft /models/mtp.safetensors`.
-
-```sh
-python3 bench/inkling/speed_inputs.py /models/tokenizer.json /tmp/inkling-inputs
-IK2_KV=fp8 IK2_GATE_TILE=64 IK2_GATE_BF16=1 IK2_Q8_UNROLL=1 IK2_BATCH_PREFILL=1 \
-  build/bin/strata-ik2 --model /models/Inkling-2-Mini-UD-Q4_K_XL.gguf \
-  --ctx 344064 --chunk 2048 --tokens @/tmp/inkling-inputs/perf-4096.ids --gen 400
-```
+The [original timing commands and inputs](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/bench/inkling/README.md#generation-speed) describe this A6000 run, not the current release workflow.
 
 ## Metal on Debra
 
@@ -74,7 +67,7 @@ The CUDA oracle was Maya `e819852f`, built independently for SM86. The GGUF’s 
 
 ### Reproduce the comparisons
 
-`cases.json` contains the exact prompt and continuation IDs. The scripts require NumPy. `speed_inputs.py` also requires the Python `tokenizers` package.
+`cases.json` contains the exact prompt and continuation IDs. The scripts require NumPy.
 
 ```sh
 python3 bench/inkling/parity.py --maya /path/to/maya-ik2 \

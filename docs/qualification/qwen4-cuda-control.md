@@ -28,7 +28,7 @@ Initial control measured on 2026-12-21. Every original attempt, including the 19
 
 Both files come from revision `5ad37d0645bfce69cab202c1077fad1243e25bed` and match the sizes and hashes in the [assessment](qwen4-r9700-assessment.md). The second shard is a symbolic link to the original table file.
 
-The owner authorized the downloads and runs on 2026-12-21 and [accepted these unattended runs as evidence for #67](https://github.com/brunoorsolon/redrock/pull/69#issuecomment-7927839876). Nobody watched them: [run.py](qwen4-cuda-control/run.py) enforced the limits proposed in #67 and stopped an attempt that crossed one. Those were 19 GiB of device memory, 44 GiB of process memory without swap, at least 8 GiB of available system memory, and 15 minutes per attempt. The device figure includes 0.4 GiB that the driver reserves.
+The owner authorized the downloads and runs on 2026-12-21 and [accepted these unattended runs as evidence for #67](https://github.com/brunoorsolon/redrock/pull/69#issuecomment-7927839876). Nobody watched them: [run.py](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-cuda-control/run.py) enforced the limits proposed in #67 and stopped an attempt that crossed one. Those were 19 GiB of device memory, 44 GiB of process memory without swap, at least 8 GiB of available system memory, and 15 minutes per attempt. The device figure includes 0.4 GiB that the driver reserves.
 
 ## Context
 
@@ -75,25 +75,10 @@ T2 uses the floor of the positions being scored, so take it from the matching se
 
 **Missing:** the CPU side of the 86,016-token sequence. The 36,864-token one took 453 s, so this one would need more than the 15 minutes allowed; it was not attempted. Its CUDA side is recorded.
 
-`bench/correctness/score.py` needs the full logits, about 127 MB per sequence and backend. They are on z20 in `~/.local/share/redrock/evidence-67`, with their SHA-256 values in `attempts.json`. On another machine, use the top-20 files, which contain everything the T1 and T2 rules need. Each row holds the 20 most likely tokens with their exact log-probabilities and the log of the probability left over, all computed from the full logits. Read them with `read_top20()` in references.py rather than rounding the values: rounded values can add up to more than 1 and leave nothing for the rest of the vocabulary, which skews T2. `references.py verify` checks the committed files against the full-logit figures in `summary.json`, and all 23 paired sequences match.
+`bench/correctness/score.py` needs the full logits, about 127 MB per sequence and backend. They are on z20 in `~/.local/share/redrock/evidence-67`, with their SHA-256 values in `attempts.json`. On another machine, use the top-20 files, which contain everything the T1 and T2 rules need. Each row holds the 20 most likely tokens with their exact log-probabilities and the log of the probability left over, all computed from the full logits. Use the [offline verifier](../../bench/correctness/verify_references.py) without rounding the values: rounding can distort the remaining mass and skew T2. All 23 paired sequences match the recorded bucketed means.
 
 ## Repeat
 
-The build has only `sm_86` device code and ran without network access. [build.json](qwen4-cuda-control/build.json) has its command, tool versions, packages and file hashes. Whether a second build gives identical files was not checked.
+The [historical commands and runner revisions](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-cuda-control.md#repeat) belong to this measurement, not to the current build or release process. To verify the retained token IDs and top-20 distributions offline, run `python3 bench/correctness/verify_references.py` from the repository root.
 
-```sh
-D=~/.local/share/redrock/llama-reference-cuda
-git init "$D/source" && cd "$D/source"
-git fetch --depth 1 https://github.com/ggml-org/llama.cpp 37ef73b56d010c3ea5de411e6bd9b02542ca9cb9
-git checkout --detach FETCH_HEAD
-```
-
-Then, from a Redrock checkout, run the command in `build.json`, and for example:
-
-```sh
-python3 docs/qualification/qwen4-cuda-control/run.py long --ctx 98304 --label long-98304 \
-  --gpu GPU-81c383ac-6537-0a43-cf95-47a50b07d46c --bin "$D/build/bin" \
-  --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --out /path/to/new-evidence
-```
-
-[references.py](qwen4-cuda-control/references.py) makes the reference outputs. It needs `llama-dump`; `build.json` has its command. `attempts.json` joins the records that `run.py` writes, with the server counters reduced to the draft count and the `llama-bench` output added. `run.py` changed twice after the recorded runs. It now stops an attempt when a GPU or system memory reading fails. It also writes a record and log for an attempt that is refused before its process starts, for example because too little system memory is available, or whose process cannot be started. None of the recorded attempts was refused: each started with at least 48 GiB available, and the limit is 12 GiB.
+The build has only `sm_86` device code and ran without network access. [build.json](qwen4-cuda-control/build.json) has its command, tool versions, packages and file hashes. Whether a second build gives identical files was not checked. `attempts.json` joins the records that `run.py` writes, with the server counters reduced to the draft count and the `llama-bench` output added. `run.py` changed twice after the recorded runs. It now stops an attempt when a GPU or system memory reading fails. It also writes a record and log for an attempt that is refused before its process starts, for example because too little system memory is available, or whose process cannot be started. None of the recorded attempts was refused: each started with at least 48 GiB available, and the limit is 12 GiB.
