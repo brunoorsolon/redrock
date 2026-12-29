@@ -4,7 +4,11 @@
 
 ## Reproducing historical inputs
 
-The [comparison protocol](comparison-protocol.md) pins [the original grading document](../CORRECTNESS-PLAN.md) by hash. It is not a current plan. Scoring uses retained IDs and distributions. To regenerate long text inputs for the Qwen4 CUDA, Qwen4 HIP or Hy4 HIP control, use a full local Redrock clone with Git supporting `--no-lazy-fetch`. The [input reader](reference_text.py) reads each control’s exact historical documents from Git and checks the recorded SHA-256 before tokenization. A shallow checkout or source archive may lack that history.
+The host-specific launchers, grading queues and endurance controllers are retired. [The last tree with the campaign code](https://github.com/brunoorsolon/redrock/tree/3b8dfcbf068cd2af910655c145af05402aacb85a) preserves their paths. For exact replay use the revision and hashes in each attempt or receipt; later fixes do not change earlier results. Old commands and grants are not current instructions.
+
+Run `python3 bench/correctness/verify_references.py` with NumPy to check all three sets of prompt IDs, forced answer IDs and top-20 distributions and reproduce the recorded GPU versus CPU bucketed KL means. Four long sequences have no CPU counterpart. This verifies stored data, not a new binary.
+
+The [comparison protocol](comparison-protocol.md) pins [the original grading document](../CORRECTNESS-PLAN.md) by hash. It is not a current plan. Scoring uses retained IDs and distributions. To regenerate long text inputs for the Qwen4 CUDA, Qwen4 HIP or Hy4 HIP control, use a full local Redrock clone with Git supporting `--no-lazy-fetch`. Run [`python3 docs/qualification/reference_text.py`](reference_text.py) to check and print each control’s recorded SHA-256. For the original paths and text, call `reference_text(control)` in that module with a control name such as `hy4-hip-control`. A shallow checkout or source archive may lack that history.
 
 ## When to use this policy
 

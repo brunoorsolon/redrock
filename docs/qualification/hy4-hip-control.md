@@ -28,7 +28,7 @@ Measured on 2026-12-22. All 81 attempts, including the 12 that did not pass, are
 | Drafting | off (`--spec-type none`). The file has no multi-token-prediction block |
 | Sampling | temperature 0 and reasoning off; the coding tasks use temperature 0.6, top-k 20, top-p 0.95, seed 7 and `high` |
 
-The owner [authorized the input, the use of the card and the limits](https://github.com/brunoorsolon/redrock/issues/32#issuecomment-7946201015) on 2026-12-22, before any run: 28 GiB of device memory, 72 GiB of process memory without swap, at least 16 GiB of available system memory, 60 minutes per attempt and 90 minutes per coding task. [control.py](hy4-hip-control/control.py) runs the Qwen4 control's [runner](qwen4-hip-control/run.py) with this model's placement and time limit, so enforcement, isolation and grading are the same.
+The owner [authorized the input, the use of the card and the limits](https://github.com/brunoorsolon/redrock/issues/32#issuecomment-7946201015) on 2026-12-22, before any run: 28 GiB of device memory, 72 GiB of process memory without swap, at least 16 GiB of available system memory, 60 minutes per attempt and 90 minutes per coding task. [control.py](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/hy4-hip-control/control.py) runs the Qwen4 control's [runner](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-hip-control/run.py) with this model's placement and time limit, so enforcement, isolation and grading are the same.
 
 ### How this file differs from Redrock's proposed input
 
@@ -119,12 +119,6 @@ The full logits are on this host in `~/.local/share/redrock/evidence-32`, next t
 
 ## Repeat
 
-Restore the [#26 build](llama-reference.md#reconstruct), then for example:
+The [historical commands and runner revisions](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/hy4-hip-control.md#repeat) belong to this measurement, not to the current build or release process. To verify the retained token IDs and top-20 distributions offline, run `python3 bench/correctness/verify_references.py` from the repository root.
 
-```sh
-python3 docs/qualification/hy4-hip-control/control.py long --ctx 98304 --ubatch 2048 --moe-cache-mib 16384 --label long-98304 \
-  --gpu GPU-26508202313fa2ac --bin /tmp/redrock-llama-reference/reference/build/bin \
-  --model /path/to/Hy4-flash-220B-A12B-v1.0-Q2_K_XL.gguf --out /path/to/new-evidence
-```
-
-The exit status is nonzero when an attempt fails or gives a wrong answer; its JSON record and log stay either way. `control.py references` takes the same commands as the Qwen4 control's [references.py](qwen4-hip-control/references.py) and needs the logits helper [built as described there](qwen4-hip-control.md#repeat), plus `-DSTRATA_DUMP_MOE_CACHE`. Here its SHA-256 is `6af2e27249589e67da56eda2e942cc76180e12a8a84849d14988ed2e1a564c23`.
+The [#26 build](llama-reference.md#reconstruct) used the logits helper with `-DSTRATA_DUMP_MOE_CACHE`, SHA-256 `6af2e27249589e67da56eda2e942cc76180e12a8a84849d14988ed2e1a564c23`.

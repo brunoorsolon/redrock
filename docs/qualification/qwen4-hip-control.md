@@ -30,7 +30,7 @@ Measured on 2026-12-21 and 22. All 80 attempts made with the runner, including t
 
 Both files come from revision `5ad37d0645bfce69cab202c1077fad1243e25bed`. The second shard is a symbolic link to the table file.
 
-The owner [authorized the inputs, unattended runs and limits](https://github.com/brunoorsolon/redrock/issues/31#issuecomment-7928183550) on 2026-12-21: 28 GiB of device memory, 72 GiB of process memory without swap, at least 16 GiB of available system memory, 15 minutes per attempt and 90 minutes per coding task. [run.py](qwen4-hip-control/run.py) enforced them and killed an attempt that crossed one. Each attempt had a read-only root and only the AMD device nodes. ROCr finds no GPU unless it can also open the integrated GPU's node, so the UUID mask, not file access, kept that GPU unused. The coding agent's own container ran outside these limits, with the harness's 2 GiB and two CPUs and without a GPU.
+The owner [authorized the inputs, unattended runs and limits](https://github.com/brunoorsolon/redrock/issues/31#issuecomment-7928183550) on 2026-12-21: 28 GiB of device memory, 72 GiB of process memory without swap, at least 16 GiB of available system memory, 15 minutes per attempt and 90 minutes per coding task. [run.py](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-hip-control/run.py) enforced them and killed an attempt that crossed one. Each attempt had a read-only root and only the AMD device nodes. ROCr finds no GPU unless it can also open the integrated GPU's node, so the UUID mask, not file access, kept that GPU unused. The coding agent's own container ran outside these limits, with the harness's 2 GiB and two CPUs and without a GPU.
 
 ## Context
 
@@ -64,7 +64,7 @@ The unchanged acceptance harness ran each task with the server at 548,864 tokens
 - **Pinned since then:** the shim now starts every container from the full image ID, refuses anything else and logs each start. `bugfix` ran once more that way (`coding-bugfix-pinned`) and passed again: 6 of 6 tests, 25 s, with the same turns, tool calls and token count.
 - **Tool call and continuation:** passed at 548,864. One `lookup` call with `{"key":"redrock-check"}`, then `739281`.
 - **Recovery:** a request cancelled mid-answer was followed by a correct one. Every attempt started a new server.
-- **Container runtime:** the harness calls `docker`, which is not running on this host. [docker-shim](qwen4-hip-control/docker-shim/docker) passes those calls to rootless Podman and lets the container reach the server on loopback. The harness files match the protocol's hashes.
+- **Container runtime:** the harness calls `docker`, which is not running on this host. [docker-shim](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-hip-control/docker-shim/docker) passes those calls to rootless Podman and lets the container reach the server on loopback. The harness files match the protocol's hashes.
 
 ## Speed and resources
 
@@ -87,7 +87,7 @@ Speeds come from single runs unless a count is given. Peaks are sampled every 50
 | Different top token where HIP's lead is at least 0.5 nats | 36 of 2,761 positions, in 16 sequences; largest lead 3.02 nats |
 | HIP repeated (three sequences) | bit for bit identical |
 
-T2 uses the floor of the positions being scored, so take it from the matching sequence. Which backend is closer to the original model was not determined. The full logits are on this host in `~/.local/share/redrock/evidence-31`, next to the logs and the coding runs, with their SHA-256 values in `attempts.json`. Without them, read the top-20 files with `read_top20()` in [references.py](qwen4-hip-control/references.py); `references.py verify` checks them and needs NumPy.
+T2 uses the floor of the positions being scored, so take it from the matching sequence. Which backend is closer to the original model was not determined. The full logits are on this host in `~/.local/share/redrock/evidence-31`, next to the logs and the coding runs, with their SHA-256 values in `attempts.json`. The [offline verifier](../../bench/correctness/verify_references.py) checks the top-20 files with NumPy, without full logits.
 
 ## Failed and refused attempts
 
@@ -116,14 +116,6 @@ All four crashes have the same stack as `start-cold-98304` (`core-1550298`), so 
 
 ## Repeat
 
-Restore the [#26 build](llama-reference.md#reconstruct), then for example:
+The [historical commands and runner revisions](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-hip-control.md#repeat) belong to this measurement, not to the current build or release process. To verify the retained token IDs and top-20 distributions offline, run `python3 bench/correctness/verify_references.py` from the repository root.
 
-```sh
-python3 docs/qualification/qwen4-hip-control/run.py long --ctx 98304 --label long-98304 \
-  --gpu GPU-26508202313fa2ac --bin /tmp/redrock-llama-reference/reference/build/bin \
-  --model /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --out /path/to/new-evidence
-```
-
-The exit status is nonzero when an attempt fails or gives a wrong answer; its JSON record and log stay either way.
-
-`references.py run` needs the logits helper, which is linked to the control's library and not part of it: `g++ -O2 -std=c++17 tools/qwen35/q36_llama_dump.cpp -I<source>/include -I<source>/ggml/include -L<bin> -lllama -lggml -lggml-base -Wl,-rpath,<bin> -o llama-dump`. The one used here has SHA-256 `80dca76ad14d67142477d6bd084699456df92f430caad8ea3c01167f6b4165fa`, built before the helper got its option for Hy4 (#32).
+The [#26 build](llama-reference.md#reconstruct) used a separate logits helper with SHA-256 `80dca76ad14d67142477d6bd084699456df92f430caad8ea3c01167f6b4165fa`, built before the Hy4 option was added.

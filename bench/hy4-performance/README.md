@@ -10,7 +10,7 @@ The reference uses SQ-64, DFly2, two 32 GB Tesla V100s and a 4K context. Strata 
 
 ## Method
 
-`measure.py` runs the published binary via its native token protocol. It checks the process's GPU UUIDs, disables prompt-prefix reuse, and saves each engine-reported prefill and decode time. The synthetic inventory prompt contains high-effort chat framing and requests a long engineering design. Each output directory contains a command and environment manifest, prompt IDs, generated IDs, native placement logs, warm-up and measured rows. Top-k 64 is explicit because this native release limits its sampled distribution to 64 candidates. The sampled trials use temperature 0.9 and top-p 1.
+[The measurement script](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/bench/hy4-performance/measure.py) ran the published binary via its native token protocol. It checks the process's GPU UUIDs, disables prompt-prefix reuse, and saves each engine-reported prefill and decode time. The synthetic inventory prompt contains high-effort chat framing and requests a long engineering design. Each output directory contains a command and environment manifest, prompt IDs, generated IDs, native placement logs, warm-up and measured rows. Top-k 64 is explicit because this native release limits its sampled distribution to 64 candidates. The sampled trials use temperature 0.9 and top-p 1.
 
 The earlier SQ-128 inventory runs used 4,750 input tokens, a 131,072-token context and 1,024-token chunks. They establish the larger pack's performance separately from the SQ-64 reference. The fork sample used unrestricted top-k.
 
@@ -33,15 +33,4 @@ The SQ-128 upstream runs use the native `--serve` protocol, one fresh process pe
 
 ## Reproduction
 
-The SQ-64 experiments use Python 3 and Hugging Face Tokenizers. Export the embedded tokenizer once, then run the same binary in `measure.py`. Obtain the ordered physical GPU UUIDs from `nvidia-smi -L`.
-
-```sh
-strata-hy4 --export-tokenizer /models/Hy4-Flash-SQ-64.strata ./tokenizer
-python3 bench/hy4-performance/measure.py \
-    --engine /path/to/published/strata-hy4 \
-    --model /models/Hy4-Flash-SQ-64.strata \
-    --engram /models/Hy4-Flash-Engram-Q8.strata \
-    --tokenizer ./tokenizer/tokenizer.hf.json --gpus "$GPU_UUIDS" \
-    --context 4096 --prompt 2048 --generate 2048 --trials 3 \
-    --out ./hy4-result
-```
+See the [original measurement commands](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/bench/hy4-performance/README.md#reproduction) and [placement search](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/bench/hy4-performance/search.py) for these historical trials.

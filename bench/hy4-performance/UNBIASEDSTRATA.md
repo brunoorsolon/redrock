@@ -25,15 +25,7 @@ Native rows use the engine's timers. HTTP rows use time to first streamed token 
 
 ## Reproduce through HTTP
 
-Start the verified two-GPU server using [the serving command](https://github.com/brunoorsolon/redrock/blob/v1.2.0/docs/HY4.md#serving-sq-64-on-a-4090-and-a6000). Use `measure.py` to produce the stock reference and its `prompt.ids`, then send those same token IDs to UnbiasedStrata.
-
-```sh
-python3 bench/hy4-performance/measure_http.py \
-  --url http://127.0.0.1:8080/completion --prompt-ids ./hy4-result/prompt.ids \
-  --generate 2048 --trials 3 --warmup 128 --out ./hy4-http-result
-```
-
-For a 131,072-token context capacity, pass the saved 4,750-token prompt, set `--warmup 0 --trials 1`, and launch the server with a 1,024-token chunk. Each HTTP result saves the prompt digest, full token counts, client timings and server timings.
+The [original HTTP commands](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/bench/hy4-performance/UNBIASEDSTRATA.md#reproduce-through-http) used the saved 4,750-token prompt with a 1,024-token chunk for the 131,072-token context.
 
 ## Regina serving checks
 
@@ -47,17 +39,7 @@ The [fixtures](conversations.json) contain two independent four-message conversa
 
 For each assistant token, score the row immediately preceding it. The CUDA runners receive exactly the same prompt and teacher-forced prefix. The scorer computes forward KL from stock to fork and total variation over all 120,832 next-token probabilities, followed by total variation after applying temperature 0.9 and top-k 64. Perplexity and accuracy refer only to the written assistant continuations. Sampling has its own behavioral check, using a fresh prefix and the same 96 nonzero seeds per engine. The speed comparison uses seeds 41–43, a 128-token warm-up, no prefix reuse, a 4,096-token context and a 2,048-token generation cap.
 
-```sh
-bench=bench/hy4-performance
-python3 "$bench/conversation_oracle.py" --out ./conversations prepare \
-  --url http://127.0.0.1:8080 --tokenizer /path/to/tokenizer.hf.json
-# Stop the serving process to release both GPUs before loading either native engine.
-python3 "$bench/conversation_oracle.py" --out ./conversations compare \
-  --oracle /path/to/stock/strata-hy4 --candidate build-hy4/bin/strata-hy4 \
-  --model /models/hy4/Hy4-Flash-SQ-64.strata --engram /models/hy4/Hy4-Flash-Engram-Q8.strata
-```
-
-Set the same CUDA device order as in the serving example. Use `sample_conversations.py` once per native executable with separate output directories for the 96 paired first-token draws. For timing, pass each case's saved `prompt.ids` and `--seed 41` to `measure.py` and `measure_http.py`. The native tool also requires `--prompt` set to the number of IDs. Stock and HTTP elapsed time both start before sending the request and end after the completion arrives. Model loading and warm-ups are excluded.
+The [original oracle and timing commands](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/bench/hy4-performance/UNBIASEDSTRATA.md#multi-turn-conversation-oracle) used the same CUDA device order. Elapsed time excludes loading and warm-up.
 
 | Conversation | Assistant targets | Mean / maximum KL in nats | Maximum full / top-k TV | Perplexity, both engines | Stock / fork top-1 accuracy |
 | --- | ---: | ---: | ---: | ---: | ---: |

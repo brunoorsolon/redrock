@@ -15,7 +15,7 @@ These SHA-256 values matched the pinned inputs before running:
 | IQ3_XXS model | `6c9edd5ee7913f23bb57160408b0f9c7acf9d92354b84dcaba7bdbc0a0e5b033` |
 | BF16 n-gram table | `7acac59cc1bc60d702b85cb99bee81f9912a011b91e6051f836af5d45f70ad49` |
 
-All hashed binaries and shared libraries in the [#67 build record](../../qwen4-cuda-control/build.json) also matched. The unchanged [reference runner](../../qwen4-cuda-control/references.py) was fed copies of #67's committed prompt and answer IDs, not asked to generate new inputs. It forced the same answer on both backends. As in #67, `text-84k` has a CUDA reference but no CPU counterpart. The [engine runner](../run.py) used the same IDs and #64 settings (`--max-context 131072`, 2,048 MiB reserve, no drafting), with a new process for each sequence and pass.
+All hashed binaries and shared libraries in the [#67 build record](../../qwen4-cuda-control/build.json) also matched. The unchanged [reference runner](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-cuda-control/references.py) was fed copies of #67's committed prompt and answer IDs, not asked to generate new inputs. It forced the same answer on both backends. As in #67, `text-84k` has a CUDA reference but no CPU counterpart. The [engine runner](https://github.com/brunoorsolon/redrock/blob/3b8dfcbf068cd2af910655c145af05402aacb85a/docs/qualification/qwen4-rtx3080/run.py) used the same IDs and #64 settings (`--max-context 131072`, 2,048 MiB reserve, no drafting), with a new process for each sequence and pass.
 
 ## Evidence
 

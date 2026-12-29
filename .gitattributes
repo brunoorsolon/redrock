@@ -1,6 +1,9 @@
 # Frozen prompts are hashed byte for byte (manifest sha256): never convert their line endings.
 bench/prompts/** -text
 
+# Forced answers are hashed in sequence-name order by the offline numerical check.
+docs/qualification/*-control/references/*.answer.ids -text
+
 # launchers keep their platform line endings wherever the repository is cloned
 *.sh text eol=lf
 *.bat text eol=crlf

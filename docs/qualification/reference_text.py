@@ -25,3 +25,9 @@ def reference_text(control):
     if hashlib.sha256(text.encode()).hexdigest() != record['text_sha256']:
         raise ValueError(f'Long reference text differs from the frozen {control} input')
     return record['source'], text
+
+
+if __name__ == '__main__':
+    for control in REVISIONS:
+        _, text = reference_text(control)
+        print(control, hashlib.sha256(text.encode()).hexdigest())
