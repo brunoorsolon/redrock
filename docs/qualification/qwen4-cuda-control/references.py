@@ -22,13 +22,14 @@ import run  # noqa: E402
 
 sys.path.insert(0, str(run.ROOT / "bench/correctness"))
 CORPUS = run.ROOT / "bench/profile_corpus.json"
-# Real text for the long sequences: committed documents in this order, cut at the token counts below.
-DOCUMENTS = ("docs/DETAILS.md", "docs/INTEL.md", "UPSTREAM.md", "docs/MULTI_GPU.md")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from reference_text import reference_text  # noqa: E402
 STEPS = 128
 LONG = {"text-4k": 4096, "text-16k": 16384, "text-36k": 36864, "text-84k": 86016}
 
 
 def inputs(args):
+    documents, text_input = reference_text("qwen4-cuda-control")
     out = args.out / "inputs"
     out.mkdir(parents=True)
     corpus = json.loads(CORPUS.read_text())
@@ -40,11 +41,10 @@ def inputs(args):
         for domain, index in first.items():
             text, ids = server.render({"messages": [{"role": "user", "content": corpus[index]["p"]}], "reasoning_effort": "none"})
             write(out, f"chat-{domain}", ids, None, {"source": f"bench/profile_corpus.json[{index}]", "prompt_sha256": run.digest(text)})
-        text = "\n\n".join((run.ROOT / name).read_text() for name in DOCUMENTS)
-        ids = server.post("/tokenize", {"content": text, "add_special": False, "parse_special": False})["tokens"]
+        ids = server.post("/tokenize", {"content": text_input, "add_special": False, "parse_special": False})["tokens"]
         for name, count in LONG.items():
             assert len(ids) >= count, (name, len(ids))
-            write(out, name, ids[:count - STEPS], ids[count - STEPS:count], {"source": list(DOCUMENTS), "text_sha256": run.digest(text)})
+            write(out, name, ids[:count - STEPS], ids[count - STEPS:count], {"source": documents, "text_sha256": run.digest(text_input)})
 
 
 def write(out, name, prompt, answer, meta):

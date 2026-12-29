@@ -1,3 +1,4 @@
+# Inherited developer targets only. For Redrock packages use tools/redrock.py (docs/BUILD.md).
 # UnbiasedStrata 2 build.  Needs CMake 3.24+, a C++20 compiler, a C compiler and a CUDA 12.x toolkit with its driver.
 # Nothing is downloaded: ggml, llama, common and mtmd come from the third_party/llama.cpp submodule.
 #

@@ -160,7 +160,7 @@ For the same 33,871 rendered IDs and greedy settings, pinned original 008 return
 
 ## Repeat
 
-Build the engine as in the [README](../../README.md#build-a-new-candidate). CUDA builds are not byte-for-byte reproducible, so a new build needs these checks again. [build-adapter.sh](qwen4-rtx3080/build-adapter.sh) builds the adapter offline: copy it into a new folder that holds, as `source/llama.cpp`, the llama.cpp copy with the [#29 patch](../../UPSTREAM.md#qwen4-tokenizer-backport-issue-29) that `tools/redrock.py qwen4-source` makes, and pass it the checkout. Then, for example:
+Build the engine as in the [build guide](../BUILD.md#build-a-new-candidate). CUDA builds are not byte-for-byte reproducible, so a new build needs these checks again. [build-adapter.sh](qwen4-rtx3080/build-adapter.sh) builds the adapter offline: copy it into a new folder that holds, as `source/llama.cpp`, the llama.cpp copy with the [#29 patch](../../UPSTREAM.md#qwen4-tokenizer-backport-issue-29) that `tools/redrock.py qwen4-source` makes, and pass it the checkout. Then, for example:
 
 ```sh
 python3 docs/qualification/qwen4-rtx3080/run.py functional --ctx 131072 --label functional-131072 \

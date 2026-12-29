@@ -1,5 +1,5 @@
-# what is this
+# Benchmark inputs and historical runs
 
-Note from a human. This folder contained the detailed logs from Strata; PolyStrata; and UnbiasedStrata's implementations being checked against each other and llama-server.
+This directory retains engine probes, test inputs and upstream measurements. Results under [hy4-performance](hy4-performance/README.md) and [inkling](inkling/README.md) are historical comparisons, not Redrock compatibility claims.
 
-It has been slimmed down only to reusable scripts.
+Redrock uses [the scoring harness](correctness/score.py) and [profile corpus](profile_corpus.json) in the [frozen comparison protocol](../docs/qualification/comparison-protocol.md). Preserve these inputs. For current regression work, follow the [qualification policy](../docs/qualification/README.md).

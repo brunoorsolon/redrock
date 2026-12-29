@@ -1,8 +1,6 @@
-# Model acceptance runs (PLAN.md step 13)
+# Coding task fixtures
 
-A model family is accepted when a coding agent gets real work done through the fork's server with that model, under
-the sampling the model card asks for, and when the API-only checks (`frontend/tests/acceptance-real-engine.sh`) pass
-with decode and prompt-reading speed within 15 % of the step-6/9 figures for the same box.
+These tasks and their judges are inputs to the [frozen comparison protocol](../../docs/qualification/comparison-protocol.md), not a standing release gate. The [qualification policy](../../docs/qualification/README.md) separates model capability from numerical, protocol and stability checks. Preserve the recorded prompts, seeds and scoring rules.
 
 ## What runs
 

@@ -284,11 +284,21 @@ def licenses(destination):
                 shutil.copy2(repo / name, target)
 
 
+# The same README ships in engine-only candidates and complete bundles. Keep its entry points usable offline.
+GUIDES = (
+    "README.md", "UPSTREAM.md", "RELEASING.md", "LICENSE", "releases/1.0.0.md",
+    "docs/README.md", "docs/BUILD.md", "docs/AMD_HIP.md", "docs/PROTOCOL.md",
+    "docs/adr/0001-upstream-first.md", "docs/roadmap/README.md", "docs/strata-poly-models.md",
+    "docs/QWEN4.md", "docs/INKLING_MINI_MAINLINE.md", "docs/INKLING_MINI_HIP.md",
+    "docs/HY4.md", "docs/DEEPSEEK41-1017.md", "docs/DEEPSEEK41-1214.md",
+)
+
+
 def copy_documents(recipe, metadata):
-    documents = ["README.md", "UPSTREAM.md", *recipe.documents]
+    documents = [*GUIDES, *recipe.documents]
     for directory in recipe.document_dirs:
         documents.extend(str(path.relative_to(ROOT)) for path in sorted((ROOT / directory).iterdir()))
-    for name in documents:
+    for name in dict.fromkeys(documents):
         target = metadata / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, target)

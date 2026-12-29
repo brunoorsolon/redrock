@@ -6,16 +6,7 @@ Use this guide only when an approved Redrock claim requires hardware. [Kopernik 
 
 ## Choose a host
 
-| Work | What the 20 GB RTX 3080 host (z20) can establish | What still requires the target |
-|---|---|---|
-| CPU checks | Source audits, fixture identity, deterministic replay, parser tests, fake-engine HTTP tests, card regeneration and builds with a compatible pinned toolchain | Device dispatch, actual model output and loaded runtime |
-| [A · Endurance](A-reliability.md) | Fault-injection harness and a real Qwen4 CUDA soak | A separate persistent process on each claimed HIP configuration |
-| [B · Prefix reuse](B-prefix.md) | Trace analysis, request lifecycle, Qwen4 control and opt-out tests | Hy4 state restoration, memory cost and latency on the R9700 |
-| [C · Hy4.1](C-hy41.md) | Inspect artifacts, formats and templates; small CPU fixtures | R9700 reference and any native HIP candidate. The earlier Hy4 placement already peaked above 20 GiB. |
-| [D · Mistral](D-mistral.md) | A separate llama.cpp CUDA compatibility experiment if memory and backend gates pass | R9700 fit and coding assessment. MXFP4 storage alone says nothing about native kernel support. |
-| [E · Qwen4](E-qwen4.md) | **Original target for #87**; valid storage and cache comparisons on this host | A3000 runs for #65; separate SATA and NVMe decisions for #57 |
-| [F · DeepSeek](F-deepseek.md) | Layout checks, budgeting and small supported operator tests | R9700 memory and I/O evidence, HIP fallback and grouped expert comparisons |
-| [G · Concurrency](G-concurrency.md) | Protocol and failure tests; a CUDA result if the selected engine really admits overlapping requests | Every other advertised backend and device needs its own live test |
+Pick the host that can answer the specific question. Compilation and scripted-child tests establish build and protocol behavior; they cannot establish device dispatch, model fidelity or throughput. Use the actual backend, hardware, storage and placement for a hardware claim. Recheck availability and permission at the time of the run. The records below are examples, not current reservations.
 
 ## Evidence behind the split
 

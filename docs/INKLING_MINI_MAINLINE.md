@@ -17,14 +17,11 @@ From an operator-supplied local copy, verify the size and SHA-256 above (`stat -
 
 ## Build and launch
 
-Use a clean checkout with the pinned llama.cpp submodule prepared, and external build directories. The build wrapper packages the engine only. CUDA `86` is the configuration checked below; the same recipe also allows HIP `gfx1201`, but the mainline path has no Redrock HIP runtime result. [PolyStrata's upstream results](https://github.com/simplexai-labs/PolyStrata/blob/de199322e3e839c69090258c755aca1f477e6943/docs/models/inkling.md) include this input without drafting on NVIDIA and explicitly warn that their AMD path is experimental.
+Use the [release bundle](README.md#use-a-release-bundle) for HIP `gfx1201` or CUDA `sm86`. For [source builds](BUILD.md), set the two binary paths below to your engine and adapter instead. [PolyStrata's upstream results](https://github.com/simplexai-labs/PolyStrata/blob/de199322e3e839c69090258c755aca1f477e6943/docs/models/inkling.md) include this input without drafting on NVIDIA and explicitly warn that their AMD path is experimental.
 
 ```sh
-python3 tools/redrock.py check
-python3 tools/redrock.py build --engine strata-poly-qwen4 --backend cuda --arch 86 \
-  --candidate /chosen/existing-parent/inkling-mainline-candidate
-
-ENGINE=/chosen/existing-parent/inkling-mainline-candidate/runtime/bin/strata-poly-qwen4
+ADAPTER="$BUNDLE/bin/unbiased-strata"
+ENGINE="$BUNDLE/bin/strata-poly-qwen4"
 MODEL=/path/to/Inkling-2-Mini-UD-Q4_K_XL.gguf
 ```
 
@@ -36,20 +33,17 @@ MODEL=/path/to/Inkling-2-Mini-UD-Q4_K_XL.gguf
 
 For one native request instead, replace `--serve` with `--tokens @/path/to/prompt-ids.txt --max-new 32`, where the file contains comma-separated decimal IDs, not text. The adapter's `/apply-template` and `/tokenize` endpoints can supply these IDs from the same model: render the messages, then tokenize the rendered `prompt` with `parse_special: true` and `add_special: true` for ordinary text that does not contain literal control-token spellings. Use separate launches if the same device cannot host two copies.
 
-**HTTP:** build `unbiased-strata` with the stock pinned llama.cpp submodule. The Qwen4-only tokenizer source preparation is not needed for this Inkling model.
+**HTTP:** use the bundled adapter. The Qwen4 tokenizer backport is not required for this Inkling model.
 
 ```sh
-cmake -S . -B /chosen/fresh-adapter-build -DCMAKE_BUILD_TYPE=Release \
-  -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_ENABLE_HIP=OFF -DSTRATA_BUILD_IK2=OFF \
-  -DSTRATA_FRONTEND=ON -DSTRATA_PORTABLE=ON \
-  -DSTRATA_GGML_DIR="$PWD/third_party/llama.cpp" \
-  -DGGML_CPU_KLEIDIAI=OFF -DGGML_OPENMP_FETCH=OFF -DFETCHCONTENT_FULLY_DISCONNECTED=ON
-cmake --build /chosen/fresh-adapter-build --parallel 2 --target unbiased-strata
-
-/chosen/fresh-adapter-build/unbiased-strata --engine "$ENGINE" -m "$MODEL" \
+"$ADAPTER" --engine "$ENGINE" -m "$MODEL" \
   --jinja --host 127.0.0.1 --port 8080 --alias inkling-mini \
   -- --max-context 8192 --kv fp16 --no-draft --window 1
+```
 
+In another terminal:
+
+```sh
 curl -fsS http://127.0.0.1:8080/health
 curl -fsSN http://127.0.0.1:8080/v1/chat/completions -H 'Content-Type: application/json' \
   -d '{"model":"inkling-mini","messages":[{"role":"user","content":"Say hello."}],"reasoning_effort":"none","temperature":0,"max_tokens":32,"stream":true}'
@@ -63,10 +57,10 @@ Keep the `strata-poly-qwen4` basename in `--engine`. The adapter passes the `-m`
 - **HTTP, CPU fixtures:** the real adapter with a fake child checks model binding, token IDs (whole pieces and Unicode marks), template selection and effort, serial streaming, child shutdown and text-only refusal. The old-layout control and Qwen4 tests remain separate. The Inkling fixture can also render the publisher's Jinja read from its public model metadata without weights.
 - **Unproven here:** full checkpoint load, native and HTTP generation, numerical fidelity, stability under load, performance and hardware qualification. The existing Old_Support qualification does not transfer. No Redrock support for vision, drafting, concurrent requests or experimental KV/quantization modes is claimed by this integration.
 
-Reproduce the CPU and CUDA pre-GPU dispatch checks after building the adapter and the CUDA `86` candidate above:
+From a Redrock checkout, use the CUDA engine and matching adapter to check dispatch before GPU initialization:
 
 ```sh
-python3 frontend/tests/inkling_mainline.py /chosen/fresh-adapter-build/unbiased-strata \
+python3 frontend/tests/inkling_mainline.py "$ADAPTER" \
   --cuda-engine "$ENGINE"
 ```
 

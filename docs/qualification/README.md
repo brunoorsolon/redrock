@@ -2,6 +2,10 @@
 
 **A wrong answer fails that task. It does not, by itself, prove an engine defect.** Test whether Redrock executes the selected model faithfully and keeps serving correctly. Measure how useful that model is on the tested setup separately. Apply this distinction when designing, implementing, reviewing and interpreting tests for every model and backend.
 
+## Reproducing historical inputs
+
+The [comparison protocol](comparison-protocol.md) pins [the original grading document](../CORRECTNESS-PLAN.md) by hash. It is not a current plan. Scoring uses retained IDs and distributions. To regenerate long text inputs for the Qwen4 CUDA, Qwen4 HIP or Hy4 HIP control, use a full local Redrock clone with Git supporting `--no-lazy-fetch`. The [input reader](reference_text.py) reads each control’s exact historical documents from Git and checks the recorded SHA-256 before tokenization. A shallow checkout or source archive may lack that history.
+
 ## When to use this policy
 
 Follow the [upstream-first decision](../adr/0001-upstream-first.md). Redrock checks the integration or defect being changed. A full grade, context sweep or soak is not a default merge gate. Kopernik owns new operator evaluations. The guidance below interprets retained campaigns and applies when a targeted diagnostic or explicitly requested evaluation needs it.
