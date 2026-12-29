@@ -29,11 +29,17 @@ def verify_bundle(archive, manifest, records):
     if len(wanted) != len(manifest['artifacts']):
         raise ValueError('Duplicate payload in manifest')
     link = 'lib/libhsa-runtime64.so.1'
+    libraries = {p for p in wanted if not p.startswith('bin/')}
     if manifest['backend'] == 'hip':
-        libs = [p for p in wanted if re.fullmatch(r'lib/libhsa-runtime64[.]so[.]1[.][0-9.]+', p)]
-        if len(libs) != 1 or wanted[link] != wanted[libs[0]]:
+        libraries.discard(link)
+        if len(libraries) != 1:
+            raise ValueError('Expected only the versioned ROCr library and loader link')
+        library = libraries.pop()
+        if not re.fullmatch(r'lib/libhsa-runtime64[.]so[.]1(?:[.][0-9]+)+', library) or wanted[link] != wanted[library]:
             raise ValueError('Invalid ROCr loader inventory')
-        loader = Path(libs[0]).name
+        loader = Path(library).name
+    elif libraries:
+        raise ValueError('Unexpected CUDA runtime library')
     for path in records:
         wanted['share/redrock/' + path.name] = (path.stat().st_size, digest(path))
     seen = set()

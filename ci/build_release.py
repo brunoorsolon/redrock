@@ -187,6 +187,9 @@ def assemble(args):
     work.mkdir(parents=True)
     (work / 'INCOMPLETE').touch()
     environment = redrock.build_environment()
+    if qwen4:
+        # The exported tree has no .git; llama.cpp must not embed an enclosing repository's identity.
+        environment['GIT_CEILING_DIRECTORIES'] = str(qwen4.parent)
     compilers = {'cc': redrock.executable('gcc'), 'cxx': redrock.executable('g++'),
                  'gpu': redrock.executable('nvcc' if backend == 'cuda' else '/usr/lib64/rocm/llvm/bin/clang++')}
     bundle = work / f'redrock-{args.version}-linux-x86_64-{target}'

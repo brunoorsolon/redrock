@@ -59,7 +59,7 @@ class PublishTest(unittest.TestCase):
     def publish(self):
         publisher.publish('owner/repo', 'v1.1.0', 'a' * 40, self.directory)
 
-    def multi_target(self, omit=None):
+    def multi_target(self, omit=None, extra_cuda=None):
         root = self.directory / 'artifacts'
         for target, engines in publisher.ENGINES.items():
             folder = root / ('release-' + target)
@@ -70,6 +70,8 @@ class PublishTest(unittest.TestCase):
             paths = ['bin/' + name for name in (*engines, 'unbiased-strata')]
             link = 'lib/libhsa-runtime64.so.1'
             paths.extend(['bin/libstrata_kq.so'] if target == 'sm86' else [link, link + '.18.0'])
+            if extra_cuda and target == 'sm86':
+                paths.append(extra_cuda)
             data = {name: b'payload' for name in paths}
             inventory = [{'path': name, 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
                          for name, raw in data.items()]
@@ -109,6 +111,12 @@ class PublishTest(unittest.TestCase):
         self.assertEqual((root / 'SHA256SUMS').read_text().splitlines(),
                          [f'{digests[name]}  {name}' for name in sorted(files.keys() - {'SHA256SUMS'})])
         self.assertEqual(publisher.release_assets(root, '1.2.0', self.commit), (files, digests))
+
+    def test_manifest_listed_driver_refuses_before_network(self):
+        root = self.multi_target(extra_cuda='lib/libcuda.so.1')
+        with self.assertRaisesRegex(ValueError, 'Unexpected CUDA runtime library'):
+            publisher.publish('owner/repo', 'v1.2.0', self.commit, root)
+        self.assertEqual(self.requests, [])
 
     def test_missing_sidecar_with_valid_outer_checksums_refuses_before_network(self):
         root = self.multi_target(omit='bin/libstrata_kq.so')
