@@ -211,9 +211,16 @@ def strata_dsv41_recipe(args):
                              "data/dsv41/chat_template-unsloth-1017.jinja", "tools/dsv41/pack_gguf.py"))
 
 
+def strata_dsv41_1214_recipe(args):
+    return Recipe(source=ROOT, targets=(args.engine,), outputs=(args.engine,),
+                  defines=(("STRATA_BUILD_DSV41_1214", "ON"),),
+                  documents=("docs/DEEPSEEK41-1214.md", "data/dsv41/ista-1214-IQ2_XXS.sha256",
+                             "data/dsv41/chat_template-ista-1214.jinja", "third_party/strata-dsv41-1214/PROVENANCE.md"))
+
+
 RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe,
            "strata-poly-qwen4": strata_poly_qwen4_recipe, "strata-hy4": strata_hy4_recipe,
-           "strata-dsv41": strata_dsv41_recipe}
+           "strata-dsv41": strata_dsv41_recipe, "strata-dsv41-1214": strata_dsv41_1214_recipe}
 
 
 def configure_args(args, build, compilers):
