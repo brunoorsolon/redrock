@@ -152,6 +152,8 @@ int main(int argc, char ** argv) {
 
     common_params params;
     common_init();
+    // The async logger has no destructor; drain pending diagnostics even on early startup failures.
+    std::atexit([] { common_log_pause(common_log_main()); });
     server_stream_session_manager_start();
 
     if (!common_params_parse((int) llama_argv.size(), llama_argv.data(), params, LLAMA_EXAMPLE_SERVER)) {
