@@ -60,6 +60,7 @@
     "commit": "db1f382bb25f9cc481893105dbead09c86a52f01"
   },
   "llama_cpp_qwen4": {
+    "tree_sha256": "9cd0e1a5ecda1565c1eeedfad4bf808072fc550dac1cb1ca127fae1375faf73f",
     "base": "db1f382bb25f9cc481893105dbead09c86a52f01",
     "patches": [
       {

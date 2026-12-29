@@ -1,4 +1,7 @@
 import copy
+import hashlib
+import io
+import tarfile
 import importlib.util
 import json
 from pathlib import Path
@@ -55,6 +58,87 @@ class PublishTest(unittest.TestCase):
 
     def publish(self):
         publisher.publish('owner/repo', 'v1.1.0', 'a' * 40, self.directory)
+
+    def multi_target(self, omit=None, extra_cuda=None):
+        root = self.directory / 'artifacts'
+        for target, engines in publisher.ENGINES.items():
+            folder = root / ('release-' + target)
+            folder.mkdir(parents=True)
+            backend, arch = publisher.platform(target)
+            info = {'version': '1.2.0', 'source_commit': self.commit, 'backend': backend, 'architecture': arch}
+            stem = '1.2.0' if target == 'gfx1201' else '1.2.0-' + target
+            paths = ['bin/' + name for name in (*engines, 'unbiased-strata')]
+            link = 'lib/libhsa-runtime64.so.1'
+            paths.extend(['bin/libstrata_kq.so'] if target == 'sm86' else [link, link + '.18.0'])
+            if extra_cuda and target == 'sm86':
+                paths.append(extra_cuda)
+            data = {name: b'payload' for name in paths}
+            inventory = [{'path': name, 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+                         for name, raw in data.items()]
+            (folder / (stem + '.json')).write_text(json.dumps(dict(info, schema='redrock-build-candidate/1',
+                status='unqualified', engines=engines, artifacts=inventory)))
+            (folder / (stem + '-runtime.json')).write_text(json.dumps(info))
+            data.update({'share/redrock/' + f.name: f.read_bytes() for f in folder.glob('*.json')})
+            base = f'redrock-1.2.0-linux-x86_64-{target}'
+            with tarfile.open(folder / (base + '.tar.gz'), 'w:gz') as tar:
+                for name, raw in data.items():
+                    if name == omit:
+                        continue
+                    member = tarfile.TarInfo(base + '/' + name)
+                    if name == link:
+                        member.type = tarfile.SYMTYPE
+                        member.linkname = 'libhsa-runtime64.so.1.18.0'
+                        tar.addfile(member)
+                    else:
+                        member.size = len(raw)
+                        member.mode = 0o755
+                        tar.addfile(member, io.BytesIO(raw))
+            if target == 'gfx1201':
+                (folder / 'redrock-1.2.0-source.tar.gz').touch()
+                (folder / 'rocr-filtered-gpu-memory-policy.patch').touch()
+            self.part_checksums(folder)
+        return root
+
+    def part_checksums(self, folder):
+        (folder / 'SHA256SUMS').write_text(''.join(f'{publisher.digest(p)}  {p.name}\n'
+                                                for p in folder.iterdir() if p.name != 'SHA256SUMS'))
+
+    def test_complete_matrix_has_one_reproducible_checksum_list(self):
+        root = self.multi_target()
+        files, digests = publisher.release_assets(root, '1.2.0', self.commit)
+        self.assertEqual(len(files), 12)
+        self.assertEqual({name: publisher.digest(p) for name, p in files.items()}, digests)
+        self.assertEqual((root / 'SHA256SUMS').read_text().splitlines(),
+                         [f'{digests[name]}  {name}' for name in sorted(files.keys() - {'SHA256SUMS'})])
+        self.assertEqual(publisher.release_assets(root, '1.2.0', self.commit), (files, digests))
+
+    def test_manifest_listed_driver_refuses_before_network(self):
+        root = self.multi_target(extra_cuda='lib/libcuda.so.1')
+        with self.assertRaisesRegex(ValueError, 'Unexpected CUDA runtime library'):
+            publisher.publish('owner/repo', 'v1.2.0', self.commit, root)
+        self.assertEqual(self.requests, [])
+
+    def test_missing_sidecar_with_valid_outer_checksums_refuses_before_network(self):
+        root = self.multi_target(omit='bin/libstrata_kq.so')
+        with self.assertRaisesRegex(ValueError, 'Missing archive payloads'):
+            publisher.publish('owner/repo', 'v1.2.0', self.commit, root)
+        self.assertEqual(self.requests, [])
+
+    def test_wrong_runtime_inventory_or_missing_target_refuses_before_network(self):
+        root = self.multi_target()
+        cuda = root / 'release-sm86'
+        for suffix, key, value in [('-runtime.json', 'architecture', 'gfx1201'), ('.json', 'artifacts', [])]:
+            path = cuda / ('1.2.0-sm86' + suffix)
+            original = path.read_text()
+            path.write_text(json.dumps(json.loads(original) | {key: value}))
+            self.part_checksums(cuda)
+            with self.assertRaises(ValueError):
+                publisher.publish('owner/repo', 'v1.2.0', self.commit, root)
+            path.write_text(original)
+        cuda.rename(self.directory / 'missing')
+        with self.assertRaises(ValueError):
+            publisher.publish('owner/repo', 'v1.2.0', self.commit, root)
+        self.assertEqual(self.requests, [])
 
     def test_uploads_to_existing_release_with_checksums_last_and_preserves_notes(self):
         self.publish()

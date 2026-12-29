@@ -284,6 +284,16 @@ def licenses(destination):
                 shutil.copy2(repo / name, target)
 
 
+def copy_documents(recipe, metadata):
+    documents = ["README.md", "UPSTREAM.md", *recipe.documents]
+    for directory in recipe.document_dirs:
+        documents.extend(str(path.relative_to(ROOT)) for path in sorted((ROOT / directory).iterdir()))
+    for name in documents:
+        target = metadata / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, target)
+
+
 def build_candidate(args):
     require(platform.system() == "Linux" and platform.machine() == "x86_64",
             "This bootstrap supports Linux x86-64 build recipes only.")
@@ -323,13 +333,7 @@ def build_candidate(args):
         metadata = package / "share" / "redrock"
         metadata.mkdir(parents=True)
         licenses(metadata / "licenses")
-        documents = ["README.md", "UPSTREAM.md", *recipe.documents]
-        for directory in recipe.document_dirs:
-            documents.extend(str(path.relative_to(ROOT)) for path in sorted((ROOT / directory).iterdir()))
-        for name in documents:
-            target = metadata / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, target)
+        copy_documents(recipe, metadata)
         require(identity() == provenance, "Source identity changed during packaging.")
         record = dict(provenance, backend=args.backend, architecture=args.arch, engine=args.engine,
                           cmake_version=run([cmake, "--version"], env=environment).splitlines()[0],

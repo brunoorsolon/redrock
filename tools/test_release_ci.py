@@ -20,6 +20,30 @@ class ReleaseTest(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 release.version(value)
 
+    def test_all_supported_engines_use_separate_projects_and_the_matching_adapter(self):
+        common = {'strata', 'strata-poly', 'strata-dsv41', 'strata-dsv41-1214', 'unbiased-strata'}
+        for target, extras in [('gfx1201', {'strata-ik2', 'strata-hy4', 'strata-poly-qwen4'}),
+                               ('gfx1101', set()), ('sm86', {'strata-poly-qwen4', 'libstrata_kq.so'})]:
+            with self.subTest(target=target):
+                qwen4 = Path('/prepared/llama.cpp') if 'strata-poly-qwen4' in extras else None
+                compilers = {'cc': 'gcc', 'cxx': 'g++', 'gpu': '/sdk/bin/nvcc' if target == 'sm86' else 'clang++'}
+                plans = list(release.engine_plan(target, Path('/tmp/work'), compilers, qwen4))
+                outputs = [name for _, _, names, _ in plans for name in names]
+                self.assertCountEqual(outputs, common | extras)
+                self.assertEqual(len(plans), len({build for build, *_ in plans}))
+                for build, _, names, (configure, compile_cmd) in plans:
+                    self.assertIn('-DSTRATA_FRONTEND=' + ('ON' if 'unbiased-strata' in names else 'OFF'), configure)
+                    self.assertIn('-DCMAKE_CUDA_ARCHITECTURES=86' if target == 'sm86'
+                                  else '-DCMAKE_HIP_ARCHITECTURES=' + target, configure)
+                    self.assertEqual('-DSTRATA_GGML_DIR=/prepared/llama.cpp' in configure,
+                                     bool(qwen4 and 'unbiased-strata' in names))
+                    if 'strata-poly-qwen4' in names:
+                        self.assertEqual(names, ['strata-poly-qwen4'])
+                        self.assertIn('strata-poly', compile_cmd)
+                    if 'strata-dsv41' in names:
+                        self.assertIn('-DSTRATA_BUILD_DSV41=ON', configure)
+                        self.assertIn('-DSTRATA_BUILD_DSV41_1214=ON', configure)
+
     def test_binary_archive_keeps_bytes_modes_and_relative_loader_link(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -23,7 +23,7 @@ The entry point accepts only these Linux x86-64 targets, one backend and one arc
 
 ## Releases and updates
 
-[RELEASING.md](RELEASING.md) defines versioning, evidence gates, dependency preservation and immutable publication. A release preserves the tested engine, adapter and repaired platform dependency together, not just an engine tag. Existing/default installations remain separate from release publication.
+[RELEASING.md](RELEASING.md) defines versioning, evidence gates, dependency preservation and immutable publication. For the next release, choose the [Linux binary bundle](RELEASING.md#automated-validation-and-asset-builds) for HIP `gfx1201` (seven engines), HIP `gfx1101` (four), or CUDA `sm86` (five). Each includes a matching headless adapter, not model weights or GPU drivers. Fresh builds are unqualified until the exact payloads are verified. Existing/default installations remain separate from release publication.
 
 For “check whether there are updates worth incorporating,” follow [the repeatable upstream procedure](UPSTREAM.md#repeatable-update-procedure). The [official register](UPSTREAM.md#official-upstreams) covers UnbiasedStrata, Strata, PolyStrata, Project Maya and strata-rdna4, separately from llama.cpp and platform dependencies. [redrock.lock.json](redrock.lock.json) distinguishes imported pins, comparison heads and reviewed-through bookmarks; deferred work stays in UPSTREAM.md. Checking recommends work without automatically importing, releasing or activating it.
 
