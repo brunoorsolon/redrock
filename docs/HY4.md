@@ -4,10 +4,11 @@ Redrock ships `strata-hy4` for `gfx1201`. Use the [SQ-64 text checkpoint and its
 
 ## Serve over HTTP
 
-Use the [release bundle](README.md#use-a-release-bundle) and [its ROCr library](AMD_HIP.md). This example uses the placement from the [recorded R9700 HTTP configuration](qualification/hy4-http.md#setup-and-controls): a 9 GiB GPU expert arena, a 52 GB host tier, device KV and direct Engram reads. These are **not** limits on total memory. Check available resources and filesystem support before starting.
+Use the [release bundle](README.md#use-a-release-bundle) and [its ROCr library](AMD_HIP.md). This example uses the placement from the [recorded R9700 HTTP configuration](qualification/hy4-http.md#setup-and-controls): a 9 GiB GPU expert arena, a 52 GB host tier, device KV and direct Engram reads. These are **not** limits on total memory. Check available resources and filesystem support before starting. The engine requires exactly one visible discrete `gfx1201` GPU. Set `R9700_UUID` to its ROCr UUID from `rocminfo`.
 
 ```sh
 MODELS=/absolute/path/to/hy4
+ROCR_VISIBLE_DEVICES="${R9700_UUID:?set the ROCr GPU UUID}" HIP_VISIBLE_DEVICES=0 \
 OMP_NUM_THREADS=8 HY4_CPU_THREADS=8 HY4_CPU_EXPERTS=1 HY4_EXPERT_VRAM_GB=9 \
 HY4_RAM_BUDGET_GB=52 HY4_KV_HOST=0 HY4_KV_NO_GROW=1 HY4_ENGRAM_ODIRECT=1 \
   "$BUNDLE/bin/unbiased-strata" --engine "$BUNDLE/bin/strata-hy4" \
@@ -33,7 +34,7 @@ This recipe selects one discrete `gfx1201` device, native SQ-64 plus its matchin
 Use the [repaired ROCr](../releases/1.0.0.md#repaired-rocr) for this host and the intended device UUID; do not make a host-wide runtime change. Under a supervising client and resource limits, the 4,096-context native diagnostic used the following placement controls (GiB of GPU experts and decimal GB of CPU experts). Do not carry its 12 GiB expert arena into a long-context HTTP run: that startup failed at 262,144, and the [qualified HTTP configuration](qualification/hy4-http.md#setup-and-controls) uses 9 GiB instead.
 
 ```sh
-ROCR_VISIBLE_DEVICES="$R9700_UUID" HIP_VISIBLE_DEVICES=0 LD_LIBRARY_PATH="$REPAIRED_ROCR_LIB" \
+ROCR_VISIBLE_DEVICES="${R9700_UUID:?set the ROCr GPU UUID}" HIP_VISIBLE_DEVICES=0 LD_LIBRARY_PATH="$REPAIRED_ROCR_LIB" \
 HY4_EXPERT_VRAM_GB=12 HY4_CPU_EXPERTS=1 HY4_RAM_BUDGET_GB=52 HY4_KV_HOST=0 HY4_ENGRAM_ODIRECT=1 \
     /path/outside/checkout/hy4-candidate/runtime/bin/strata-hy4 --serve \
     --model /models/hy4/Hy4-Flash-SQ-64.strata --engram /models/hy4/Hy4-Flash-Engram-Q8.strata \

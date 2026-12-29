@@ -37,8 +37,11 @@ class CandidateTests(unittest.TestCase):
         self.pin = self.git(dep, "rev-parse", "HEAD").strip()
         (self.root / "redrock.lock.json").write_text(json.dumps({"llama_cpp": {"commit": self.pin}}))
         (self.root / "LICENSE").write_text("Engine license\n")
-        (self.root / "UPSTREAM.md").write_text("Pinned upstream record\n")
-        (self.root / "README.md").write_text("Runtime prerequisites\n")
+        for name in redrock.GUIDES:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if not path.exists():
+                path.write_text(name + "\n")
         (self.root / ".gitmodules").write_text('[submodule "third_party/llama.cpp"]\n\tpath = third_party/llama.cpp\n\turl = https://example.invalid/no-download\n')
         self.commit(self.root)
         self.bin = self.base / "toolchain"
@@ -91,6 +94,8 @@ else:
         self.assertEqual((runtime / "bin/strata").read_bytes(), b"fixture payload: strata")
         self.assertEqual([p.name for p in (runtime / "bin").iterdir()], ["strata"])
         metadata = runtime / "share/redrock"
+        for name in ("README.md", "AMD_HIP.md", "QWEN4.md", "BUILD.md"):
+            self.assertEqual((metadata / "docs" / name).read_text(), f"docs/{name}\n")
         record = json.loads((metadata / "build.json").read_text())
         self.assertEqual(record["redrock_commit"], self.git(self.root, "rev-parse", "HEAD").strip())
         self.assertEqual(record["sources"]["llama_cpp"]["commit"], self.pin)
@@ -155,7 +160,6 @@ else:
         notice.write_text("Maya HIP slice provenance\n")
         (notice.parent / "LICENSE").write_text("Maya MIT license\n")
         guide = self.root / "docs/INKLING_MINI_HIP.md"
-        guide.parent.mkdir()
         guide.write_text("Unqualified Inkling candidate reconstruction\n")
         inputs = self.root / "docs/qualification/inkling-mini-hip-inputs.json"
         inputs.parent.mkdir()
@@ -198,7 +202,6 @@ else:
         source.mkdir(parents=True)
         (source / "LICENSE").write_text("Hy4 engine license\n")
         docs = self.root / "docs"
-        docs.mkdir()
         for name in ("HY4.md", "HY4_HIP_FEASIBILITY.md", "KERNEL_POLICY.md"):
             (docs / name).write_text(name + "\n")
         self.commit(self.root)
@@ -276,7 +279,6 @@ else:
 
     def test_independent_engine_recipe_uses_shared_candidate_orchestration(self):
         guide = self.root / "docs/FIXTURE.md"
-        guide.parent.mkdir()
         guide.write_text("Fixture recipe guide\n")
         self.commit(self.root)
         recipe = redrock.Recipe(

@@ -8,10 +8,11 @@ Contents: [Boundary](#qualified-boundary) Â· [Evidence](#results-and-evidence) Â
 
 ## Serve the retained layout
 
-Use the [verified gfx1201 bundle](README.md#use-a-release-bundle), [bundled ROCr](AMD_HIP.md) and [exact Old_Support file](#immutable-inputs-and-attribution). The unusual `.gguf_file` suffix is part of the published filename. This example follows the [adapter checks](../tools/qualify_inkling.py).
+Use the [verified gfx1201 bundle](README.md#use-a-release-bundle), [bundled ROCr](AMD_HIP.md) and [exact Old_Support file](#immutable-inputs-and-attribution). The unusual `.gguf_file` suffix is part of the published filename. Set `R9700_UUID` to the ROCr UUID from `rocminfo` to expose exactly one device, as in the [adapter checks](../tools/qualify_inkling.py).
 
 ```sh
 MODEL=/absolute/path/to/Old_Support/Inkling-2-Mini-UD-Q4_K_XL.gguf_file
+ROCR_VISIBLE_DEVICES="${R9700_UUID:?set the ROCr GPU UUID}" HIP_VISIBLE_DEVICES=0 \
 "$BUNDLE/bin/unbiased-strata" --engine "$BUNDLE/bin/strata-ik2" -m "$MODEL" \
   --jinja --host 127.0.0.1 --port 8080 --parallel 1 --alias inkling-mini -- \
   --model "$MODEL" --max-context 8192 --chunk 256

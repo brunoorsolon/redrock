@@ -84,7 +84,7 @@ The conversion interpreter must match the lock's platform. Do not run `mtp_fetch
 
 ```sh
 python3 -B tools/redrock.py check
-python3 -B -m unittest tools.test_redrock tools.test_release_ci tools.test_publish_release
+python3 -B -m unittest discover -s tools -p 'test_*.py'
 ```
 
-For the full model-free suite, see [CI prerequisites](../.github/workflows/validate.yml) and [validation script](../ci/validate.sh). Model-based checks are separate; use the [qualification policy](qualification/README.md) to scope them.
+Use the [CI prerequisites](../.github/workflows/validate.yml) for these tests. The [full validation script](../ci/validate.sh) also builds and exercises the adapter. Model-based checks are separate; use the [qualification policy](qualification/README.md) to scope them.
