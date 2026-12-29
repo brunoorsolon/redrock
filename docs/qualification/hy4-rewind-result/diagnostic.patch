@@ -1,0 +1,556 @@
+diff --git a/src/hy4flash/CMakeLists.txt b/src/hy4flash/CMakeLists.txt
+index a0cada1..8437c3a 100644
+--- a/src/hy4flash/CMakeLists.txt
++++ b/src/hy4flash/CMakeLists.txt
+@@ -68,6 +68,7 @@ elseif(HY4_HIP)
+     add_executable(strata-hy4 ${gpu_sources} run/hy4_cpu_experts.cpp ../quant/sk_codecs.cpp ${reader})
+     set_target_properties(strata-hy4 PROPERTIES HIP_STANDARD 17 HIP_STANDARD_REQUIRED ON POSITION_INDEPENDENT_CODE ON)
+     target_compile_definitions(strata-hy4 PRIVATE HY4_R9700_HIP=1)
++    target_link_libraries(strata-hy4 PRIVATE crypto)
+ else()
+     enable_language(CUDA)
+     find_package(CUDAToolkit REQUIRED)
+diff --git a/src/hy4flash/run/hy4_gpu.h b/src/hy4flash/run/hy4_gpu.h
+index f6dafef..390339c 100644
+--- a/src/hy4flash/run/hy4_gpu.h
++++ b/src/hy4flash/run/hy4_gpu.h
+@@ -403,3 +403,5 @@ typedef _Float16 half_t;
+ __device__ __forceinline__ half_t h_from_float(float f) { return (half_t)f; }
+ }  // namespace hy4
+ #endif
++
++#include "rewind_diag.h"
+diff --git a/src/hy4flash/run/hy4_graph.hip.h b/src/hy4flash/run/hy4_graph.hip.h
+index 4cb3801..e4c18d4 100644
+--- a/src/hy4flash/run/hy4_graph.hip.h
++++ b/src/hy4flash/run/hy4_graph.hip.h
+@@ -1472,6 +1472,7 @@ public:
+
+     // Engram rows of one chunk for all 4 modules (CPU hash + page reads), uploaded to the device
+     struct EPrep {
++        int obs_owner = 0;
+         uint8_t *raw = nullptr, *valid = nullptr;  // pinned host memory: [4][Tc*16*100], [4][Tc*16] (real async uploads)
+         int p0 = -1, T = 0;
+         bool ok = false, pending = false;
+@@ -1505,6 +1506,11 @@ public:
+             if (e->tree.M > 0) engram_hash_tree(emeta, mo, tok_all, p0, e->tree.tok, e->tree.parent, T, dst_ids, dst_val);
+             else engram_hash(emeta, mo, tok_all, p0, p0 + T, dst_ids, dst_val);
+             if (vis && e->tree.M == 0) vis->mask_engram(dst_val, p0, T);
++            if (obs::enabled) {
++                obs::req=e->obs_owner; obs::pos=p0; obs::count=T;
++                obs::event("engram-work", "%d %s %s", mo,
++                    obs::sha(dst_ids, (size_t)T*16*sizeof(*dst_ids)).data(), obs::sha(dst_val, (size_t)T*16).data());
++            }
+         };
+         if (e->staged) {  // module 0 first (published through pm0 for Layer 1), then modules 1..3 overlapped with Layers 1..10
+             const size_t per = (size_t)T * 16;
+@@ -1577,6 +1583,12 @@ public:
+             e.pm0 = std::promise<void>();
+             e.fm0 = e.pm0.get_future();
+         }
++        if (obs::enabled) {
++            e.obs_owner = obs::req;
++            const int lo = std::max(0, p0-2);
++            obs::event("engram-queue", "%d %d %d %d %s", e.obs_owner, ep_next, p0, T,
++                       obs::sha(tok_all+lo, (p0+T-lo)*sizeof(*tok_all)).data());
++        }
+         e.fut = std::async(std::launch::async, [this, &e, tok_all, p0, T]() { ep_compute(&e, tok_all, p0, T); });
+         ep_next ^= 1;
+     }
+@@ -1584,6 +1596,7 @@ public:
+         // A cancelled prefill can leave a lookup reading from the prompt buffer reused by the next GEN.
+         for (auto& e : ep) {
+             if (e.fut.valid()) e.fut.wait();
++            obs::event("engram-drain", "%d %zu %d %d %d", e.obs_owner, size_t(&e-ep), int(e.pending), e.p0, e.T);
+             e.pending = false;
+         }
+     }
+@@ -1593,6 +1606,10 @@ public:
+         EPrep* e = nullptr;
+         for (int s = 0; s < 2; ++s)
+             if (ep[s].pending && ep[s].p0 == p0 && ep[s].T == T && (ep[s].tree.M == (tree ? tree->M : 0))) e = &ep[s];
++        if (obs::enabled) {
++            if (!e || e->obs_owner != obs::req) obs::die("stale/missing Engram slot");
++            obs::event("engram-consume", "%d %zu %d %d", e->obs_owner, size_t(e-ep), p0, T);
++        }
+         if (e && e->staged) {
+             // decode: only module 0 (needed at layer 1) is awaited here; modules 1..3 keep loading while the GPU runs layers 1..10 (engram_prep_rest, before module 1's layer)
+             e->fm0.get();
+@@ -1641,6 +1658,7 @@ public:
+         ep_rest = nullptr;
+         e->fut.get();
+         e->pending = false;
++        obs::event("engram-complete", "%d %zu %d %d", e->obs_owner, size_t(e-ep), e->p0, e->T);
+         if (!e->ok_rest) {
+             err = e->err;
+             return false;
+@@ -1795,6 +1813,62 @@ public:
+ #endif
+     }
+
++    void obs_state(const char* when, int il) {
++        const bool swa = c.is_swa[il];
++        auto state = [&](const char* kind, const __half* ptr, int lo, int hi, size_t elems) {
++            auto buf = obs::host(st, ptr + lo*elems, (hi-lo)*elems);
++            obs::event("state", "%s %d %s %d %d %p %llu %s", when, il, kind, lo, hi, (const void*)ptr,
++                       (unsigned long long)kv_gen, obs::sha(buf.data(), buf.size()*sizeof(__half)).data());
++        };
++        if (c.window != 512 || ring != 4608 || kv_is_host || !index_on || c.kpool != 4) obs::die("invalid state witness placement");
++        if (swa) state("swa", kcache[il], 3585, 4096, 576);
++        else {
++            state("kv", kcache[il], 0, 4096, 576);
++            state("ivg", ivg[il], 0, 4096, 256);
++            state("pool", pooled[il], 0, 1024, 128);
++        }
++    }
++    void obs_keys(int p0, int T) {
++        const int probes[] = {4095, 4096, 4099, 4299, 4300};
++        for (const int p : probes) {
++            if (p < p0 || p >= p0+T) continue;
++            const int n = obs::host(st, nkeys+(p-p0), 1)[0];
++            if (n <= 0 || n > index_topk) obs::die("bad selected key count");
++            const auto used = obs::host(st, keys+(size_t)(p-p0)*index_topk, n);
++            flockfile(stderr);
++            fprintf(stderr, "OBS %d %d %d %d keys %d %d", obs::req, p0, T, obs::layer, p, n);
++            for (const int key : used) fprintf(stderr, " %d", key);
++            fputc('\n', stderr);
++            funlockfile(stderr);
++        }
++    }
++    void obs_moe(int ml, int T, const char* path, int group, const ExpertDev* table, const int32_t* ids = nullptr,
++                 const uint8_t* cpu_use = nullptr) {
++        if (!obs::enabled) return;
++        const auto copied = ids ? std::vector<int32_t>() : obs::host(st, moe_idx, (size_t)T*16);
++        if (!ids) ids = copied.data();
++        const auto dev = table ? obs::host(st, table, 512) : std::vector<ExpertDev>();
++        std::vector<int32_t> active;
++        std::array<unsigned, 6> placement{};
++        const size_t n = (size_t)T*16;
++        for (size_t i = 0; i < n; ++i) {
++            const int e = ids[i];
++            if (e < 0 || e >= 512) continue;
++            const int at = ml*512+e;
++            const bool execute = table ? !dev[e].pad : (!cpu_use || cpu_use[i]);
++            if (!execute) continue;
++            active.push_back(static_cast<int32_t>(i));
++            active.push_back(e);
++            // Weight formats are logical; table offsets/pointers and unused placements are not dispatch.
++            if (table) active.push_back((dev[e].gu_code<<8) | dev[e].dn_code);
++            const size_t tier = vram_flag[at] ? 5 : g.experts[at].tier;
++            if (tier >= placement.size()) obs::die("unknown expert placement");
++            ++placement[tier];
++        }
++        obs::event("moe", "%s %d %zu %s %s %u,%u,%u,%u,%u,%u", path, group, n,
++                   obs::sha(ids, n*sizeof(*ids)).data(), obs::sha(active.data(), active.size()*sizeof(int32_t)).data(),
++                   placement[0],placement[1],placement[2],placement[3],placement[4],placement[5]);
++    }
+     void attention_layer(int il, int p0, int T, const TreeSpec* tree = nullptr) {
+         const std::string pa = L(il) + ".self_attn";
+         const int NH = heads(il);
+@@ -1824,6 +1898,8 @@ public:
+         __half* cache = kcache[il];
+         const int cslots = swa ? ring : slots_sparse;
+         const TreePos* tpd = (capturing && is_tree) ? &d_step->mla_tp : nullptr;
++        if (obs::enabled && p0 == 4096) obs_state("before", il);
++        obs::event("kv-write", "%d %d %d %llu", p0, T, swa ? ring : 0, (unsigned long long)kv_gen);
+         { PS _q(this, "mla_write_kv");
+           if (p0d) mla_write_kv_d(st, kv_a_out, (const float*)tw(pa + ".kv_a_layernorm.weight"), cache, cslots, T, p0d, swa ? ring : 0, (float)theta(il), c.rms_eps, tpd);
+           else mla_write_kv(st, kv_a_out, (const float*)tw(pa + ".kv_a_layernorm.weight"), cache, cslots, T, p0, swa ? ring : 0, (float)theta(il), c.rms_eps, tp); }
+@@ -1855,6 +1931,11 @@ public:
+                 use_list = true;
+             }
+         }
++        if (obs::enabled) {
++            if (p0 == 4096) obs_state("consume", il);
++            obs::event("attention", "%d %d %d %d %d", int(swa), int(use_list), cslots, p0 / 4, (p0+T)/4);
++            if (use_list) obs_keys(p0, T);
++        }
+         last_use_list = use_list;
+         if (dfly_cap && !swa) dfly_capture(il, p0, T, use_list);
+         if (!fused_attn) lin(pa + ".linear_gate.weight", cur_h, F3, T, w16_ok ? (__half*)F2 : nullptr);  // [T][NH*256]
+@@ -2005,6 +2086,7 @@ public:
+                         tbl[eo.first].pad = 0;
+                     }
+                     HCK(hipMemcpyAsync(d_pf_dyn_table[b], tbl, 512 * sizeof(ExpertDev), hipMemcpyHostToDevice, st));
++                    obs_moe(ml, T, "gather", bi, d_pf_dyn_table[b]);
+                     { PS _q(this, "moe_experts(pf_gather)"); moe_experts(st, g.d_sec4, d_pf_dyn_table[b], z_h, moe_idx, moe_w, bi == 0 ? zout_f : d_zcpu, T, mws); }
+                     if (bi > 0) hipLaunchKernelGGL(k_add_inplace, dim3((nz + 255) / 256), dim3(256), 0, st, zout_f, (const float*)d_zcpu, nz);
+                     HCK(hipEventRecord(ev_pf_done[b], st));
+@@ -2019,6 +2101,7 @@ public:
+                     const int k = G.seq, b = k % pf_nbuf;
+                     pf_pump(k);
+                     if (!G.runs.empty()) HCK(hipStreamWaitEvent(st, ev_pf_copy[b], 0));
++                    obs_moe(ml, T, "stream", int(gi), G.table);
+                     { PS _q(this, "moe_experts(pf)"); moe_experts(st, g.d_sec4, G.table, z_h, moe_idx, moe_w, gi == 0 ? zout_f : d_zcpu, T, mws); }
+                     if (gi > 0) hipLaunchKernelGGL(k_add_inplace, dim3((nz + 255) / 256), dim3(256), 0, st, zout_f, (const float*)d_zcpu, nz);
+                     HCK(hipEventRecord(ev_pf_done[b], st));
+@@ -2039,6 +2122,7 @@ public:
+                             }
+                             h_use[i] = u;
+                         }
++                        obs_moe(ml, T, "cpu", 0, nullptr, h_idx, h_use.data());
+                         cpu.submit(ml, T, h_z, h_idx, h_w, h_use.data(), h_zcpu);
+                         cpu_submitted = true;
+                     }
+@@ -2061,6 +2145,7 @@ public:
+                         h_use[i] = (e >= 0 && e < 512 && has_cold) ? cold_flag[(size_t)ml * 512 + (size_t)e] : 0;
+                         if (!pf_use_gather(T) && vcache_nslots > 1 && !vcache_frozen && e >= 0 && e < 512) vscore[ml * 512 + e] += vcache_inv_scale;
+                     }
++                    obs_moe(ml, T, "cpu", 0, nullptr, h_idx, h_use.data());
+                     cpu.submit(ml, T, h_z, h_idx, h_w, h_use.data(), h_zcpu);
+                 }
+                 cpu.wait();
+@@ -2085,6 +2170,7 @@ public:
+         HCK(hipEventRecord(ev_hyb, st));
+         { PS _q(this, "f2h"); hipLaunchKernelGGL(k_f2h, dim3((nz + 255) / 256), dim3(256), 0, st, z_f, z_h, nz); }
+         peers_launch(il, T);
++        obs_moe(ml, T, "local", 0, d_experts + (size_t)ml * 512);
+         { PS _q(this, "moe_experts(gpu part)"); moe_experts(st, g.d_sec4, d_experts + (size_t)ml * 512, z_h, moe_idx, moe_w, zout_f, T, mws); }
+         const bool use_sh = lm_ok_m(T) && ml < (int)lm_sh.size() && lm_sh[ml].d_jobs;
+         float* F3s = use_sh ? F3_dec : F3m;
+@@ -2123,6 +2209,7 @@ public:
+                 }
+             use_ptr = h_use.data();
+         }
++        obs_moe(ml, T, "cpu", 0, nullptr, h_idx, use_ptr);
+         cpu.submit(ml, T, h_z, h_idx, h_w, use_ptr, h_zcpu);
+         if (vcache_nslots > 1) vcache_note_decode(ml, T, h_idx);  // hidden behind CPU expert execution!
+         cpu.wait();
+@@ -2729,6 +2816,12 @@ public:
+     }
+ #endif
+     bool forward_chunk(const int32_t* tok_all, int p0, int T, std::string& err, const TreeSpec* tree = nullptr) {
++        if (obs::enabled) {
++            obs::pos=p0; obs::count=T; obs::layer=-1;
++            if (!hyb || !peer_runs.empty() || tree || kv_is_host || tail_skip) obs::die("wrong forward configuration");
++            obs::event("forward", "%s %d %d %llu", obs::sha(tok_all+p0, T*sizeof(*tok_all)).data(),
++                       Tc, kv_alloc_pos, (unsigned long long)kv_gen);
++        }
+         if (!kv_is_host && p0 + T + 16 > kv_alloc_pos) kv_grow_to(p0 + T + 16);
+         if (T <= 8 && vcache_nslots > 1) {
+             vcache_decay_step(T);
+@@ -2756,6 +2849,7 @@ public:
+             }
+         }
+         for (int il = 0; il < c.n_layers; ++il) {
++            obs::layer = il;
+             if (defer_eng && il == emeta.layers[0]) { double tq = now_s(); if (!engram_prep(tok_all, p0, T, err, tree)) return false; if (T <= 8) { t_eng_prep += now_s() - tq; ++n_eng_dec; } }
+             if (defer_eng && il == emeta.layers[1]) {
+                 double tq = now_s();
+@@ -2784,7 +2878,12 @@ public:
+             maybe_dump("x_L" + std::to_string(il) + "_mlp", T, 4 * HID, x, 4);
+             if (prof) { HCK(hipStreamSynchronize(st)); double tb = now_s(); (il == 0 ? p_mlp0 : p_moe) += tb - ta; }
+         }
++        obs::layer=-1;
+         if (T >= 64 && vcache_nslots > 1 && !vcache_frozen) vcache_rebalance_prefill();
++        for (const auto& pending : vprom)
++            if (pending.inflight) obs::event("promotion", "%d %d", pending.layer, pending.expert);
++        obs::event("placement", "%d %llu %s", int(vcache_frozen), (unsigned long long)vcache_ver,
++                   obs::enabled ? obs::sha(vram_flag.data(), vram_flag.size()).data() : "-");
+         return true;
+     }
+     bool prof = false;
+diff --git a/src/hy4flash/run/hy4_serve.hip.h b/src/hy4flash/run/hy4_serve.hip.h
+index 46c8551..d145b6c 100644
+--- a/src/hy4flash/run/hy4_serve.hip.h
++++ b/src/hy4flash/run/hy4_serve.hip.h
+@@ -70,6 +70,7 @@ inline void proto(const char* fmt, ...) {
+     fputs(buf, stdout);
+     fputc('\n', stdout);
+     fflush(stdout);
++    obs::event("wire-out", "%s", buf);
+ }
+
+ // ---- stdin on its own thread: STOP is seen while a request runs -----------------------------------------------------------------------------------------------
+@@ -245,6 +246,19 @@ inline int hy4_serve_main(const ServeOpts& o) {
+         proto("ERR init: %s", err.c_str());
+         return 1;
+     }
++    obs::init();
++    if (obs::enabled) {
++        if (r.Tc != 4096 || r.kv_alloc_pos != 98304 || r.ring != 4608 || r.kv_is_host || !r.index_on || r.c.kpool != 4)
++            obs::die("frozen allocation mismatch");
++        r.vcache_frozen = obs::freeze;
++        std::vector<uint8_t> placements;
++        for (size_t i = 0; i < g.experts.size(); ++i) {
++            placements.push_back(g.experts[i].tier);
++            placements.push_back(r.vram_flag[i]);
++        }
++        obs::event("init", "%d %d %d %d %d %llu %s", r.Tc, r.kv_alloc_pos, r.ring, r.vcache_frozen, r.vcache_nslots,
++                   (unsigned long long)r.kv_gen, obs::sha(placements.data(), placements.size()).data());
++    }
+     DFly2 df(r);
+     bool use_spec = false;
+     if (o.draft != "off") {
+@@ -371,9 +385,28 @@ inline int hy4_serve_main(const ServeOpts& o) {
+             if (vf < ((size_t)4 << 30)) venc.unload();
+             r.vis = &vctx;
+         }
+-        const int start = live.start(tok, fwd, q.ids, !has_images && o.session_reuse,
++        if (obs::enabled) {
++            ++obs::req; obs::layer=-1; obs::pos=-1; obs::count=0;
++            obs::event("wire-in", "%s", line.c_str());
++        }
++        const bool inject_identity = obs::enabled && obs::req == 2 && obs::refuse == 1;
++        int start = live.start(tok, fwd, q.ids, !has_images && o.session_reuse,
+                                      live_rewind && !r.kv_is_host && T0 <= r.kv_alloc_pos - 16,
+-                                     r.kv_gen, r.Tc, r.ring, r.c.window);
++                                     r.kv_gen + inject_identity, r.Tc, r.ring, r.c.window);
++        if (obs::enabled) {
++            const int len = std::min(fwd, T0);
++            int lcp=0;
++            while (lcp < len && q.ids[lcp] == tok[lcp]) ++lcp;
++            obs::event("select", "%d %d %d %d %llu %s", start, fwd, lcp, T0, (unsigned long long)r.kv_gen,
++                       obs::sha(q.ids.data(), q.ids.size()*sizeof(q.ids[0])).data());
++            if (inject_identity || (obs::req == 2 && obs::refuse == 2)) {
++                if (start != (inject_identity ? 0 : 4096)) obs::die("missing eligible refusal history");
++                r.discard_engram_prefetch();
++                live.invalidate(fwd);
++                start = 0;
++                obs::event("refuse", "%d", obs::refuse);
++            }
++        }
+         live.begin(start, r.kv_gen);
+         tok.assign(q.ids.begin(), q.ids.end());
+         fwd = 0;
+@@ -382,16 +415,32 @@ inline int hy4_serve_main(const ServeOpts& o) {
+         const double t0 = has_images ? t_req : now_s();  // the prompt time of a picture request includes the picture encoding
+         int done = start;
+         bool cancelled = false, failed = false;
+-        r.prefetch_engram(tok.data(), done, std::min(r.Tc, T0 - done));
++        const bool forced = obs::enabled && !obs::schedule.empty();
++        if (forced) {
++            int n=0;
++            for (int t : obs::schedule) { if (!t) obs::die("zero schedule chunk"); n+=t; }
++            if (start || n != T0) obs::die("schedule cannot be matched");
++        }
++        const auto chunk_at = [&](int p) {
++            if (!forced) return std::min(r.Tc, T0 - p);
++            int b=0;
++            for (int t : obs::schedule) { if (p==b) return t; b+=t; }
++            obs::die("invalid scheduled position");
++        };
++        r.prefetch_engram(tok.data(), done, chunk_at(done));
+         while (done < T0) {
+-            int T = std::min(r.Tc, T0 - done);
++            int T = chunk_at(done);
+             if (!r.forward_chunk(tok.data(), done, T, err)) {
+                 failed = true;
+                 break;
+             }
+             done += T;
+-            if (done < T0) r.prefetch_engram(tok.data(), done, std::min(r.Tc, T0 - done));
++            if (done < T0) r.prefetch_engram(tok.data(), done, chunk_at(done));
+             const bool last = done == T0;
++            if (obs::enabled && !obs::teacher.empty() && done == 4096) {
++                r.head(T, T - 1);
++                obs::logits(r.st, r.logits, V, 4095, "boundary");
++            }
+             if (last) {
+                 r.head(T, T - 1);
+                 if (use_spec) df.snap_h(0);
+@@ -400,8 +449,20 @@ inline int hy4_serve_main(const ServeOpts& o) {
+             r.pflush();
+             const double ms = (now_s() - t0) * 1000.0;
+             proto("PP %d %d %.0f %.1f", done, T0, ms, (done - start) / std::max(1e-9, ms / 1000.0));
++            if (obs::enabled) {
++                obs::event("sync", "%d %d %s", done, T, "prompt");
++                if (done == 4096)
++                    for (int il=0; il<r.c.n_layers; ++il) r.obs_state("boundary", il);
++                if (obs::refuse == 3 && obs::req == 2) {
++                    proto("ERR injected forward uncertainty");
++                    return LineInput::exit_if_reading(1);
++                }
++            }
+             fwd = done;
+             live.commit(done - T, T, T == r.Tc);
++            obs::event("commit", "%d %d %s", fwd, T, "prompt");
++            if (obs::enabled && obs::stop_at == 1 && obs::req == 2 && !last)
++                obs::stop_gate(in->stop, "partial-prefill");
+             if (!last && in->stop.load()) {
+                 cancelled = true;
+                 break;
+@@ -418,9 +479,30 @@ inline int hy4_serve_main(const ServeOpts& o) {
+         if (cancelled) {
+             r.discard_engram_prefetch();
+             live.invalidate(fwd);
++            obs::event("invalidate", "%d %s", fwd, "partial-prefill");
+             proto("DONE 0 %d %.1f 0.0 cancel", T0, prompt_ms);
+             continue;
+         }
++        if (obs::enabled && !obs::teacher.empty() && q.max_new == 4) {
++            if (T0 != 4300) obs::die("wrong teacher prefix");
++            obs::logits(r.st, r.logits, V, T0-1, "teacher");
++            for (const int tid : obs::teacher) {
++                const int pos = (int)tok.size();
++                tok.push_back(tid);
++                if (!r.forward_chunk(tok.data(), pos, 1, err)) {
++                    proto("ERR teacher: %s", err.c_str());
++                    return LineInput::exit_if_reading(1);
++                }
++                r.head(1, 0);
++                HCK(hipStreamSynchronize(r.st));
++                obs::logits(r.st, r.logits, V, pos, "teacher");
++                fwd = pos+1;
++                live.commit(pos, 1, false);
++                obs::event("commit", "%d 1 teacher", fwd);
++            }
++            proto("DONE 0 %d %.1f 0.0 length 0 0 %d", T0, prompt_ms, start);
++            break;  // Teacher control is a separate, single-target native process, never an HTTP request.
++        }
+         const int room = max_ctx - T0 - 1;
+         const int limit = std::min(q.max_new, std::max(0, room));
+         bool nonfinite = false;
+@@ -440,6 +522,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
+             spec->report(stderr, (now_s() - t1) * 1000.0);
+         }
+         while (!spec_path && made < limit) {
++            obs::logits(r.st, r.logits, V, (int)tok.size()-1, "sample");
+             int next = 0;
+             if (greedy_fast) {
+                 hipLaunchKernelGGL(k_argmax, dim3(1), dim3(1024), 0, r.st, r.logits, V, r.d_argmax);
+@@ -463,6 +546,10 @@ inline int hy4_serve_main(const ServeOpts& o) {
+                 finish = "stop";
+                 break;
+             }
++            if (obs::enabled) {
++                obs::event("emitted", "%d %d", next, fwd);
++                if (obs::stop_at == 2 && obs::req == 2 && made == 2) obs::stop_gate(in->stop, "decode");
++            }
+             if (in->stop.load()) {
+                 finish = "cancel";
+                 live.disallow_rewind();
+@@ -478,6 +565,7 @@ inline int hy4_serve_main(const ServeOpts& o) {
+             HCK(hipStreamSynchronize(r.st));
+             fwd = pos + 1;
+             live.commit(pos, 1, false);
++            obs::event("commit", "%d 1 decode", fwd);
+             r.pflush();
+         }
+         if (failed) {
+diff --git a/src/hy4flash/run/rewind_diag.h b/src/hy4flash/run/rewind_diag.h
+new file mode 100644
+index 0000000..d1164ea
+--- /dev/null
++++ b/src/hy4flash/run/rewind_diag.h
+@@ -0,0 +1,120 @@
++// Isolated #159 observer; not compiled into the Redrock release candidate.
++#pragma once
++#include <openssl/sha.h>
++#include <array>
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <vector>
++#include <unistd.h>
++
++namespace hy4::obs {
++inline thread_local int req = 0, pos = -1, count = 0, layer = -1;
++inline bool enabled = false;
++inline bool freeze = false;
++inline std::vector<int> schedule, teacher;
++inline int stop_at = 0;
++inline int refuse = 0;
++
++[[noreturn]] inline void die(const char* msg) { fprintf(stderr, "OBS_ERR %s\n", msg); std::exit(64); }
++inline std::vector<int> parse(const char* name, size_t max, int bound) {
++    const char* p = std::getenv(name);
++    std::vector<int> result;
++    if (!p) return result;
++    while (*p) {
++        char* end = nullptr;
++        long n = std::strtol(p, &end, 10);
++        if (p == end || n < 0 || n > bound || result.size() == max || (*end && (*end != ',' || !end[1]))) die(name);
++        result.push_back(static_cast<int>(n));
++        if (!*end) break;
++        p = end + 1;
++    }
++    if (result.empty()) die(name);
++    return result;
++}
++inline void init() {
++    enabled = std::getenv("RR159_OBSERVE") != nullptr;
++    if (!enabled) return;
++    freeze = std::getenv("RR159_FREEZE") != nullptr;
++    schedule = parse("RR159_SCHEDULE", 8, 4096);
++    teacher = parse("RR159_TEACHER", 3, 120831);
++    auto s = parse("RR159_STOP", 1, 2);
++    if (!s.empty()) stop_at = s[0];
++    s = parse("RR159_REFUSE", 1, 3);
++    if (!s.empty()) refuse = s[0];
++    if (!teacher.empty() && teacher.size() != 3) die("teacher requires three IDs");
++}
++
++template <class... Args>
++inline void event(const char* name, const char* fmt, Args... args) {
++    if (!enabled) return;
++    flockfile(stderr);
++    fprintf(stderr, "OBS %d %d %d %d %s ", req, pos, count, layer, name);
++    fprintf(stderr, fmt, args...);
++    fputc('\n', stderr);
++    funlockfile(stderr);
++}
++
++inline std::array<char, SHA256_DIGEST_LENGTH*2+1> sha(const void* ptr, size_t len) {
++    unsigned char bytes[SHA256_DIGEST_LENGTH];
++    std::array<char, SHA256_DIGEST_LENGTH*2+1> out{};
++    if (!SHA256(static_cast<const unsigned char*>(ptr), len, bytes)) die("SHA256");
++    for (size_t i = 0; i < sizeof(bytes); ++i) snprintf(out.data()+2*i, 3, "%02x", bytes[i]);
++    return out;
++}
++
++template <class T>
++inline std::vector<T> host(hipStream_t stream, const T* ptr, size_t n) {
++    if (!ptr || n > 4*1024*1024) die("unbounded/missing device witness");
++    std::vector<T> v(n);
++    if (hipMemcpyAsync(v.data(), ptr, n*sizeof(T), hipMemcpyDeviceToHost, stream) != hipSuccess ||
++        hipStreamSynchronize(stream) != hipSuccess) die("device witness read/sync");
++    return v;
++}
++
++inline void launch(const char* file, int line, const char* kernel, dim3 grid, dim3 block, size_t mem) {
++    if (enabled && req > 0) {
++        const char* base = std::strrchr(file, '/');
++        event("kernel", "%s:%d %s %u,%u,%u %u,%u,%u %zu", base ? base+1 : file, line, kernel,
++              grid.x, grid.y, grid.z, block.x, block.y, block.z, mem);
++    }
++}
++
++inline void logits(hipStream_t stream, const float* dev, int vocab, int at, const char* kind) {
++    if (!enabled) return;
++    if (vocab != 120832) die("unexpected vocabulary");
++    auto row = host(stream, dev, vocab);
++    int a = -1, b = -1;
++    for (int i = 0; i < vocab; ++i) {
++        if (!std::isfinite(row[i])) die("nonfinite logit");
++        if (a < 0 || row[i] > row[a]) { b = a; a = i; }
++        else if (b < 0 || row[i] > row[b]) b = i;
++    }
++    static int rows = 0;
++    if (++rows > 64) die("raw logit row cap");
++    char path[128];
++    snprintf(path, sizeof(path), "obs-%d-%d-%s.f32", req, at, kind);
++    FILE* f = fopen(path, "wbx");
++    if (!f || fwrite(row.data(), sizeof(float), row.size(), f) != row.size() || fclose(f)) die("logit file write");
++    event("logits", "%s %d %s %d %d %a", kind, at, sha(row.data(), row.size()*sizeof(float)).data(),
++          a, b, static_cast<double>(row[a])-row[b]);
++}
++
++template <class Atomic>
++inline void stop_gate(const Atomic& stop, const char* kind) {
++    event("stop-gate", "%s", kind);
++    for (int i = 0; i < 2000; ++i) {
++        if (stop.load()) { event("stop-received", "%s", kind); return; }
++        usleep(10000);
++    }
++    die("missing real STOP");
++}
++}
++
++#undef hipLaunchKernelGGL
++#define hipLaunchKernelGGL(kernelName, grid, block, mem, stream, ...) do { \
++    const dim3 obs_g_ = (grid), obs_b_ = (block); const size_t obs_m_ = (mem); \
++    ::hy4::obs::launch(__FILE__, __LINE__, #kernelName, obs_g_, obs_b_, obs_m_); \
++    hipLaunchKernelGGLInternal((kernelName), obs_g_, obs_b_, obs_m_, (stream), __VA_ARGS__); \
++} while (0)

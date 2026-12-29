@@ -47,18 +47,6 @@ def cases():
     yield "non-qwen-opt-out-header", a[:10], 0, None
 
 
-def lane_cases(lane):
-    if lane == "rewind":
-        # Same edited ID chains and decisions as the retained CPU slot-ledger check.
-        references = Path(__file__).resolve().parents[1] / "hy4-hip-control" / "references"
-        trace = subprocess.check_output([os.environ["B2_REWIND_TEST"], references, "--adapter-cases"], text=True)
-        for line in trace.splitlines():
-            name, start, ids = line.split()
-            yield name, list(map(int, ids.split(","))), int(start), None
-    else:
-        yield from (case for case in cases() if lane == "history" or case[0] == lane)
-
-
 def child(lane):
     # Every received line and emitted packet is written in order, not derived from HTTP.
     with open(os.environ["B2_WIRE"], "w", buffering=1) as log:
@@ -73,7 +61,10 @@ def child(lane):
 
         emit("INFO engine=b2-scripted batch_slots=0")
         emit(f"READY {CONTEXT} stop")
-        for name, ids, start, phase in lane_cases(lane):
+        fixture = list(cases())
+        for name, ids, start, phase in fixture:
+            if lane != "history" and name != lane:
+                continue
             parts = receive().split()
             assert parts[:2] == ["GEN", "8" if phase else "1"], (name, parts[:2])
             assert list(map(int, parts[-1].split(","))) == ids, name
@@ -151,14 +142,12 @@ def server(binary, model, directory, lane):
 def replay(binary, model, out):
     out.mkdir()
     results = {}
-    lanes = ["history", "prefill-follow-up", "decode-follow-up"]
-    if "B2_REWIND_TEST" in os.environ:
-        lanes.append("rewind")
-    for lane in lanes:
-        fresh = lane.endswith("follow-up")
-        directory = out / (f"fresh-{lane}" if fresh else lane)
+    for lane in ("history", "prefill-follow-up", "decode-follow-up"):
+        directory = out / (lane if lane == "history" else f"fresh-{lane}")
         directory.mkdir()
-        fixture = list(lane_cases(lane))
+        fixture = list(cases())
+        if lane != "history":
+            fixture = [case for case in fixture if case[0] == lane]
         with server(binary, model, directory, lane) as (request, wire):
             resident = []
             for name, ids, start, phase in fixture:
@@ -169,7 +158,7 @@ def replay(binary, model, out):
                     body["cache_prompt"] = False
                 body_bytes = json_bytes(body)
                 (directory / f"{name}.json").write_bytes(body_bytes)
-                if fresh:
+                if lane != "history":
                     assert body_bytes == (out / "history" / f"{name}.json").read_bytes(), name
                 observed = None
                 with request("/completion", body) as reply:
@@ -202,8 +191,7 @@ def replay(binary, model, out):
                 # The fake replies are NOT Hy4 outputs. A one-token cap forwards no
                 # reply ID; the scripted two-token decode cancel models one forwarded ID.
                 predicted = compare(resident, ids)
-                if lane != "rewind":
-                    assert predicted["predicted_stock_reuse"] == start, (name, predicted)
+                assert predicted["predicted_stock_reuse"] == start, (name, predicted)
                 resident = [] if phase == "prefill" else ids + ([9707] if phase == "decode" else [])
                 print(json.dumps(dict(lane=lane, case=name, request_sha256=digest(json_bytes(body)),
                                       scripted_reuse=start, witness=observed, **predicted)))
@@ -212,11 +200,6 @@ def replay(binary, model, out):
         assert sum(line.startswith("< GEN ") for line in native) == len(fixture)
         terminals = [line for line in native if line.startswith("> DONE ")]
         assert len(terminals) == len(fixture), terminals
-        if lane == "rewind":
-            assert len(fixture) == 5
-            assert [line for line in native if line.startswith("> RESUME ")] == ["> RESUME 4096"]
-            assert native[native.index("> RESUME 4096") + 1] == "> PP 4300 4300 0 0"
-            assert terminals[-1] == "> DONE 1 4300 0 0 length 0 0 4096"
         for i, line in enumerate(native):
             if line.startswith("> DONE ") and " cancel" in line:
                 assert native[i - 1] == ("> T 1234" if line.startswith("> DONE 2 ") else "< STOP"), line
