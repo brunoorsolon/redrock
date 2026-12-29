@@ -15,7 +15,6 @@ Redrock imports the [UnbiasedStrata](https://github.com/robertkarl/UnbiasedStrat
 | Separate target | Explicit selection | Redrock qualification |
 | --- | --- | --- |
 | Radeon AI PRO R9700 | HIP, `gfx1201` | Exact [1.0.0 Qwen baseline](releases/1.0.0.md) and separately qualified [Inkling Mini/8192](docs/INKLING_MINI_HIP.md). [Qwen4-35B-A3B IQ3_XXS](docs/qualification/qwen4-http.md) and [Hy4-Flash SQ-64/Engram-Q8](docs/qualification/hy4-http.md) each met the 96K coding minimum through `unbiased-strata`, one text request at a time, drafting off. See the [reconstruction and llama.cpp comparison](docs/qualification/r9700-coding.md). |
-| Radeon RX 7700 XT | HIP, `gfx1101` | Unqualified; independent build and model checks required |
 | NVIDIA RTX 3080, 20 GB | CUDA, `86`, `strata-poly-qwen4` | [Qwen4-35B-A3B IQ3_XXS qualified at 131,072 context](docs/qualification/qwen4-rtx3080.md): one request at a time, temperature 0, drafting off. No coding-quality claim; see the record's host memory-read caveat. |
 | NVIDIA RTX A3000 | CUDA, `86` | Unqualified; the RTX 3080 result does not carry over. Confirm the actual device's compute capability before building |
 
