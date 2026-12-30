@@ -46,6 +46,69 @@ using strata_frontend::EngineLine;
 
 namespace {
 
+// Only forward placement/context options. A second model, helper, drafter or parallel mode
+// could change the vocabulary, select extra devices or change the serial wire protocol.
+bool native_text_args(bool nano, const std::filesystem::path & model, const std::vector<std::string> & args,
+                      std::vector<std::string> & argv, std::string & err) {
+    const auto file = model.filename();
+    if (nano) {
+        if (file != "NemoChonk-Nano-95B-A7B-Preview-Maya-S-IQ2_M.gguf" &&
+            file != "NemoChonk-Nano-95B-A7B-Preview-Maya-XS-IQ2_XXS.gguf") {
+            err = "maya-nemochonk requires the published Maya-S or Maya-XS Nano GGUF";
+            return false;
+        }
+        argv.insert(argv.end(), {"--drafting", "off"});
+    } else {
+        const auto engram = model.parent_path() / "Hy4.1-flash-IQ2_CH-00002-of-00002.gguf";
+        if (file != "Hy4.1-flash-IQ2_CH-00001-of-00002.gguf" || !std::filesystem::is_regular_file(engram)) {
+            err = "strata-hy41-gguf requires the AngelSlim IQ2_CH first shard and adjacent Engram shard";
+            return false;
+        }
+        argv.insert(argv.end(), {"--engram", engram.string(), "--draft", "off", "--session-reuse", "0",
+                                 "--conversation-cache-dir", "off"});
+    }
+    gguf_context_ptr meta(gguf_init_from_file(model.string().c_str(), {true, nullptr}));
+    const auto arch = meta ? gguf_find_key(meta.get(), "general.architecture") : -1;
+    const auto split = meta ? gguf_find_key(meta.get(), "split.no") : -1;
+    const char * expected = nano ? "nemochonk" : "hy_v4_flash";
+    if (arch < 0 || gguf_get_kv_type(meta.get(), arch) != GGUF_TYPE_STRING ||
+        std::string_view(gguf_get_val_str(meta.get(), arch)) != expected ||
+        (split >= 0 && (gguf_get_kv_type(meta.get(), split) != GGUF_TYPE_UINT16 || gguf_get_val_u16(meta.get(), split) != 0))) {
+        err = std::string("expected first GGUF shard with general.architecture ") + expected;
+        return false;
+    }
+    argv.insert(argv.end(), {"--model", model.string()});
+    static const std::set<std::string> maya = {"--backend", "--gpus", "--reserve-gb", "--ram-gb", "--cpu-threads",
+        "--expert-cache", "--prefill-chunk", "--kv-streaming", "--prompt-cache"};
+    static const std::set<std::string> hy41 = {"--gpu", "--vram-experts-gb", "--ram-experts-gb", "--engram-cache-mib", "--chunk"};
+    const char * device = nano ? "--gpus" : "--gpu";
+    std::set<std::string> seen;
+    for (size_t i = 0; i < args.size(); i += 2) {
+        const auto & key = args[i];
+        if ((key != "--max-context" && key != "--ctx" && key != "--kv" && key != "--kv-resident" &&
+             !(nano ? maya : hy41).count(key)) || !seen.insert(key).second || i + 1 == args.size() ||
+            args[i+1].empty() || args[i+1].rfind("--", 0) == 0) {
+            err = "unsupported, repeated or incomplete text engine option: " + key;
+            return false;
+        }
+        const auto & value = args[i+1];
+        if (key == device && (value.size() > 4 || value.find_first_not_of("0123456789") != std::string::npos)) {
+            err = key + " requires one nonnegative device index";
+            return false;
+        }
+        if (key == "--backend" && value != "hip" && value != "cuda") {
+            err = "maya-nemochonk requires --backend hip or cuda";
+            return false;
+        }
+    }
+    if (nano && !seen.count("--backend")) {
+        err = "maya-nemochonk requires --backend hip or cuda";
+        return false;
+    }
+    if (!seen.count(device)) argv.insert(argv.end(), {device, "0"});
+    return true;
+}
+
 // Hy4's template accepts three effort strings (Strata terminal/serve/hy4_dialect.py).
 std::string hy4_effort(const std::string & effort) {
     if (effort == "none" || effort == "no_think" || effort == "off" || effort == "disabled" || effort == "false") return "no_think";
@@ -307,6 +370,8 @@ struct strata_context_impl {
     bool                     engine_is_dsv41 = false;
     bool                     engine_is_dsv41_1214 = false;
     bool                     engine_is_hy4 = false;
+    bool                     engine_is_hy41 = false;
+    bool                     engine_is_nemochonk = false;
     bool                     engine_is_ik2 = false;
     bool                     engine_is_inkling_metal = false;
 
@@ -317,6 +382,8 @@ struct strata_context_impl {
     Slot slot;
 
     const char * engine_name() const {
+        if (engine_is_hy41) return "strata-hy41-gguf";
+        if (engine_is_nemochonk) return "maya-nemochonk";
         if (engine_is_hy4) return "strata-hy4";
         if (engine_is_inkling_metal) return "strata-inkling";
         if (engine_is_ik2) return "strata-ik2";
@@ -439,7 +506,7 @@ struct strata_context_impl {
             ids = t.tokens.get_text_tokens();
         }
         // Both Hy4 backends reserve one position in their native serve loop.
-        const int reserve = engine_is_hy4 ? 1 : ENGINE_CONTEXT_RESERVE;
+        const int reserve = (engine_is_hy4 || engine_is_hy41) ? 1 : ENGINE_CONTEXT_RESERVE;
         const long long room = n_ctx - n_prompt - reserve;
         if (room <= 0) {
             send_error(t, string_format("the request exceeds the available context size: %d prompt tokens, context %lld (%d kept back)",
@@ -491,7 +558,7 @@ struct strata_context_impl {
             // Hy4 supports the whole vocabulary. Inkling bounds sampling to its candidate buffer.
             int32_t top_k = std::max<int32_t>(0, s.top_k);
             if (engine_is_inkling_metal && top_k == 0) top_k = 128;
-            if (!engine_is_hy4 && !engine_is_ik2 && !engine_is_inkling_metal) top_k = top_k == 0 ? 64 : std::min<int32_t>(top_k, 64);
+            if (!engine_is_hy4 && !engine_is_nemochonk && !engine_is_ik2 && !engine_is_inkling_metal) top_k = top_k == 0 ? 64 : std::min<int32_t>(top_k, 64);
             std::snprintf(b, sizeof b, " top_k=%d", top_k); h += b;
             if (s.min_p > 0.0f) { std::snprintf(b, sizeof b, " min_p=%g", (double) s.min_p); h += b; }
             if (s.seed != LLAMA_DEFAULT_SEED) { std::snprintf(b, sizeof b, " seed=%u", s.seed); h += b; }
@@ -1079,7 +1146,7 @@ struct strata_context_impl {
         if (chat_params.allow_image) {
             modalities.push_back("image");
         }
-        return json {
+        json result = {
             {"id",       model_name},
             {"object",   "model"},
             {"created",  std::time(0)},
@@ -1093,6 +1160,8 @@ struct strata_context_impl {
                 {"engine",      engine_name()},
             }},
         };
+        if (engine_is_nemochonk) result["meta"]["attribution"] = MAYA_CREDIT;
+        return result;
     }
 
     // ---- the literals of a request (literals.hpp) ----------------------------------------------------------------
@@ -1240,7 +1309,7 @@ struct strata_context_impl {
             task.id     = rd.get_new_id();
             task.tokens = std::move(inputs[0]);
             task.params = server_schema::eval_llama_cmpl_schema(vocab, params, logit_bias_eog, data);
-            if (engine_is_hy4 && (!task.params.sampling.logit_bias.empty() || data.value("ignore_eos", false))) {
+            if ((engine_is_hy4 || engine_is_hy41) && (!task.params.sampling.logit_bias.empty() || data.value("ignore_eos", false))) {
                 throw std::invalid_argument("Hy4 does not implement logit_bias or ignore_eos");
             }
             if (engine_is_ik2 || engine_is_inkling_metal) {
@@ -1432,6 +1501,8 @@ bool strata_context::start_engine(const common_params & params, const std::strin
 #endif
     impl->engine_is_hy4 = is_pack && !impl->engine_is_inkling_metal;
     const auto name = std::filesystem::path(engine_exe).filename();
+    impl->engine_is_hy41 = name == "strata-hy41-gguf";
+    impl->engine_is_nemochonk = name == "maya-nemochonk";
     impl->engine_is_poly_qwen4 = !is_pack && name == "strata-poly-qwen4";
     impl->engine_is_dsv41_1214 = name == "strata-dsv41-1214";
     impl->engine_is_dsv41 = !is_pack && (name == "strata-dsv41" || impl->engine_is_dsv41_1214);
@@ -1471,6 +1542,12 @@ bool strata_context::start_engine(const common_params & params, const std::strin
     std::vector<std::string> argv;
     argv.push_back(engine_exe);
     argv.push_back("--serve");
+    if (impl->engine_is_hy41 || impl->engine_is_nemochonk) {
+        if (!params.mmproj.path.empty() || !native_text_args(impl->engine_is_nemochonk, checkpoint, engine_args, argv, err)) {
+            if (err.empty()) err = "native GGUF serving is text-only; remove --mmproj";
+            return false;
+        }
+    }
     if (is_pack || impl->engine_is_poly_qwen4) {
         // The child must execute the same model whose vocabulary the front end reads.
         for (size_t i = 0; i < engine_args.size(); ++i) {
@@ -1518,7 +1595,7 @@ void strata_context::set_picture_cache(size_t entries, size_t bytes) {
 
 bool strata_context::load(common_params & params, std::string & err) {
     auto & I = *impl;
-    if (I.engine_is_hy4) {
+    if (I.engine_is_hy4 || I.engine_is_hy41) {
         auto & defaults = params.default_template_kwargs;
         if (defaults.count("enable_thinking") && defaults.at("enable_thinking") == "false") {
             defaults["reasoning_effort"] = json("no_think").dump();
@@ -1528,7 +1605,8 @@ bool strata_context::load(common_params & params, std::string & err) {
                 err = "Hy4 reasoning_effort must be a string";
                 return false;
             }
-            defaults["reasoning_effort"] = json(hy4_effort(effort.get<std::string>())).dump();
+            const auto value = effort.get<std::string>();
+            defaults["reasoning_effort"] = json(I.engine_is_hy41 && value == "low" ? value : hy4_effort(value)).dump();
         }
     }
     I.params = params;
@@ -1548,14 +1626,14 @@ bool strata_context::load(common_params & params, std::string & err) {
         if (!I.model) return false;
     } else
 #endif
-    if (!I.engine_is_dsv41) {
+    if (!I.engine_is_dsv41 && !I.engine_is_hy41) {
         I.model = llama_model_load_from_file(params.model.path.c_str(), mparams);
     }
     if (I.model == nullptr && !I.engine_is_hy4) {
         // An architecture this llama.cpp does not know (GLM 5.3 Flash's file says "glm5-next", from neurall's fork)
         // still has an ordinary vocabulary and chat template; the engine, not llama.cpp, runs the tensors. A
         // vocabulary-only load reads nothing architecture-specific, so the name is overridden to one llama.cpp knows.
-        if (!I.engine_is_dsv41) {
+        if (!I.engine_is_dsv41 && !I.engine_is_hy41) {
             LOG_WRN("vocabulary load failed; retrying with general.architecture overridden to \"llama\" (vocabulary only)\n");
         }
         llama_model_kv_override ov[3] = {};
@@ -1584,7 +1662,7 @@ bool strata_context::load(common_params & params, std::string & err) {
             }
         }
         mparams.kv_overrides = ov;
-        if (arch == "deepseek41") {
+        if (arch == "deepseek41" || I.engine_is_hy41) {
             // Filename loading follows split.count even in vocab-only mode; the pinned ggml cannot parse the MXFP8 shard.
             I.model = llama_model_init_from_user(meta.get(), nullptr, nullptr, mparams);
         } else {
@@ -1774,7 +1852,7 @@ void strata_context::init_routes(server_http_context & http) {
         for (const auto & kv : I->chat_caps) {
             caps[kv.first] = kv.second;
         }
-        res->ok(json {
+        json props = {
             {"default_generation_settings", {{"n_ctx", I->n_ctx}}},
             {"total_slots", 1},
             {"model_path", I->model_path},
@@ -1784,7 +1862,9 @@ void strata_context::init_routes(server_http_context & http) {
             {"chat_template_caps", caps},
             {"build_info", std::string(llama_build_info())},
             {"engine", I->engine_name()},
-        });
+        };
+        if (I->engine_is_nemochonk) props["attribution"] = MAYA_CREDIT;
+        res->ok(props);
         return res;
     };
 
@@ -1795,14 +1875,27 @@ void strata_context::init_routes(server_http_context & http) {
     auto parse_chat = [I](json & body, std::vector<raw_buffer> & files, std::vector<std::pair<size_t, size_t>> & plain,
                           std::shared_ptr<continued_prefix> & prefix) {
         prefix = nullptr;
-        if (I->engine_is_hy4) {
+        if (I->engine_is_hy4 || I->engine_is_hy41) {
             auto kwargs = body.value("chat_template_kwargs", json::object());
             std::string effort = json_value(body, "reasoning_effort", json_value(kwargs, "reasoning_effort", std::string()));
             if (!kwargs.value("enable_thinking", true)) effort = "no_think";
             if (!effort.empty()) {
-                body["reasoning_effort"] = hy4_effort(effort);
+                body["reasoning_effort"] = I->engine_is_hy41 && effort == "low" ? effort : hy4_effort(effort);
                 body["chat_template_kwargs"]["enable_thinking"] = body["reasoning_effort"] != "no_think";
             }
+        }
+        if (I->engine_is_nemochonk) {
+            auto kwargs = json_value(body, "chat_template_kwargs", json::object());
+            for (const auto & [key, value] : I->params.default_template_kwargs) {
+                if (!kwargs.contains(key)) kwargs[key] = json::parse(value);
+            }
+            std::string effort = json_value(body, "reasoning_effort", json_value(kwargs, "reasoning_effort", std::string("high")));
+            if (kwargs.value("enable_thinking", json(true)) == false || effort == "none" || effort == "off") effort = "low";
+            else if (effort == "medium" || effort == "auto") effort = "high";
+            else if (effort == "xhigh") effort = "max";
+            kwargs["reasoning_effort"] = effort;
+            body["chat_template_kwargs"] = kwargs;
+            body.erase("reasoning_effort");
         }
         if (I->qwen4_chat) {
             json kwargs = json_value(body, "chat_template_kwargs", json::object());

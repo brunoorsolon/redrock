@@ -2,11 +2,13 @@
 
 Redrock packages [Strata-family inference engines](UPSTREAM.md#official-upstreams) for **AMD and NVIDIA GPUs on Linux x86-64**. Run a local model through one headless, OpenAI-compatible HTTP adapter, or talk directly to the engine over stdin and stdout.
 
+Mistral 5 Nano engine by Peasant Smith / Project Maya - https://github.com/mw00/project-maya
+
 [Download a release](https://github.com/brunoorsolon/redrock/releases) · [Build from source](docs/BUILD.md) · [Documentation](docs/README.md)
 
 ## Choose an engine
 
-Match the **model files** and your **GPU architecture**. Each release bundle includes `unbiased-strata` (the HTTP adapter) and the engines marked below. Weights and GPU drivers are separate.
+Match the **model files** and your **GPU architecture**. The current build targets include `unbiased-strata` (the HTTP adapter) and the engines marked below. The two native GGUF candidates are not in v1.2.0. Weights and GPU drivers are separate.
 
 | Model and input guide | Engine | AMD `gfx1201` | AMD `gfx1101` | NVIDIA `sm86` |
 | --- | --- | :---: | :---: | :---: |
@@ -17,8 +19,10 @@ Match the **model files** and your **GPU architecture**. Each release bundle inc
 | [Qwen4](docs/QWEN4.md) or [Inkling 2 Mini mainline](docs/INKLING_MINI_MAINLINE.md) | `strata-poly-qwen4` | ✓ | — | ✓ |
 | [Inkling 2 Mini Old_Support](docs/INKLING_MINI_HIP.md) | `strata-ik2` | ✓ | — | — |
 | [Hy4 Flash](docs/HY4.md) · SQ-64 and Engram-Q8 | `strata-hy4` | ✓ | — | — |
+| [Mistral 5 Nano Preview](docs/NATIVE-GGUF.md#mistral-5-nano-95b-a7b-preview) · Maya-S or XS | `maya-nemochonk` | ✓ | — | ✓ |
+| [Hy4.1 Flash](docs/NATIVE-GGUF.md#tencent-hy41-flash) · AngelSlim IQ2_CH and FP8 Engram | `strata-hy41-gguf` | ✓ | — | ✓ |
 
-A checkmark means the engine is packaged. It doesn't say whether a particular model fits your machine or has been [tested on your configuration](docs/roadmap/README.md#capability-inventory).
+A checkmark means the engine is selected for that bundle. It doesn't say whether a particular model fits your machine or has been [tested on your configuration](docs/roadmap/README.md#capability-inventory).
 
 ## Serve a model
 

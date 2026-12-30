@@ -41,7 +41,7 @@ The engine is under `runtime/bin/`. Keep `libstrata_kq.so` beside CUDA `strata` 
 
 ## Build the HTTP adapter
 
-For [Qwen4](QWEN4.md), prepare the tokenizer backport **before** configuring. It exports a separate patched copy; the Qwen4 engine uses its own bundled ggml. Skip these two lines for a stock adapter.
+For [Qwen4](QWEN4.md) and [Mistral 5 Nano](NATIVE-GGUF.md), prepare the tokenizer backports **before** configuring. The historical command name `qwen4-source` now exports both the Qwen4 and Tekken-num3 patches in one separate copy. Use that adapter for the gfx1201 and sm86 bundles. The engines do not link the adapter’s llama.cpp. Skip these two lines for a stock adapter.
 
 ```sh
 python3 tools/redrock.py qwen4-source --out "$WORK/qwen4-source"

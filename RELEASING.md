@@ -14,9 +14,9 @@ Redrock is an independent engine distribution. Releases describe engine, adapter
 
 | Archive suffix | Backend | Engines in addition to the four common ones | Runtime |
 | --- | --- | --- | --- |
-| `gfx1201` | AMD HIP | `strata-ik2`, `strata-poly-qwen4`, `strata-hy4` | Repaired ROCr plus host ROCm |
+| `gfx1201` | AMD HIP | `strata-ik2`, `strata-poly-qwen4`, `strata-hy4`, `maya-nemochonk`, `strata-hy41-gguf` | Repaired ROCr plus host ROCm |
 | `gfx1101` | AMD HIP | None | Repaired ROCr plus host ROCm |
-| `sm86` | NVIDIA CUDA 8.6 | `strata-poly-qwen4` | Host driver and CUDA 13.5.1 runtime/cuBLAS; no ROCr |
+| `sm86` | NVIDIA CUDA 8.6 | `strata-poly-qwen4`, `maya-nemochonk`, `strata-hy41-gguf` | Host driver and CUDA 13.5.1 runtime/cuBLAS; no ROCr |
 
 Every archive contains `strata`, `strata-poly`, `strata-dsv41` (1017), `strata-dsv41-1214`, and a matching `unbiased-strata` adapter. Keep CUDA's `libstrata_kq.so` beside the engines in `bin/`. The [CUDA preparation script](ci/prepare-cuda.sh) verifies each NVIDIA compiler/SDK component against the pinned redistributable checksums. The driver stub is for linking only. Neither SDK nor driver ships in the archive. For HIP, retain the relative ROCr loader link in `lib/` and provide the matching host libraries and architecture-specific rocBLAS data. The R9700 repair does not establish hardware qualification on either new candidate.
 
@@ -43,6 +43,8 @@ CI outputs use `redrock-build-candidate/1` and are explicitly **unqualified**. T
 Publication is still the human's decision after the checks below; building and assembling assets is no longer a manual step. No workflow downloads model weights, executes GPU tests, installs a host runtime or changes serving defaults. Release write permission exists only in the final upload job. Its token is exposed only to the reviewed uploader from the workflow revision, never to compilation or downloaded candidate code.
 
 ## Cut a release
+
+When adding or substantially changing the Nano engine, include this notice in the release notes: Mistral 5 Nano engine by Peasant Smith / Project Maya - https://github.com/mw00/project-maya
 
 1. **Freeze the combination.** Start from the exact tested engine/adapter commit and dependency pins, not today's upstream heads. For a stable hardware claim, record the tested executable/library digests, model/pack/MTP identities, launch settings, platform closure and evidence digests in `releases/<version>.json`. Keep raw logs, credentials, machine paths and consumer-specific evidence private; publish a sanitized result and content identities. Documentation-only release commits may follow the tested commit if `git diff <tested> <release> -- src include frontend cmake CMakeLists.txt tools third_party data .gitmodules` is empty; inspect any other build inputs too. Preserve the actual tested source identity rather than relabelling binaries as built at the later commit. **Done:** every claimed result binds to immutable inputs and any source difference is accounted for.
 2. **Preserve repaired dependencies.** Include the upstream base, complete source patch or reachable pinned fork, resulting source-tree hash, license notices, build recipe, toolchain/input identities and tested output digests. Apply patches during explicit dependency source preparation, never during configure/build/startup. Record the complete required runtime closure, including dynamically loaded libraries and vendor data. Stock dependencies are not interchangeable with repaired ones. **Done:** another builder can reconstruct the tested sources and recipe without a private commit or a mutable branch.

@@ -1,0 +1,7 @@
+# Strata Hy4.1 GGUF child
+
+The shared [Strata runner](https://github.com/Niko1221/Strata/tree/60ae5d102c20aa51bde0eeb77ab4cb21d935973b/engine/src/hy4flash/run) at `60ae5d102c20aa51bde0eeb77ab4cb21d935973b` supplies the HIP and CUDA implementations. This directory retains the required `engine/src/hy4flash/run`, `engine/include`, artifact reader, CPU codec and stb_image sources. See `LICENSE` and `third_party/stb/LICENSE`. This is not a replacement for `strata-hy4` or its pack format.
+
+Redrock supplies the standalone CMake project. In `src/hy4flash/run`, `hy4_mtp.hip.h` passes the existing trailing defaults explicitly for CUDA compilation. `hy4_main.hip.cpp` makes `--gpu` override `HY4_GPUS` and restricts serving to the two GGUF sizes, draft off and no session reuse or vision. `hy4_gpu_model.hip.h` and `hy4_serve.hip.h` remove automatic companion, expert profile and conversation-cache selection. `hy4_engram.cpp` requires the FP8 companion and verifies its complete upstream digest instead of trusting an environment override or creating a stamp beside the input. The first shard's full digest remains an operator check.
+
+`hy4_line_input.h` replaces the detached stdin reader in `hy4_serve.hip.h` for serial serving. Only the reader resets cancellation on a new GEN so a following STOP cannot be lost while the engine parses the prompt. `tests/line_input_test.cpp` exercises shutdown, cancellation and a following request using ordinary pipes.

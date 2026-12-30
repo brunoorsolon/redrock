@@ -6,6 +6,17 @@ Use `strata-poly-qwen4` on HIP `gfx1201` or CUDA `sm86`. The similarly named `st
 
 Use the first IQ3_XXS shard and matching BF16 n-gram table from the [ISTA-DASLab revision](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/5ad37d0645bfce69cab202c1077fad1243e25bed). Check sizes and SHA-256 against `model` and `table` in the [input record](qualification/qwen4-http/identity.json). Keep the original filenames. The engine reads the table through `--ple-gguf`, not as a second model.
 
+### Smaller table candidates (unverified with real files)
+
+Keep the same ISTA IQ3_XXS trunk and BF16 reference above. Publisher metadata names two smaller alternatives for `--ple-gguf` (SHA-256 below is the publisher's LFS object ID, not a local file check):
+
+| Table | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [ISTA Q8_0](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/tree/5ad37d0645bfce69cab202c1077fad1243e25bed/ngram) `Qwen4-35B-A3B-ngram-Q8_0.gguf` | 21,760,487,616 | `537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e` |
+| [Unsloth UD-Q4_K_XL shard 2](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL) `Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf` (IQ4_NL candidate) | 11,520,258,240 | `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4` |
+
+Both file sizes are consistent with the [reference geometry](qualification/qwen4-r9700-assessment.md): 192 bytes before 160,003,584 rows of 128 values, at 136 bytes per Q8_0 row or 72 per IQ4_NL row. Size does not prove header contents or row ordering. The engine requires a two-dimensional `per_layer_token_embd.weight`, matching head width and enough rows for every head, with a supported block-aligned type. `--ple-direct` is optional and falls back to mmap if its reader cannot open; observe the engine log. The [synthetic decode check](../tests/qwen4/ple_quant_decode_test.cpp) tests the engine's Q8_0 and IQ4_NL block conversion and direct reader on synthetic rows, not GGUF shape validation, the published files or complete engine. Neither table is numerically equivalent to BF16 merely because the trunk is unchanged. The adapter forwards the path and optional flag unchanged. No real-weight, real-file direct-I/O or numerical result is claimed for either candidate.
+
 Use the matching [release adapter](README.md#use-a-release-bundle). For a source build, [prepare the Qwen4 vocabulary backport](BUILD.md#build-the-http-adapter) first. An adapter built from the unpatched submodule rejects `unknown pre-tokenizer type: 'qwen4'`.
 
 ## Serve

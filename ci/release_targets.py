@@ -1,10 +1,11 @@
 """Reviewed Linux binary sets. Publication must not infer the expected targets from uploaded files."""
 
 COMMON = ('strata', 'strata-poly', 'strata-dsv41', 'strata-dsv41-1214')
+NATIVE_GGUF = ('maya-nemochonk', 'strata-hy41-gguf')
 ENGINES = {
-    'gfx1201': COMMON + ('strata-ik2', 'strata-poly-qwen4', 'strata-hy4'),
+    'gfx1201': COMMON + ('strata-ik2', 'strata-poly-qwen4', 'strata-hy4') + NATIVE_GGUF,
     'gfx1101': COMMON,
-    'sm86': COMMON + ('strata-poly-qwen4',),
+    'sm86': COMMON + ('strata-poly-qwen4',) + NATIVE_GGUF,
 }
 
 

@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+inline constexpr char MAYA_CREDIT[] = "Mistral 5 Nano engine by Peasant Smith / Project Maya - https://github.com/mw00/project-maya";
+
 struct common_params;
 struct strata_context_impl;
 
