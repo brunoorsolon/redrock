@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.24)
+project(maya_nemochonk LANGUAGES CXX)
+
+option(STRATA_ENABLE_CUDA "Build CUDA backend" OFF)
+option(STRATA_ENABLE_HIP "Build HIP backend" OFF)
+if(STRATA_ENABLE_CUDA AND STRATA_ENABLE_HIP)
+  message(FATAL_ERROR "Select only one GPU backend")
+endif()
+set(MAYA_ENABLE_CUDA ${STRATA_ENABLE_CUDA})
+set(MAYA_ENABLE_HIP ${STRATA_ENABLE_HIP})
+set(NC_VERSION "0.1.0-dev+580ba5b5aeb9" CACHE STRING "Engine version")
+include(cmake/nemochonk.cmake)

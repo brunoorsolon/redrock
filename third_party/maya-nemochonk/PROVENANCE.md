@@ -1,0 +1,11 @@
+# NemoChonk native child
+
+Mistral 5 Nano engine by Peasant Smith / Project Maya - https://github.com/mw00/project-maya
+
+This standalone build imports selected files from [Project Maya](https://github.com/mw00/project-maya) commit `580ba5b5aeb9c1d21c952ab5e4ce896f2374d0a8`: `src/nemochonk` (upstream tree `2e643b36e719726680cf843e9381705a68cb88f2`), `cmake/nemochonk.cmake`, the shared qwen4moe KVarN headers, HIP compatibility headers, `third_party/ggml/ggml-common.h`, and the tiny model and engine test dependencies. `src/nemochonk/nc_serve.cpp` is adapted to terminate serial errors with `ERR` alone; other imported files are unmodified. The top-level CMake and `test_protocol.py` are Redrock additions. The Maya, component, and ggml notices accompany their sources. The Maya license specifies attribution in product documentation, UI and release notes; including the notice here alone is not sufficient.
+
+The separate original [Strata](https://github.com/Niko1221/Strata/tree/60ae5d102c20aa51bde0eeb77ab4cb21d935973b/engine/src/nemochonk) child advertises Nano and Flash with GGUF/HF input and HIP/CUDA paths. This import chooses Maya for the named Nano S/XS inputs and both requested backends; Flash and exact Strata file compatibility have not been verified. No Strata files are imported.
+
+Configure with `-DSTRATA_ENABLE_HIP=ON -DCMAKE_HIP_ARCHITECTURES=gfx1201` or `-DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86`; select neither for CPU fixture tests, and never both. Set `CMAKE_RUNTIME_OUTPUT_DIRECTORY` for the `maya-nemochonk` target. Start with `--model FILE --serve --backend hip|cuda --gpus 0 --drafting off`; CPU is the upstream default. Unlike upstream Maya, serial generation errors terminate with `ERR` alone, matching Redrock framing. Multi-conversation framing remains upstream and is outside this integration. The engine is not an HTTP frontend.
+
+For CPU tests, configure Release, build `maya-nemochonk` and `nc_test_mtp`, then run `tests/nemochonk/test_engine.py --engine <binary> --mtp-test <test-binary>` and `tests/nemochonk/test_protocol.py <binary>`. Python requires NumPy and safetensors. These synthetic tests do not establish GPU, real-model, tokenizer or HTTP support.
