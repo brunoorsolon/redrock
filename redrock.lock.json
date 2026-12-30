@@ -3,7 +3,7 @@
     "url": "https://github.com/robertkarl/UnbiasedStrata",
     "ref": "refs/heads/main",
     "commit": "9f75192287c2abf88c77da3b4b6f54ccee01db83",
-    "last_observed": {"date": "2026-12-28", "commit": "84445bc744e9b513debde956de1e2bc61546efed"},
+    "last_observed": {"date": "2026-12-30", "commit": "84445bc744e9b513debde956de1e2bc61546efed"},
     "reviewed_through": "9f75192287c2abf88c77da3b4b6f54ccee01db83",
     "imported_commits": [
       "9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56",
@@ -80,24 +80,24 @@
     "url": "https://github.com/Niko1221/Strata",
     "ref": "refs/heads/main",
     "imported_commits": ["464a7bde8c67caf98a65a971fa8bc9856720941c"],
-    "last_observed": {"date": "2026-12-29", "commit": "464a7bde8c67caf98a65a971fa8bc9856720941c"}
+    "last_observed": {"date": "2026-12-30", "commit": "60ae5d102c20aa51bde0eeb77ab4cb21d935973b"}
   },
   "polystrata": {
     "url": "https://github.com/simplexai-labs/PolyStrata",
     "ref": "refs/heads/main",
-    "last_observed": {"date": "2026-12-28", "commit": "de199322e3e839c69090258c755aca1f477e6943"}
+    "last_observed": {"date": "2026-12-30", "commit": "87882e3b443c65961830e0ea0eb10b6f7cde75d7"}
   },
   "project_maya": {
     "url": "https://github.com/mw00/project-maya",
     "ref": "refs/heads/main",
-    "last_observed": {"date": "2026-12-29", "commit": "db0d0a23bd89298e04249e95fef00c9a44aa09bc"}
+    "last_observed": {"date": "2026-12-30", "commit": "580ba5b5aeb9c1d21c952ab5e4ce896f2374d0a8"}
   },
   "rdna4_comparison": {
     "url": "https://github.com/vectorweft/strata-rdna4",
     "ref": "refs/heads/main",
     "commit": "e128da05bb493796a51cab0c30aa331ba6648db1",
     "development_base": "a79080535d1b2a71a3419a0d97d8e7dca194b0f1",
-    "last_observed": {"date": "2026-12-28", "commit": "e128da05bb493796a51cab0c30aa331ba6648db1"},
+    "last_observed": {"date": "2026-12-30", "commit": "e128da05bb493796a51cab0c30aa331ba6648db1"},
     "reviewed_through": "7908212f1d06536d10a5077049d4cbb212beaee1",
     "imported_commits": []
   },
