@@ -2339,20 +2339,7 @@ inline bool load_gpu_model_gguf(GpuModel& g, const std::string& path, bool with_
     if (n_moe > 0 && N == n_moe * 512) {
         std::vector<std::string> prof_cands;
         if (!g.expert_profile_path.empty()) prof_cands.push_back(g.expert_profile_path);
-        if (const char* ep_env = getenv("STRATA_EXPERT_PROFILE"); ep_env && ep_env[0]) prof_cands.push_back(ep_env);
-        {
-            prof_cands.push_back(path + ".profile");
-            prof_cands.push_back(path + ".strp");
-            const size_t dot = path.rfind('.');
-            if (dot != std::string::npos) {
-                prof_cands.push_back(path.substr(0, dot) + ".profile");
-                prof_cands.push_back(path.substr(0, dot) + ".strp");
-            }
-            const size_t sl = path.find_last_of("/\\");
-            const std::string dir = (sl == std::string::npos) ? std::string(".") : path.substr(0, sl);
-            prof_cands.push_back(dir + "/hy41_expert_profile.strp");
-            prof_cands.push_back(dir + "/expert_profile.strp");
-        }
+
         for (const std::string& pc : prof_cands) {
             std::error_code ec;
             if (!std::filesystem::exists(pc, ec)) continue;

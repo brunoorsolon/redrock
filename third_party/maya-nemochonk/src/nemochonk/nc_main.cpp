@@ -88,9 +88,6 @@ const char * const USAGE =
     "  --reserve-gb F[,...]     VRAM kept free on each card: F for every card, or one value per card in GPU order (e.g. 8,0)\n"
     "  --expert-cache auto|N    MiB of VRAM for routed experts (default: auto; 0: offload all)\n"
     "  --ram-gb N               GiB of pinned RAM for offloaded experts (default: auto; 0: SSD tier)\n"
-    "  --rhelper NAME           attach to a cross-vendor CUDA/HIP remote helper over POSIX SHM (Linux)\n"
-    "  --rhelper-serve NAME     run as an experts-only CUDA/HIP remote helper serving SHM NAME (Linux)\n"
-    "  --rhelper-mode M         remote helper expert placement: auto (default), cold, or hot\n"
     "  --cpu-threads N          CPU threads (default: physical cores)\n"
     "  --prefill-chunk N        prompt tokens per step (default 4096)\n"
     "  --prefill auto|N         the same (auto: 4096)\n"
@@ -617,17 +614,8 @@ int run(int argc, char ** argv) {
         return 0;
     }
     if (a.kv.extended() && !extended) { return fail("this build lacks CUDA KVarN and Q8 precision tails", 2); }
-    if (a.rhelper.empty()) {
-        if (const char * e = std::getenv("MAYA_NC_RHELPER"); e && *e) { a.rhelper = e; }
-    }
-    if (a.rhelper_serve.empty()) {
-        if (const char * e = std::getenv("MAYA_NC_RHELPER_SERVE"); e && *e) { a.rhelper_serve = e; }
-    }
-    if (a.rhelper_mode == "auto") {
-        if (const char * e = std::getenv("MAYA_NC_RHELPER_MODE"); e && *e) {
-            const std::string m(e);
-            if (m == "auto" || m == "cold" || m == "hot") { a.rhelper_mode = m; }
-        }
+    if (!a.rhelper.empty() || !a.rhelper_serve.empty()) {
+        return fail("Redrock does not start or attach remote expert helpers", 2);
     }
     if (a.help) { std::cout << USAGE << ATTRIBUTION_NOTICE << "\n"; std::cout.flush(); return 0; }
     if (a.version) {
@@ -759,11 +747,8 @@ int run(int argc, char ** argv) {
         return 0;
     }
     if (a.model.empty()) { return fail("--model <file.gguf> is needed", 2); }
-    if (!a.rhelper_serve.empty() && !a.rhelper.empty()) {
-        return fail("--rhelper and --rhelper-serve cannot be used together", 2);
-    }
-    if (!a.serve && !a.info && !a.ids_mode && a.rhelper_serve.empty()) {
-        return fail("nothing to do: give --serve, --info, --rhelper-serve or --ids/--tokens", 2);
+    if (!a.serve && !a.info && !a.ids_mode) {
+        return fail("nothing to do: give --serve, --info or --ids/--tokens", 2);
     }
     if (a.ids_mode && (a.serve || a.info)) {
         return fail("--ids/--tokens is a one-shot run of its own: not with --serve or --info", 2);
