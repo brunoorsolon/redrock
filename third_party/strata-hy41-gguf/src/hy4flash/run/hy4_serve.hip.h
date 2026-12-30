@@ -400,8 +400,8 @@ inline int hy4_serve_main(const ServeOpts& o) {
     const std::string tier_info = cc.telemetry_info_line();
     fprintf(stderr, "%s\n", tier_info.c_str());
     proto("%s", tier_info.c_str());
-    proto("INFO engine=hy4-serve-0 arch=hy4flash backend=hip format=%s model=%s layers=%d vocab=%d chunk=%d session_reuse=%d drafter=%s images=%d vision_mode=%s conversation_cache=%d session_3tier_spill=%d kv_resident=%d g3_exact_reply=%d g4_image_reuse=1",
-          g.is_gguf ? "gguf" : "strata", base.c_str(), r.c.n_layers, V, r.Tc,
+    proto("INFO engine=strata-hy41-gguf arch=hy4flash backend=%s format=%s model=%s layers=%d vocab=%d chunk=%d session_reuse=%d drafter=%s images=%d vision_mode=%s conversation_cache=%d session_3tier_spill=%d kv_resident=%d g3_exact_reply=%d g4_image_reuse=1",
+          HY4_CUDA ? "cuda" : "hip", g.is_gguf ? "gguf" : "strata", base.c_str(), r.c.n_layers, V, r.Tc,
           reuse ? 1 : 0, use_spec ? df.drafter_name() : "none", images_ok ? 1 : 0,
           VisionEncoder::should_use_cpu(o.vision_mode) ? "cpu" : "gpu", cc.on ? cc.parked() : (cc.rewind_on ? 0 : -1),
           cc.ssd_on ? 1 : 0,

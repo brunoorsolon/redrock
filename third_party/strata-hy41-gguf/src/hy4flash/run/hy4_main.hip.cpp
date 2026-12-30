@@ -469,7 +469,7 @@ int main(int argc, char** argv) {
             return std::string(argv[++i]);
         };
         if (a == "--version") {
-            printf("strata-hy4 %s\n", HY4_VERSION);
+            printf("strata-hy41-gguf %s\n", HY4_VERSION);
             return 0;
         }
         if (a == "--info") {  // answered after the whole command line is read, so `--info MODEL --vision SHARD` can check the shard
@@ -828,7 +828,7 @@ int main(int argc, char** argv) {
         return hy4_serve_main(so);
     }
     if (model.empty()) {
-        fprintf(stderr, "usage: strata-hy4 --model SQ64.strata --engram Engram-Q8.strata --tokens ids.txt [--gen N] [--chunk N] [--ctx N] [--kv-resident N] [--gpus 0,1] [--dump] [--all-logits] [--out dir]\n");
+        fprintf(stderr, "usage: strata-hy41-gguf --serve --model SHARD1.gguf --engram SHARD2.gguf --draft off --session-reuse 0 --gpu 0 [--chunk N] [--ctx N]\n");
         return 2;
     }
     hipDeviceProp_t p;
