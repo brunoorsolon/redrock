@@ -10,8 +10,8 @@
 
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
-#include <filesystem>
 #endif
+#include <filesystem>
 
 #include "strata_context.hpp"
 
@@ -46,6 +46,7 @@ void signal_handler(int) {
 }
 
 void usage() {
+    std::fprintf(stderr, "%s\n", MAYA_CREDIT);
     std::fprintf(stderr,
         "usage: unbiased-strata --engine <strata|strata-poly|strata-poly-qwen4|strata-dsv41|strata-dsv41-1214|maya-nemochonk|strata-hy41-gguf|strata-hy4|strata-ik2|strata-inkling|path> -m <model> [llama-server options] -- <engine options>\n"
         "\n"
@@ -150,6 +151,7 @@ int main(int argc, char ** argv) {
         return 2;
     }
 
+    if (std::filesystem::path(engine_exe).filename() == "maya-nemochonk") std::fprintf(stderr, "%s\n", MAYA_CREDIT);
     common_params params;
     common_init();
     // The async logger has no destructor; drain pending diagnostics even on early startup failures.

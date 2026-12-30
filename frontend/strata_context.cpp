@@ -67,6 +67,16 @@ bool native_text_args(bool nano, const std::filesystem::path & model, const std:
         argv.insert(argv.end(), {"--engram", engram.string(), "--draft", "off", "--session-reuse", "0",
                                  "--conversation-cache-dir", "off"});
     }
+    gguf_context_ptr meta(gguf_init_from_file(model.string().c_str(), {true, nullptr}));
+    const auto arch = meta ? gguf_find_key(meta.get(), "general.architecture") : -1;
+    const auto split = meta ? gguf_find_key(meta.get(), "split.no") : -1;
+    const char * expected = nano ? "nemochonk" : "hy_v4_flash";
+    if (arch < 0 || gguf_get_kv_type(meta.get(), arch) != GGUF_TYPE_STRING ||
+        std::string_view(gguf_get_val_str(meta.get(), arch)) != expected ||
+        (split >= 0 && (gguf_get_kv_type(meta.get(), split) != GGUF_TYPE_UINT16 || gguf_get_val_u16(meta.get(), split) != 0))) {
+        err = std::string("expected first GGUF shard with general.architecture ") + expected;
+        return false;
+    }
     argv.insert(argv.end(), {"--model", model.string()});
     static const std::set<std::string> maya = {"--backend", "--gpus", "--reserve-gb", "--ram-gb", "--cpu-threads",
         "--expert-cache", "--prefill-chunk", "--kv-streaming", "--prompt-cache"};
@@ -1136,7 +1146,7 @@ struct strata_context_impl {
         if (chat_params.allow_image) {
             modalities.push_back("image");
         }
-        return json {
+        json result = {
             {"id",       model_name},
             {"object",   "model"},
             {"created",  std::time(0)},
@@ -1150,6 +1160,8 @@ struct strata_context_impl {
                 {"engine",      engine_name()},
             }},
         };
+        if (engine_is_nemochonk) result["meta"]["attribution"] = MAYA_CREDIT;
+        return result;
     }
 
     // ---- the literals of a request (literals.hpp) ----------------------------------------------------------------
@@ -1621,7 +1633,7 @@ bool strata_context::load(common_params & params, std::string & err) {
         // An architecture this llama.cpp does not know (GLM 5.3 Flash's file says "glm5-next", from neurall's fork)
         // still has an ordinary vocabulary and chat template; the engine, not llama.cpp, runs the tensors. A
         // vocabulary-only load reads nothing architecture-specific, so the name is overridden to one llama.cpp knows.
-        if (!I.engine_is_dsv41) {
+        if (!I.engine_is_dsv41 && !I.engine_is_hy41) {
             LOG_WRN("vocabulary load failed; retrying with general.architecture overridden to \"llama\" (vocabulary only)\n");
         }
         llama_model_kv_override ov[3] = {};
@@ -1637,10 +1649,6 @@ bool strata_context::load(common_params & params, std::string & err) {
                 ? gguf_get_val_str(meta.get(), id) : "";
         };
         const auto arch = meta_string("general.architecture");
-        if (I.engine_is_hy41 && arch != "hy_v4_flash") {
-            err = "strata-hy41-gguf requires a Hy4.1 GGUF first shard (general.architecture hy_v4_flash)";
-            return false;
-        }
         if (I.engine_is_dsv41 && arch != "deepseek41") {
             err = "strata-dsv41 requires -m pointing to the DeepSeek V4.1 GGUF's first shard";
             return false;
@@ -1844,7 +1852,7 @@ void strata_context::init_routes(server_http_context & http) {
         for (const auto & kv : I->chat_caps) {
             caps[kv.first] = kv.second;
         }
-        res->ok(json {
+        json props = {
             {"default_generation_settings", {{"n_ctx", I->n_ctx}}},
             {"total_slots", 1},
             {"model_path", I->model_path},
@@ -1854,7 +1862,9 @@ void strata_context::init_routes(server_http_context & http) {
             {"chat_template_caps", caps},
             {"build_info", std::string(llama_build_info())},
             {"engine", I->engine_name()},
-        });
+        };
+        if (I->engine_is_nemochonk) props["attribution"] = MAYA_CREDIT;
+        res->ok(props);
         return res;
     };
 

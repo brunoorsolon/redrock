@@ -66,6 +66,15 @@ def main():
         engine.symlink_to(ROOT / 'frontend/tests/fake-engine.py')
         ids_file = td / 'ids'; ids_file.write_text('')
         gen_file = td / 'gen'
+        args_file = td / 'args'
+        for args in ([], ['--backend', 'cpu'], ['--backend', 'hip', '--backend', 'cuda'],
+                     ['--backend', 'hip', '--gpus', '0,1'], ['--backend', 'cuda', '--gguf', str(model)],
+                     ['--backend', 'hip', '--drafting', 'on'], ['--backend', 'cuda', '--parallel', '2']):
+            result = subprocess.run([sys.argv[1], '--engine', str(engine), '-m', str(model), '--', *args],
+                                    env={**os.environ, 'FAKE_ARGS_FILE': str(args_file)},
+                                    timeout=10, capture_output=True, text=True)
+            assert result.returncode and 'could not start the engine' in result.stderr, result.stderr
+            assert not args_file.exists(), args
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0)); port = sock.getsockname()[1]
         base = f'http://127.0.0.1:{port}'
@@ -73,7 +82,8 @@ def main():
             proc = subprocess.Popen([sys.argv[1], '--engine', str(engine), '-m', str(model), '--jinja', '--host',
                                      '127.0.0.1', '--port', str(port), '--chat-template-file',
                                      str(ROOT / 'data/nemochonk/chat_template.jinja'), '--', '--backend', 'hip'],
-                                    env={**os.environ, 'FAKE_TOKENS_FILE': str(ids_file), 'FAKE_GEN_FILE': str(gen_file)},
+                                    env={**os.environ, 'FAKE_TOKENS_FILE': str(ids_file), 'FAKE_GEN_FILE': str(gen_file),
+                                         'FAKE_ARGS_FILE': str(args_file)},
                                     stdout=log, stderr=log)
             def post(path, body):
                 req = urllib.request.Request(base + path, json.dumps(body).encode(), {'content-type': 'application/json'})
@@ -85,6 +95,13 @@ def main():
                         urllib.request.urlopen(base + '/health', timeout=1).close(); break
                     except OSError: time.sleep(.1)
                 else: raise RuntimeError('server not ready')
+                child = args_file.read_text().splitlines()
+                assert child[0] == '--serve' and len(child) == 9, child
+                assert dict(zip(child[1::2], child[2::2])) == {
+                    '--model': str(model), '--drafting': 'off', '--backend': 'hip', '--gpus': '0'}, child
+                with urllib.request.urlopen(base + '/v1/models', timeout=5) as response:
+                    meta = json.load(response)['data'][0]['meta']
+                    assert meta['engine'] == 'maya-nemochonk' and 'Project Maya' in meta['attribution'], meta
                 def tok(text, special=True):
                     return json.loads(post('/tokenize', {'content': text, 'parse_special': special}))['tokens']
                 for text, pieces in [('12', ['12']), ('123', ['123']), ('1234', ['1', '234']),
