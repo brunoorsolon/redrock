@@ -1583,7 +1583,7 @@ void strata_context::set_picture_cache(size_t entries, size_t bytes) {
 
 bool strata_context::load(common_params & params, std::string & err) {
     auto & I = *impl;
-    if (I.engine_is_hy4) {
+    if (I.engine_is_hy4 || I.engine_is_hy41) {
         auto & defaults = params.default_template_kwargs;
         if (defaults.count("enable_thinking") && defaults.at("enable_thinking") == "false") {
             defaults["reasoning_effort"] = json("no_think").dump();
@@ -1593,7 +1593,8 @@ bool strata_context::load(common_params & params, std::string & err) {
                 err = "Hy4 reasoning_effort must be a string";
                 return false;
             }
-            defaults["reasoning_effort"] = json(hy4_effort(effort.get<std::string>())).dump();
+            const auto value = effort.get<std::string>();
+            defaults["reasoning_effort"] = json(I.engine_is_hy41 && value == "low" ? value : hy4_effort(value)).dump();
         }
     }
     I.params = params;
@@ -1613,7 +1614,7 @@ bool strata_context::load(common_params & params, std::string & err) {
         if (!I.model) return false;
     } else
 #endif
-    if (!I.engine_is_dsv41) {
+    if (!I.engine_is_dsv41 && !I.engine_is_hy41) {
         I.model = llama_model_load_from_file(params.model.path.c_str(), mparams);
     }
     if (I.model == nullptr && !I.engine_is_hy4) {
@@ -1636,6 +1637,10 @@ bool strata_context::load(common_params & params, std::string & err) {
                 ? gguf_get_val_str(meta.get(), id) : "";
         };
         const auto arch = meta_string("general.architecture");
+        if (I.engine_is_hy41 && arch != "hy_v4_flash") {
+            err = "strata-hy41-gguf requires a Hy4.1 GGUF first shard (general.architecture hy_v4_flash)";
+            return false;
+        }
         if (I.engine_is_dsv41 && arch != "deepseek41") {
             err = "strata-dsv41 requires -m pointing to the DeepSeek V4.1 GGUF's first shard";
             return false;
@@ -1649,7 +1654,7 @@ bool strata_context::load(common_params & params, std::string & err) {
             }
         }
         mparams.kv_overrides = ov;
-        if (arch == "deepseek41") {
+        if (arch == "deepseek41" || I.engine_is_hy41) {
             // Filename loading follows split.count even in vocab-only mode; the pinned ggml cannot parse the MXFP8 shard.
             I.model = llama_model_init_from_user(meta.get(), nullptr, nullptr, mparams);
         } else {
@@ -1860,12 +1865,12 @@ void strata_context::init_routes(server_http_context & http) {
     auto parse_chat = [I](json & body, std::vector<raw_buffer> & files, std::vector<std::pair<size_t, size_t>> & plain,
                           std::shared_ptr<continued_prefix> & prefix) {
         prefix = nullptr;
-        if (I->engine_is_hy4) {
+        if (I->engine_is_hy4 || I->engine_is_hy41) {
             auto kwargs = body.value("chat_template_kwargs", json::object());
             std::string effort = json_value(body, "reasoning_effort", json_value(kwargs, "reasoning_effort", std::string()));
             if (!kwargs.value("enable_thinking", true)) effort = "no_think";
             if (!effort.empty()) {
-                body["reasoning_effort"] = hy4_effort(effort);
+                body["reasoning_effort"] = I->engine_is_hy41 && effort == "low" ? effort : hy4_effort(effort);
                 body["chat_template_kwargs"]["enable_thinking"] = body["reasoning_effort"] != "no_think";
             }
         }
