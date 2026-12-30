@@ -10,10 +10,10 @@ Before sending a request, wait for:
 
 ```text
 INFO key=value key=value ...
-READY <max_context> [stop]
+READY <max_context> [stop [pause]]
 ```
 
-`INFO` lines are optional metadata, with space-separated `key=value` fields; fields vary by engine. `READY` reports the context actually allocated, which may be smaller than requested. The optional literal `stop` advertises mid-request `STOP` support. Do not infer that capability from the context size or engine name. The adapter collects startup `INFO`, ignores other startup chatter, and treats `ERR`, `FATAL` or EOF before `READY` as startup failure. Use a bounded startup timeout appropriate to model loading (the retained HTTP adapter uses 3600 seconds).
+`INFO` lines are optional metadata, with space-separated `key=value` fields; fields vary by engine. `READY` reports the context actually allocated, which may be smaller than requested. The optional literal `stop` advertises mid-request `STOP` support. Maya appends `pause` after `stop`; the adapter uses only `STOP`. Do not infer that capability from the context size or engine name. The adapter collects startup `INFO`, ignores other startup chatter, and treats `ERR`, `FATAL` or EOF before `READY` as startup failure. Use a bounded startup timeout appropriate to model loading (the retained HTTP adapter uses 3600 seconds).
 
 ## Requests
 
@@ -72,4 +72,5 @@ These inherited commands are not a portable capability promise and are not exerc
 - [Request handler](../frontend/strata_context.cpp): sampling-header construction, image records, token handling and HTTP boundary.
 - [`strata` serve loop](../src/program/generate.cpp), [`strata-poly` parser/serve loop](../src/poly/main.cpp), [`strata-poly-qwen4` parser/serve loop](../third_party/polystrata-qwen4/src/poly/main.cpp), [`strata-ik2` parser/serve loop](../src/ik2/ik2_main.cu): engine-specific options and replies. Source capability is separate from release qualification.
 - [Hy4 HIP](../src/hy4flash/run/hy4_serve.hip.h), [DeepSeek 1017](../src/dsv41/ds4_main.cpp) and [DeepSeek 1214](../third_party/strata-dsv41-1214/engine/src/dsv41/ds4_main.cpp): separate native implementations. On 1214 a serial prompt error ends with `ERR` alone. Do not assume a recoverable error leaves every engine synchronized; restart if framing is uncertain.
+- [Maya Nano](../third_party/maya-nemochonk/src/nemochonk/nc_serve.cpp) uses one conversation and one terminal line per request: serial errors end at `ERR`, without upstream Maya’s extra `DONE`. [Hy4.1 GGUF](../third_party/strata-hy41-gguf/src/hy4flash/run/hy4_serve.hip.h) reserves one position, caps top-k at 64, rejects logit bias at the adapter and runs without session reuse. See the [launch contracts](NATIVE-GGUF.md).
 - [Fake engine](../frontend/tests/fake-engine.py) and [adapter tests](../frontend/tests/engine_test.cpp): CPU-only examples covering startup, token/count parsing, cancellation/draining, backpressure, errors, child death and prompt-count mismatch. The test source includes a standalone C++ compilation command; place its binary outside the checkout. These checks do not prove real-model or GPU behavior.

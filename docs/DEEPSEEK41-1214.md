@@ -43,6 +43,8 @@ The adapter binds `-m` to the child’s `--model`. Do not supply another model a
 
 ## Verification and limits
 
+The HIP fast attention correction clears unused rows on partial WMMA tiles, without enabling the fast path on additional cards. To **compile only** its regression, configure `third_party/strata-dsv41-1214/engine/src/dsv41` as a separate CMake project with `-DSTRATA_ENABLE_HIP=ON -DCMAKE_HIP_ARCHITECTURES=gfx1201` (or `gfx1101`), then build target `ds4_q10_hip_test`. The CUDA control uses `-DSTRATA_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=86` and `ds4_q10_cuda_test`. All three compiled. Running these tests requires separate device authorization. The HIP test forces `DS4_FAST_ATTN=1` and checks all outputs for finiteness and absolute error below 0.001 from n/(n+1).
+
 [Integration and build evidence](https://github.com/brunoorsolon/redrock/pull/162) covers HIP `gfx1201`, HIP `gfx1101` and CUDA `86`. The [adapter check](../frontend/tests/dsv41_1214_contract.py) uses a scripted child. CPU checks cover synthetic GGUF/Engram reads, early cancellation, single-terminal errors and shutdown with stdin open. They do not prove real-weight generation, numerical fidelity or throughput.
 
 See the [source changes and notices](../third_party/strata-dsv41-1214/PROVENANCE.md) and [original comparison of Strata and Maya](https://github.com/brunoorsolon/redrock/blob/v1.2.0/docs/DEEPSEEK41-1214.md#upstream-comparison) for the selection rationale. Strata's internal EXL3 initialization is retained even on GGUF inputs.

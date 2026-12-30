@@ -4,7 +4,7 @@
 
 **Reopened 2026-12-30 for native GGUF text serving.** The [earlier decision](../qualification/hy41-decision.md) concerns the legacy SQ-64 input contract. Keep that engine and the standalone control separate. This does not reopen the [edited-prefix experiment](B-prefix.md).
 
-Start with [Strata’s shared HIP/CUDA runner](https://github.com/Niko1221/Strata/tree/60ae5d102c20aa51bde0eeb77ab4cb21d935973b/engine/src/hy4flash/run) and the [AngelSlim IQ2_CH pair](https://huggingface.co/AngelSlim/Hy4.1-flash-GGUF/tree/6e4532ba75ed34cb38480222dc72836f37a4693e). Give the child a distinct name. Check shard linkage, rejection of the old Hy4 Engram, template and token IDs, streaming and cancellation. Report builds separately from real-model execution.
+The [native candidate](../NATIVE-GGUF.md#tencent-hy41-flash) uses [Strata’s shared HIP/CUDA runner](https://github.com/Niko1221/Strata/tree/60ae5d102c20aa51bde0eeb77ab4cb21d935973b/engine/src/hy4flash/run) and the [AngelSlim IQ2_CH pair](https://huggingface.co/AngelSlim/Hy4.1-flash-GGUF/tree/6e4532ba75ed34cb38480222dc72836f37a4693e). The separate child is `strata-hy41-gguf`. The adapter uses shard one for vocabulary and supplies shard two explicitly. Verify model bytes, token IDs, real generation, streaming and cancellation separately on hardware.
 
 ### Original investigation
 

@@ -18,6 +18,20 @@ int main() {
     }
     close(p[0]); close(p[1]);
     assert(pipe(p) == 0);
+    {
+        hy4::LineInput input(p[0]); input.start();
+        const char* data = "GEN 1 4\nSTOP\n";
+        assert(write(p[1], data, strlen(data)) == (ssize_t)strlen(data));
+        std::string line;
+        assert(input.next(line) && line == "GEN 1 4");
+        const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (!input.stop.load() && std::chrono::steady_clock::now() < limit) std::this_thread::yield();
+        assert(input.stop.load());
+        assert(write(p[1], "GEN 1 5\n", 8) == 8);
+        assert(input.next(line) && line == "GEN 1 5" && !input.stop.load());
+    }
+    close(p[0]); close(p[1]);
+    assert(pipe(p) == 0);
     { hy4::LineInput input(p[0]); input.start(); }
     close(p[0]); close(p[1]);
     assert(pipe(p) == 0);
