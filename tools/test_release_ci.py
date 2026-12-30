@@ -22,8 +22,9 @@ class ReleaseTest(unittest.TestCase):
 
     def test_all_supported_engines_use_separate_projects_and_the_matching_adapter(self):
         common = {'strata', 'strata-poly', 'strata-dsv41', 'strata-dsv41-1214', 'unbiased-strata'}
-        for target, extras in [('gfx1201', {'strata-ik2', 'strata-hy4', 'strata-poly-qwen4'}),
-                               ('gfx1101', set()), ('sm86', {'strata-poly-qwen4', 'libstrata_kq.so'})]:
+        dual = {'maya-nemochonk', 'strata-hy41-gguf', 'strata-poly-qwen4'}
+        for target, extras in [('gfx1201', dual | {'strata-ik2', 'strata-hy4'}),
+                               ('gfx1101', set()), ('sm86', dual | {'libstrata_kq.so'})]:
             with self.subTest(target=target):
                 qwen4 = Path('/prepared/llama.cpp') if 'strata-poly-qwen4' in extras else None
                 compilers = {'cc': 'gcc', 'cxx': 'g++', 'gpu': '/sdk/bin/nvcc' if target == 'sm86' else 'clang++'}

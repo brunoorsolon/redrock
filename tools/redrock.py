@@ -218,9 +218,18 @@ def strata_dsv41_1214_recipe(args):
                              "data/dsv41/chat_template-ista-1214.jinja", "third_party/strata-dsv41-1214/PROVENANCE.md"))
 
 
+def native_gguf_recipe(args):
+    require((args.backend, args.arch) in {("hip", "gfx1201"), ("cuda", "86")},
+            f"{args.engine} candidates require HIP gfx1201 or CUDA 86.")
+    path = "third_party/" + args.engine
+    return Recipe(source=ROOT / path, targets=(args.engine,), outputs=(args.engine,),
+                  documents=(path + "/PROVENANCE.md",))
+
+
 RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe,
            "strata-poly-qwen4": strata_poly_qwen4_recipe, "strata-hy4": strata_hy4_recipe,
-           "strata-dsv41": strata_dsv41_recipe, "strata-dsv41-1214": strata_dsv41_1214_recipe}
+           "strata-dsv41": strata_dsv41_recipe, "strata-dsv41-1214": strata_dsv41_1214_recipe,
+           "maya-nemochonk": native_gguf_recipe, "strata-hy41-gguf": native_gguf_recipe}
 
 
 def configure_args(args, build, compilers):
@@ -290,7 +299,7 @@ GUIDES = (
     "docs/README.md", "docs/BUILD.md", "docs/AMD_HIP.md", "docs/PROTOCOL.md",
     "docs/adr/0001-upstream-first.md", "docs/roadmap/README.md", "docs/strata-poly-models.md",
     "docs/QWEN4.md", "docs/INKLING_MINI_MAINLINE.md", "docs/INKLING_MINI_HIP.md",
-    "docs/HY4.md", "docs/DEEPSEEK41-1017.md", "docs/DEEPSEEK41-1214.md",
+    "docs/NATIVE-GGUF.md", "docs/HY4.md", "docs/DEEPSEEK41-1017.md", "docs/DEEPSEEK41-1214.md",
 )
 
 

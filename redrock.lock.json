@@ -90,6 +90,7 @@
   "project_maya": {
     "url": "https://github.com/mw00/project-maya",
     "ref": "refs/heads/main",
+    "imported_commits": ["580ba5b5aeb9c1d21c952ab5e4ce896f2374d0a8"],
     "last_observed": {"date": "2026-12-30", "commit": "580ba5b5aeb9c1d21c952ab5e4ce896f2374d0a8"}
   },
   "rdna4_comparison": {
