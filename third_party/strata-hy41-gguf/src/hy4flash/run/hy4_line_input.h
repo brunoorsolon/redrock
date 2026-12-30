@@ -23,7 +23,8 @@ class LineInput {
         while (!line.empty() && line.back() == '\r') line.pop_back();
         if (line == "STOP") { stop.store(true); return false; }
         const bool quit = line == "QUIT";
-        if (quit) { quit_requested.store(true); stop.store(true); }
+        // Only the reader can reset cancellation: STOP may already follow GEN in this read.
+        if (quit || line.rfind("GEN ", 0) == 0) stop.store(quit);
         std::lock_guard<std::mutex> lock(mutex_);
         lines_.push_back(std::move(line));
         ready_.notify_one();
@@ -31,7 +32,6 @@ class LineInput {
     }
 public:
     std::atomic<bool> stop{false};
-    std::atomic<bool> quit_requested{false};
     explicit LineInput(int fd = STDIN_FILENO) : fd_(fd) {}
     ~LineInput() { closing_.store(true); if (thread_.joinable()) thread_.join(); }
     void start() {

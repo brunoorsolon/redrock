@@ -420,8 +420,6 @@ inline int hy4_serve_main(const ServeOpts& o) {
             proto("ERR %s", perr.c_str());
             continue;
         }
-        in.stop.store(false);
-        if (in.quit_requested.load()) in.stop.store(true);
         // F12: Always drain/cancel any stale background Engram prefetch before modifying tok or starting a new request!
         r.cancel_engram_prefetch();
         // A14 (HY-08): Snapshot per-request telemetry counters for accurate DONE reporting

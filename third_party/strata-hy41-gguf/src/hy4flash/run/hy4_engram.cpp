@@ -374,73 +374,7 @@ bool compute_file_sha256(const std::string& path, std::string& hex_out, std::str
     return true;
 }
 
-static bool compute_edge_fingerprint(const std::string& path, uint64_t& fsz_out, int64_t& mtime_out, std::string& edge_hex) {
-    std::error_code ec;
-    const auto fsz = std::filesystem::file_size(path, ec);
-    if (ec || fsz < (192ull << 10)) return false;
-    const auto ft = std::filesystem::last_write_time(path, ec);
-    if (ec) return false;
-    fsz_out = (uint64_t)fsz;
-    mtime_out = (int64_t)ft.time_since_epoch().count();
-    FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return false;
-    constexpr size_t S = 64u << 10;
-    std::vector<uint8_t> buf(S);
-    Sha256Ctx ctx;
-    const uint64_t offs[3] = {0u, (fsz_out / 2u) & ~4095ull, fsz_out - S};
-    for (int i = 0; i < 3; ++i) {
-#if defined(_WIN32)
-        if (_fseeki64(f, (__int64)offs[i], SEEK_SET) != 0) { std::fclose(f); return false; }
-#else
-        if (fseeko(f, (off_t)offs[i], SEEK_SET) != 0) { std::fclose(f); return false; }
-#endif
-        if (std::fread(buf.data(), 1, S, f) != S) { std::fclose(f); return false; }
-        ctx.update(buf.data(), S);
-    }
-    std::fclose(f);
-    edge_hex = ctx.final_hex();
-    return true;
-}
-
 bool verify_hy41_shard2_sha256(const std::string& path, std::string& err) {
-    static std::mutex cache_mu;
-    static std::unordered_map<std::string, std::string> verified_cache;
-    {
-        std::lock_guard<std::mutex> lk(cache_mu);
-        auto it = verified_cache.find(path);
-        if (it != verified_cache.end() && it->second == HY41_ENGRAM_SHARD2_SHA256) return true;
-    }
-    const char* skip_env = std::getenv("HY4_ENGRAM_SKIP_SHA256");
-    if (skip_env && skip_env[0] == '1') {
-        std::fprintf(stderr, "[engram] WARNING: HY4_ENGRAM_SKIP_SHA256=1 bypassed full Shard-2 SHA-256 check\n");
-        return true;
-    }
-    // Check persistent verified stamp (<shard>.hy41_sha256.ok) bound to exact size + mtime + 192 KiB head/mid/tail SHA-256.
-    uint64_t cur_sz = 0;
-    int64_t cur_mt = 0;
-    std::string cur_edge;
-    const std::string stamp_path = path + ".hy41_sha256.ok";
-    const bool have_edge = compute_edge_fingerprint(path, cur_sz, cur_mt, cur_edge);
-    if (have_edge && cur_sz == HY41_ENGRAM_SHARD2_EXACT_BYTES) {
-        if (FILE* sf = std::fopen(stamp_path.c_str(), "rb")) {
-            char line[512] = {};
-            const bool got = (std::fgets(line, sizeof(line), sf) != nullptr);
-            std::fclose(sf);
-            if (got) {
-                unsigned long long s_sz = 0;
-                long long s_mt = 0;
-                char s_edge[80] = {}, s_full[80] = {};
-                if (std::sscanf(line, "v1 %llu %lld %64s %64s", &s_sz, &s_mt, s_edge, s_full) == 4 &&
-                    s_sz == (unsigned long long)cur_sz && s_mt == (long long)cur_mt &&
-                    cur_edge == s_edge && std::strcmp(s_full, HY41_ENGRAM_SHARD2_SHA256) == 0) {
-                    std::lock_guard<std::mutex> lk(cache_mu);
-                    verified_cache[path] = HY41_ENGRAM_SHARD2_SHA256;
-                    std::fprintf(stderr, "[engram] Hy4.1 Shard-2 SHA-256 stamp verified OK (cached full hash + 192 KiB edge match)\n");
-                    return true;
-                }
-            }
-        }
-    }
     std::fprintf(stderr, "[engram] verifying full SHA-256 of Hy4.1 Shard-2 Engram (%s)...\n", path.c_str());
     auto t0 = Clock::now();
     std::string hex;
@@ -453,16 +387,6 @@ bool verify_hy41_shard2_sha256(const std::string& path, std::string& err) {
     if (hex != HY41_ENGRAM_SHARD2_SHA256) {
         err = "Shard-2 Engram SHA-256 mismatch: got " + hex + ", expected Hy4.1 " + std::string(HY41_ENGRAM_SHARD2_SHA256);
         return false;
-    }
-    {
-        std::lock_guard<std::mutex> lk(cache_mu);
-        verified_cache[path] = hex;
-    }
-    if (have_edge) {
-        if (FILE* sf = std::fopen(stamp_path.c_str(), "wb")) {
-            std::fprintf(sf, "v1 %llu %lld %s %s\n", (unsigned long long)cur_sz, (long long)cur_mt, cur_edge.c_str(), hex.c_str());
-            std::fclose(sf);
-        }
     }
     std::fprintf(stderr, "[engram] Hy4.1 Shard-2 SHA-256 verified OK (%s) in %.1f s\n", hex.c_str(), dt);
     return true;
@@ -807,9 +731,11 @@ bool EngramIO::open(const std::string& shard, const uint8_t* sec2, size_t sec2_b
         size_t rb = 0;
         if (!parse_gguf_shard2_header(shard, ds, nrows, fsz, ef, rb, err)) return false;
         // Strict full SHA-256 verification for 63,360,616,128 B FP8 E4M3 Shard-2 (rejects same-size Hy4.0 shard).
-        if (ef == ENGRAM_FMT_FP8_E4M3 && fsz == HY41_ENGRAM_SHARD2_EXACT_BYTES) {
-            if (!verify_hy41_shard2_sha256(shard, err)) return false;
+        if (ef != ENGRAM_FMT_FP8_E4M3 || fsz != HY41_ENGRAM_SHARD2_EXACT_BYTES) {
+            err = "expected AngelSlim Hy4.1 FP8 E4M3 Engram shard";
+            return false;
         }
+        if (!verify_hy41_shard2_sha256(shard, err)) return false;
         if (!pf_.open(shard, err)) return false;
         gguf_engram_ = true;
         engram_fmt_ = ef;

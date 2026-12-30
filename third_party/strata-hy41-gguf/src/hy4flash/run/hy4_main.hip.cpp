@@ -683,6 +683,19 @@ int main(int argc, char** argv) {
         else draft = dl;
     }
     if (!info_file.empty()) return print_info(info_file, vision_path, draft_model);
+    if (serve) {
+        std::error_code ec;
+        if (no_engram || std::filesystem::file_size(model, ec) != 62736392224ULL ||
+            std::filesystem::file_size(engram, ec) != HY41_ENGRAM_SHARD2_EXACT_BYTES ||
+            !is_gguf_file(model) || !is_gguf_file(engram)) {
+            printf("ERR expected AngelSlim Hy4.1 IQ2_CH --model shard 1 and --engram shard 2\n");
+            return 2;
+        }
+        if (draft != "off" || session_reuse || !vision_path.empty() || !draft_model.empty()) {
+            printf("ERR Hy4.1 text serving requires --draft off, no session reuse, vision or draft model\n");
+            return 2;
+        }
+    }
 #ifdef STRATA_HY4_DISTRIBUTED
     if (mpi_experts && (!serve || !gpus_csv.empty() || gpu > 0)) {
         fprintf(stderr, "--mpi-experts requires --serve and a single visible CUDA device per host\n");
@@ -733,7 +746,7 @@ int main(int argc, char** argv) {
             cudaGetLastError();
             cudaDeviceProp cp{};
             cudaGetDeviceProperties(&cp, d);
-            const std::string msg = strata::core::no_gpu_code_message("strata-hy4", cp.name, cp.major, cp.minor, cudaGetErrorString(pe));
+            const std::string msg = strata::core::no_gpu_code_message("strata-hy41-gguf", cp.name, cp.major, cp.minor, cudaGetErrorString(pe));
             if (serve) {
                 printf("ERR %s\n", msg.c_str());
                 fflush(stdout);
@@ -745,21 +758,6 @@ int main(int argc, char** argv) {
     }
 #endif
     if (serve) {
-        if (model.empty()) {
-            printf("ERR --native FILE.strata is required\n");
-            fflush(stdout);
-            return 2;
-        }
-        if (engram.empty() || no_engram) {
-            printf("ERR --engram matching GGUF shard is required\n");
-            fflush(stdout);
-            return 2;
-        }
-        if (draft != "off" && draft != "dfly2" && draft != "dfly2.1" && draft != "mtp" && draft != "auto") {
-            printf("ERR --draft %s: expected off, none, auto, dfly, dfly2, dfly21, dfly2.1, or mtp\n", draft.c_str());
-            fflush(stdout);
-            return 2;
-        }
         ServeOpts so;
         so.spec = scfg;
         so.model = model;
