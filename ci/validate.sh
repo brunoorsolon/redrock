@@ -39,6 +39,8 @@ timeout 10 "$build/bin/ple_quant_decode_test"
 hy41="$root/third_party/strata-hy41-gguf"
 c++ -std=c++20 -pthread -I "$hy41/src/hy4flash/run" "$hy41/tests/line_input_test.cpp" -o "$build/bin/hy41_line_input_test"
 timeout 5 "$build/bin/hy41_line_input_test"
+c++ -std=c++20 -I "$hy41/include" -I "$hy41/src/hy4flash/run" "$hy41/tests/rewind_test.cpp" -o "$build/bin/hy41_rewind_test"
+timeout 5 "$build/bin/hy41_rewind_test"
 timeout 30 python3 "$root/frontend/tests/inkling_mainline.py" "$build/bin/unbiased-strata"
 timeout 30 python3 "$root/frontend/tests/test_owned_run.py" -v
 trace_dir=$(mktemp -d "$build/mixed-turns-XXXXXX")
