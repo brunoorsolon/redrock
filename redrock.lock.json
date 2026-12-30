@@ -60,13 +60,18 @@
     "commit": "db1f382bb25f9cc481893105dbead09c86a52f01"
   },
   "llama_cpp_qwen4": {
-    "tree_sha256": "9cd0e1a5ecda1565c1eeedfad4bf808072fc550dac1cb1ca127fae1375faf73f",
+    "tree_sha256": "71662ddef4dbbda4db01e8853a88376bd7c180560f8c4c7576afe2526bf16a25",
     "base": "db1f382bb25f9cc481893105dbead09c86a52f01",
     "patches": [
       {
         "path": "patches/llama.cpp/qwen4-vocab.patch",
         "sha256": "e3f7d546fc44829ce4af1c4b7b722e8ce85d5d75b8ce12f5dfcdbc5a73cd5d6b",
         "source": "https://github.com/ggml-org/llama.cpp/commit/74e7f44650e264c311e777cd894e24f9847dc050"
+      },
+      {
+        "path": "patches/llama.cpp/tekken-num3.patch",
+        "sha256": "b6882de06af1b69987f9ff2dec01634d12f4cc6737a8d60c68938a2da9fcea40",
+        "source": "https://github.com/ggml-org/llama.cpp/blob/68ce80193ffd7c679953756ccc2c1d6486b7ad9d/src/llama-vocab.cpp"
       }
     ]
   },

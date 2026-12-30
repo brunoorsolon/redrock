@@ -222,8 +222,10 @@ def native_gguf_recipe(args):
     require((args.backend, args.arch) in {("hip", "gfx1201"), ("cuda", "86")},
             f"{args.engine} candidates require HIP gfx1201 or CUDA 86.")
     path = "third_party/" + args.engine
-    return Recipe(source=ROOT / path, targets=(args.engine,), outputs=(args.engine,),
-                  documents=(path + "/PROVENANCE.md",))
+    docs = (path + "/PROVENANCE.md",)
+    if args.engine == "maya-nemochonk":
+        docs += ("data/nemochonk/chat_template.jinja",)
+    return Recipe(source=ROOT / path, targets=(args.engine,), outputs=(args.engine,), documents=docs)
 
 
 RECIPES = {"strata": strata_recipe, "strata-poly": strata_poly_recipe, "strata-ik2": strata_ik2_recipe,
