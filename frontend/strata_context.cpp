@@ -1874,6 +1874,19 @@ void strata_context::init_routes(server_http_context & http) {
                 body["chat_template_kwargs"]["enable_thinking"] = body["reasoning_effort"] != "no_think";
             }
         }
+        if (I->engine_is_nemochonk) {
+            auto kwargs = json_value(body, "chat_template_kwargs", json::object());
+            for (const auto & [key, value] : I->params.default_template_kwargs) {
+                if (!kwargs.contains(key)) kwargs[key] = json::parse(value);
+            }
+            std::string effort = json_value(body, "reasoning_effort", json_value(kwargs, "reasoning_effort", std::string("high")));
+            if (kwargs.value("enable_thinking", json(true)) == false || effort == "none" || effort == "off") effort = "low";
+            else if (effort == "medium" || effort == "auto") effort = "high";
+            else if (effort == "xhigh") effort = "max";
+            kwargs["reasoning_effort"] = effort;
+            body["chat_template_kwargs"] = kwargs;
+            body.erase("reasoning_effort");
+        }
         if (I->qwen4_chat) {
             json kwargs = json_value(body, "chat_template_kwargs", json::object());
             const std::string effort = json_value(body, "reasoning_effort", std::string());

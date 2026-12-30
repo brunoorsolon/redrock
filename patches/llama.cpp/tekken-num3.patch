@@ -1,0 +1,38 @@
+--- a/src/llama-vocab.h
++++ b/src/llama-vocab.h
+@@ -29,6 +29,7 @@
+     LLAMA_VOCAB_PRE_TYPE_VIKING            = 18,
+     LLAMA_VOCAB_PRE_TYPE_JAIS              = 19,
+     LLAMA_VOCAB_PRE_TYPE_TEKKEN            = 20,
++    LLAMA_VOCAB_PRE_TYPE_TEKKEN_NUM3       = 1000,
+     LLAMA_VOCAB_PRE_TYPE_SMOLLM            = 21,
+     LLAMA_VOCAB_PRE_TYPE_CODESHELL         = 22,
+     LLAMA_VOCAB_PRE_TYPE_BLOOM             = 23,
+--- a/src/llama-vocab.cpp
++++ b/src/llama-vocab.cpp
+@@ -421,6 +421,12 @@
+                     "[^\\r\\n\\p{L}\\p{N}]?((?=[\\p{L}])([^a-z]))*((?=[\\p{L}])([^A-Z]))+|[^\\r\\n\\p{L}\\p{N}]?((?=[\\p{L}])([^a-z]))+((?=[\\p{L}])([^A-Z]))*|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
+                 };
+                 break;
++            case LLAMA_VOCAB_PRE_TYPE_TEKKEN_NUM3:
++                // Maya 580ba5b5 tools/strata_tokenizer.py; upstream llama.cpp 68ce8019 uses right-aligned triples.
++                regex_exprs = {
++                    "[^\\r\\n\\p{L}\\p{N}]?((?=[\\p{L}\\p{M}])([^a-z]))*((?=[\\p{L}\\p{M}])([^A-Z]))+|[^\\r\\n\\p{L}\\p{N}]?((?=[\\p{L}\\p{M}])([^a-z]))+((?=[\\p{L}\\p{M}])([^A-Z]))*|\\p{N}{1,3}(?=(?:\\p{N}{3})*(?!\\p{N}))|\\p{N}{1,2}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
++                };
++                break;
+             case LLAMA_VOCAB_PRE_TYPE_CHAMELEON:
+                 // Note: in theory, the special token (sentinel and image token) regex_exprs below
+                 // are unnecessary, as they are split in `tokenizer_st_partition` anyway.
+@@ -2305,6 +2311,12 @@
+                 clean_spaces = false;
+                 ignore_merges = true;
+                 add_bos = true;
++            } else if (
++                tokenizer_pre == "tekken-num3") {
++                pre_type = LLAMA_VOCAB_PRE_TYPE_TEKKEN_NUM3;
++                clean_spaces = false;
++                ignore_merges = true;
++                add_bos = true;
+             } else if (
+                 tokenizer_pre == "smollm") {
+                 pre_type = LLAMA_VOCAB_PRE_TYPE_SMOLLM;
