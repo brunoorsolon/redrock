@@ -214,7 +214,7 @@ engine_args() {
     cat "$START/args" 2>/dev/null
 }
 same_args() { [ "$1" = "$(printf '%s\n' "${@:2}")" ]; }   # RECEIVED EXPECTED...
-opts=(--ple-gguf "$START/ple table.gguf" --max-context 4096)
+opts=(--ple-gguf "$START/ple table.gguf" --ple-direct --max-context 4096)
 got=$(engine_args strata-poly-qwen4 "${opts[@]}")
 check $(same_args "$got" --serve --model "$MODEL" "${opts[@]}" && echo 0 || echo 1) "strata-poly-qwen4 gets --model from -m: $(echo $got)"
 got=$(engine_args strata-poly-qwen4 --model "$MODEL" "${opts[@]}")

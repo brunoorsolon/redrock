@@ -8,17 +8,11 @@ Use all five IQ2_XXS shards and the IQ4_NL Engram from [ISTA revision `02631ea9`
 
 ### Lower-bit candidates (not yet verified with real files)
 
-The same [ISTA revision][ista-files] publishes five-shard IQ1_S (103,840,430,821 bytes) and IQ1_M (121,039,698,661 bytes) trunks. The separate IQ4_NL Engram adds 110,595,290,720 bytes. These are disk sizes, not memory-fit estimates. Publisher LFS SHA-256 values for the IQ1_S candidate are below; verify each original filename before use. They have not been checked against local bytes.
+The same [ISTA revision][ista-files] publishes five-shard [IQ1_S](../data/dsv41/ista-1214-IQ1_S.sha256) (103,840,430,821 bytes) and [IQ1_M](../data/dsv41/ista-1214-IQ1_M.sha256) (121,039,698,661 bytes) trunks. Each linked manifest includes the separate 110,595,290,720-byte IQ4_NL Engram. These are publisher LFS hashes and disk sizes, not locally checked bytes or estimates of memory use. For either candidate substitute its quantization in **both** the checksum filename and the first-shard filename below. Keep the 1214 template and Engram.
 
-| File suffix | Bytes | SHA-256 |
-| --- | ---: | --- |
-| `IQ1_S-00001-of-00005.gguf` | 5,779,749 | `ff517301221edbf118db71da53ac416d99e2b0de1222eab9d75d633e1b44e3f2` |
-| `IQ1_S-00002-of-00005.gguf` | 20,674,880,256 | `57b587cdfea6fcb396cd8935a9accc7d696a062d7cf8c90e1861d28b364a806e` |
-| `IQ1_S-00003-of-00005.gguf` | 19,119,145,088 | `5579211f9f7efe8cbdeac62a7ddf322b614a2600f0dffb8a740be216036e30fe` |
-| `IQ1_S-00004-of-00005.gguf` | 39,443,632,000 | `888a290b3c3462187c3bd5ea44bc19c90c54f9e8decd8ebe8dad27ce1ec2e564` |
-| `IQ1_S-00005-of-00005.gguf` | 24,596,993,728 | `d7b32ac2e780d6fe4ccd9785c41d380df6c7b003d7d737f4f72c301152a15db8` |
+The [published tensor allocations][ista-alloc] are mixed: among 120 expert tensors IQ1_S uses 54 IQ1_S, 4 IQ1_M, 52 Q1_0, 8 IQ2_XS and 2 IQ2_XXS; IQ1_M uses 90 IQ1_S, 6 IQ1_M, 4 IQ2_S, 1 IQ2_XS and 19 IQ2_XXS. The retained reader recognizes these types. The [synthetic five-shard check](../tests/dsv41/direct_iq1_reader_test.py) covers registration, mixed expert block lengths and missing shards. Neither the actual GGUF metadata and vocabulary nor generation or fidelity on those inputs has been verified.
 
-Each suffix has prefix `DeepSeek-V4.1-Flash-1214-GSQ-RCO-`. The IQ4_NL Engram's SHA-256 is `ddac0174e07f396ddf1933e651b6e595681cadee1bb8719179ccae79fd3c214a`. The existing loader recognizes IQ1_S and IQ1_M; [a synthetic five-shard reader check](../tests/dsv41/direct_iq1_reader_test.py) covers expert registration and missing-shard rejection for both, not the actual files, their tensor allocation, the adapter template, numerical fidelity or generation. The launch example and checksum manifest below remain for IQ2_XXS only. Do not apply that manifest to IQ1_S; its first shard is the vocabulary input and it needs its own complete checksum check and the separate Engram. The packaged template is the 1214 template, but its compatibility with these actual variants is unverified.
+[ista-alloc]: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/tree/02631ea947c2548e52b520d72a8fe63d43804bf5/tensor-allocation
 
 ## Build and launch
 

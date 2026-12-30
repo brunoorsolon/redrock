@@ -215,6 +215,7 @@ def strata_dsv41_1214_recipe(args):
     return Recipe(source=ROOT, targets=(args.engine,), outputs=(args.engine,),
                   defines=(("STRATA_BUILD_DSV41_1214", "ON"),),
                   documents=("docs/DEEPSEEK41-1214.md", "data/dsv41/ista-1214-IQ2_XXS.sha256",
+                             "data/dsv41/ista-1214-IQ1_S.sha256", "data/dsv41/ista-1214-IQ1_M.sha256",
                              "data/dsv41/chat_template-ista-1214.jinja", "third_party/strata-dsv41-1214/PROVENANCE.md"))
 
 

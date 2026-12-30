@@ -125,7 +125,8 @@ else:
 
     def test_dsv41_1214_packages_direct_reader_without_1017_packer(self):
         self.check_dsv41_package("strata-dsv41-1214", "STRATA_BUILD_DSV41_1214", (
-            "docs/DEEPSEEK41-1214.md", "data/dsv41/ista-1214-IQ2_XXS.sha256", "data/dsv41/chat_template-ista-1214.jinja",
+            "docs/DEEPSEEK41-1214.md", "data/dsv41/ista-1214-IQ2_XXS.sha256",
+            "data/dsv41/ista-1214-IQ1_S.sha256", "data/dsv41/ista-1214-IQ1_M.sha256", "data/dsv41/chat_template-ista-1214.jinja",
             "third_party/strata-dsv41-1214/PROVENANCE.md", "third_party/strata-dsv41-1214/LICENSE"))
 
     def check_dsv41_package(self, engine, option, documents):
@@ -152,6 +153,32 @@ else:
                     self.assertEqual((share / name).read_text(), name)
                 self.assertEqual((share / "licenses" / documents[-1]).read_text(), documents[-1])
                 self.assertFalse((self.args.candidate / "INCOMPLETE").exists())
+
+    def test_native_gguf_candidates_package_only_selected_child_and_its_inputs(self):
+        for engine in ("strata-hy41-gguf", "maya-nemochonk"):
+            self.args.engine = engine
+            self.args.backend, self.args.arch = "hip", "gfx1101"
+            with self.assertRaisesRegex(RuntimeError, "gfx1201"):
+                redrock.build_candidate(self.args)
+            docs = [f"third_party/{engine}/PROVENANCE.md"]
+            if engine == "maya-nemochonk":
+                docs.append("data/nemochonk/chat_template.jinja")
+            for name in docs + [f"third_party/{engine}/LICENSE"]:
+                path = self.root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
+            self.commit(self.root)
+            for backend, arch in (("hip", "gfx1201"), ("cuda", "86")):
+                with self.subTest(engine=engine, backend=backend):
+                    self.args.backend, self.args.arch = backend, arch
+                    self.args.candidate = self.base / f"{engine}-{arch}"
+                    redrock.build_candidate(self.args)
+                    runtime = self.args.candidate / "runtime"
+                    self.assertEqual([p.name for p in (runtime / "bin").iterdir()], [engine])
+                    share = runtime / "share/redrock"
+                    for name in docs:
+                        self.assertEqual((share / name).read_text(), name)
+                    self.assertTrue((share / f"licenses/third_party/{engine}/LICENSE").is_file())
 
     def test_inkling_candidate_selects_hip_engine_and_retains_maya_license(self):
         self.args.engine = "strata-ik2"

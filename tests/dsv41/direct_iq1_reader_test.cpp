@@ -21,5 +21,8 @@ int main(int argc, char **argv) {
     assert(t.dtype == argv[2]);
     assert(t.bytes == (t.dtype == "IQ1_S" ? 50u : 56u));
     assert(t.shape == std::vector<int64_t>({1, 256}));
+    const auto & down = out.tensors.at("layers.0.ffn.experts.1.w2.weight");
+    assert(down.dtype == (t.dtype == "IQ1_S" ? "Q1_0" : "IQ2_S"));
+    assert(down.bytes == (t.dtype == "IQ1_S" ? 36u : 82u));
     std::cout << t.dtype << " five-shard reader passed\n";
 }
