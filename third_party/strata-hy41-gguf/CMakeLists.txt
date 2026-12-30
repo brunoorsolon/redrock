@@ -24,7 +24,7 @@ add_executable(strata-hy41-gguf ${gpu_sources} ${run}/hy4_engram.cpp ${run}/hy4_
   ${run}/hy4_cpu_k512.cpp src/artifact/strata_reader.cpp src/quant/sk_codecs.cpp)
 set_target_properties(strata-hy41-gguf PROPERTIES CXX_STANDARD 20 HIP_STANDARD 20 CUDA_STANDARD 20 POSITION_INDEPENDENT_CODE ON)
 target_include_directories(strata-hy41-gguf PRIVATE include ${run} ${ZSTD_INCLUDE_DIR})
-target_compile_definitions(strata-hy41-gguf PRIVATE STRATA_VERSION_STR="0.2.16")
+target_compile_definitions(strata-hy41-gguf PRIVATE STRATA_VERSION_STR="0.1.98")
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
   set_source_files_properties(${run}/hy4_cpu_experts.cpp PROPERTIES COMPILE_OPTIONS "-mavx2;-mfma;-mf16c")
 endif()
