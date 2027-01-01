@@ -24,6 +24,7 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_BATCH_ARG assert the final two argv entries are --batch and this value (empty: no batch option)
   FAKE_BATCH_GATE_DIR  if set, replay lines @name wait for this directory/name before continuing
   FAKE_BATCH_REPLAY pairs of >exact input line and raw replies; a partial last reply exits without a newline
+  FAKE_BATCH_NO_READ announce READY but never consume input (write timeout fixture)
   FAKE_PLAN_FILE  if set, read one JSON {mode, tokens} plan per GEN (mixed_turns.py)
   FAKE_WIRE_FILE  if set, append timestamped protocol lines as JSONL
 """
@@ -72,6 +73,11 @@ else:
     say("INFO engine=fake batch_slots=0" + (f" engine_kind={kind}" if kind else ""))
     say("READY %s%s" % (env("FAKE_CONTEXT", "4096"), "" if env("FAKE_NO_STOP") else " stop"))
 
+if env("FAKE_BATCH_NO_READ"):
+    trace("out", "READY")
+    time.sleep(60)
+    sys.exit(0)
+
 if (replay := env("FAKE_BATCH_REPLAY")) is not None:
     for exchange in replay.split(">")[1:]:
         command, response = exchange.split("\n", 1)
@@ -79,6 +85,7 @@ if (replay := env("FAKE_BATCH_REPLAY")) is not None:
         if seen == "QUIT\n":
             sys.exit(0)
         assert seen == command + "\n", (command, seen)
+        trace("in", command)
         if (gate_dir := env("FAKE_BATCH_GATE_DIR")) is not None:
             for record in response.splitlines(keepends=True):
                 if record.startswith("@"):

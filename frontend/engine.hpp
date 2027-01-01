@@ -90,6 +90,12 @@ struct BatchOwner {
     bool operator==(const BatchOwner &) const = default;
 };
 
+struct BatchTimeouts {
+    int write_ms = 5000;
+    int decode_ms = 30000;
+    int admission_ms = 600000; // upstream BGEN quarantine; prompt pieces can take much longer than a decode step
+};
+
 struct BatchEvent {
     enum Kind { progress, token, admitted, done, rejected, lost_sync } kind;
     std::optional<BatchOwner> owner; // absent only for loss when no requests remain
@@ -98,14 +104,14 @@ struct BatchEvent {
 
 class Engine {
 public:
-    Engine() = default;
+    explicit Engine(BatchTimeouts timeouts = {}) : batch_timeouts_(timeouts) {}
     Engine(const Engine &) = delete;
     Engine & operator=(const Engine &) = delete;
     ~Engine() { quit(); }
 
     // fork+exec `executable` with `args` (args[0] is argv[0]). Must be called before any thread exists.
     bool start(const std::string & executable, std::vector<std::string> args, std::string & err, int requested_batch_slots = 0) {
-        if ((requested_batch_slots || requested_batch_slots_) && (in_fd_ >= 0 || out_fd_ >= 0)) {
+        if ((requested_batch_slots || requested_batch_slots_) && (in_fd_ >= 0 || out_fd_ >= 0 || pid_ > 0)) {
             err = "quit the previous child before starting a new batch transport";
             return false;
         }
@@ -114,6 +120,7 @@ public:
         batch_slots_.clear();
         batch_events_.clear();
         admitting_slot_.reset();
+        batch_admission_began_ = batch_admission_elapsed_ = 0;
         max_context_ = 0;
         info_.clear();
         buf_.clear();
@@ -135,13 +142,24 @@ public:
             args.insert(args.end(), {"--batch", std::to_string(requested_batch_slots)});
         }
         int to_child[2], from_child[2];
-        if (::pipe(to_child) != 0 || ::pipe(from_child) != 0) {
+        if (::pipe(to_child) != 0) {
             err = std::string("pipe: ") + std::strerror(errno);
+            return false;
+        }
+        if (::pipe(from_child) != 0) {
+            err = std::string("pipe: ") + std::strerror(errno);
+            ::close(to_child[0]); ::close(to_child[1]);
+            return false;
+        }
+        if (requested_batch_slots_ && ::fcntl(to_child[1], F_SETFL, O_NONBLOCK) < 0) {
+            err = std::string("batch pipe: ") + std::strerror(errno);
+            ::close(to_child[0]); ::close(to_child[1]); ::close(from_child[0]); ::close(from_child[1]);
             return false;
         }
         const pid_t pid = ::fork();
         if (pid < 0) {
             err = std::string("fork: ") + std::strerror(errno);
+            ::close(to_child[0]); ::close(to_child[1]); ::close(from_child[0]); ::close(from_child[1]);
             return false;
         }
         if (pid == 0) {
@@ -238,12 +256,23 @@ public:
                 return active && active->owner.request_id == request_id;
             })) return std::nullopt;
         const BatchOwner owner{request_id, slot, ++batch_slot_use_};
-        batch_slots_[slot] = BatchSlot{owner, max_new, static_cast<long long>(ids.size())};
+        batch_admission_began_ = now_ms();
+        batch_slots_[slot] = BatchSlot{owner, max_new, static_cast<long long>(ids.size()), batch_admission_began_};
         admitting_slot_ = slot;
         std::string header = "BGEN " + std::to_string(slot) + ' ' + std::to_string(max_new);
         if (!options.empty()) header += ' ' + options;
-        if (!send(request_line(header, ids))) lose_batch_sync("could not write BGEN");
+        if (!send(request_line(header, ids))) lose_batch_sync("could not write BGEN (child input blocked or closed)");
+        else batch_slots_[slot]->last_progress = now_ms();
         return owner;
+    }
+
+    // Only the transport loop can stop a matching owner, never a bare slot or a replacement child.
+    bool stop_batch_request(const BatchOwner & owner) {
+        if (!batch_capacity() || owner.slot < 0 || static_cast<size_t>(owner.slot) >= batch_slots_.size()) return false;
+        auto & slot = batch_slots_[owner.slot];
+        if (!slot || slot->owner != owner) return false;
+        slot->stop_requested = true;
+        return true;
     }
 
     // Timeout returns nullopt. After loss, emits one terminal failure for each outstanding owner (or an
@@ -252,6 +281,7 @@ public:
         if (!batch_capacity_) return std::nullopt;
         const int64_t deadline = now_ms() + timeout_ms;
         while (!batch_failed_ && batch_events_.empty()) {
+            if (!batch_control()) break;
             std::string line;
             const int rc = read_line(line, static_cast<int>(std::max<int64_t>(0, deadline - now_ms())), true);
             if (rc == 0) return std::nullopt;
@@ -316,8 +346,20 @@ public:
         }
     }
 
-    // Stop the engine: QUIT, up to 10 s for it to leave, then SIGKILL. Safe against reap_exit() on another thread.
-    void quit() {
+    // Only the batch loop reaps its child; the supervisor can notice death even if another process holds the pipe.
+    bool batch_child_exited() const {
+        const pid_t pid = pid_.load();
+        siginfo_t info{};
+        if (pid <= 0) return true;
+        return ::waitid(P_PID, pid, &info, WEXITED | WNOHANG | WNOWAIT) == 0 ? info.si_pid != 0 : errno == ECHILD;
+    }
+
+    // Serial shutdown keeps the existing QUIT grace period.
+    void quit(bool lost_batch = false) {
+        if (requested_batch_slots_) {
+            quit_batch(lost_batch);
+            return;
+        }
         // Take the pid out of the shared slot first: from here only this call owns the child, and kill() below
         // targets this positive local copy, never the slot (which reads -1 once the supervisor has reaped it).
         const pid_t pid = pid_.exchange(-1);
@@ -369,8 +411,14 @@ private:
         BatchOwner owner;
         int32_t max_new;
         long long prompt_n;
+        int64_t last_progress;
+        long long pp_done = -1;
         long long produced = 0;
         bool saw_resume = false;
+        bool saw_reused = false;
+        bool stop_requested = false;
+        bool admission_stop_sent = false;
+        int64_t decode_stopped_at = 0;
         int32_t first_token = -1;
         std::optional<EngineLine> admission_done{};
     };
@@ -399,6 +447,54 @@ private:
     bool batch_finish(const std::string & finish) const {
         return finish == "stop" || finish == "length" || finish == "cancel" ||
                (finish == "nonfinite" && batch_capacity_->protocol == BatchProtocol::strata_bgen_v1);
+    }
+
+    int64_t batch_decode_clock(int64_t now) const {
+        return (admitting_slot_ ? batch_admission_began_ : now) - batch_admission_elapsed_;
+    }
+
+    void end_batch_admission() {
+        batch_admission_elapsed_ += now_ms() - batch_admission_began_;
+        admitting_slot_.reset();
+    }
+
+    bool batch_control() {
+        for (auto & slot : batch_slots_) {
+            if (!slot) continue;
+            const auto now = now_ms();
+            if (admitting_slot_ == slot->owner.slot) {
+                if (now - slot->last_progress >= batch_timeouts_.admission_ms) {
+                    lose_batch_sync("batch admission made no progress before its deadline");
+                    return false;
+                }
+                // The reader sets STOP asynchronously; RESUME proves this producer has cleared the previous STOP.
+                if (slot->stop_requested && slot->saw_resume && !slot->produced && !slot->admission_done && !slot->admission_stop_sent) {
+                    if (!send("STOP\n")) {
+                        lose_batch_sync("could not write admission STOP");
+                        return false;
+                    }
+                    slot->admission_stop_sent = true;
+                    slot->last_progress = now_ms();
+                }
+            } else {
+                // A prefill may not step its peers until a prompt boundary. Only its admission clock runs then.
+                const auto since = slot->decode_stopped_at ? slot->decode_stopped_at : slot->last_progress;
+                if (batch_decode_clock(now) - since >= batch_timeouts_.decode_ms) {
+                    lose_batch_sync(slot->decode_stopped_at ? "BSTOP did not reach BDONE before its deadline"
+                                                           : "batch decode made no progress before its deadline");
+                    return false;
+                }
+                if (slot->stop_requested && !slot->decode_stopped_at) {
+                    // BSTOP and the next BGEN are FIFO on stdin even if BDONE is already in flight.
+                    if (!send("BSTOP " + std::to_string(slot->owner.slot) + '\n')) {
+                        lose_batch_sync("could not write BSTOP");
+                        return false;
+                    }
+                    slot->decode_stopped_at = batch_decode_clock(now_ms());
+                }
+            }
+        }
+        return true;
     }
 
     void lose_batch_sync(const char * reason) {
@@ -441,6 +537,7 @@ private:
             if (tag == "BT") {
                 if (!number(line.token) || !end() || active.produced >= active.max_new) return lost("invalid BT");
                 ++active.produced;
+                active.last_progress = batch_decode_clock(now_ms());
                 line.kind = EngineLine::TOKEN;
                 return BatchEvent{BatchEvent::token, owner, std::move(line)};
             }
@@ -467,7 +564,8 @@ private:
                                                            admission.admission_done->finish != "length"))) {
                 return lost("invalid BADM");
             }
-            admitting_slot_.reset();
+            end_batch_admission();
+            admission.last_progress = batch_decode_clock(now_ms());
             BatchEvent outcome{BatchEvent::admitted, owner, {}};
             const int32_t first_token = admission.first_token;
             if (!continues) {
@@ -496,7 +594,7 @@ private:
             line.kind = EngineLine::ERR;
             line.message = "batch admission refused";
             batch_slots_[owner.slot].reset();
-            admitting_slot_.reset();
+            end_batch_admission();
             return BatchEvent{BatchEvent::rejected, owner, std::move(line)};
         }
         if (tag == "RESUME") {
@@ -504,6 +602,7 @@ private:
                 return lost("invalid RESUME");
             }
             admission.saw_resume = true;
+            admission.last_progress = now_ms();
             line.kind = EngineLine::RESUME;
             return BatchEvent{BatchEvent::progress, owner, std::move(line)};
         }
@@ -533,12 +632,14 @@ private:
             if (!end()) return lost("unexpected DONE suffix");
             line.kind = EngineLine::DONE;
             admission.admission_done = std::move(line);
+            admission.last_progress = now_ms();
             return std::nullopt;
         }
         if (tag == "T") {
             if (admission.produced != 0 || !number(line.token) || !end()) return lost("invalid admission T");
             ++admission.produced;
             admission.first_token = line.token;
+            admission.last_progress = now_ms();
             return std::nullopt;
         }
         if (admission.produced) return lost("unexpected control record after admission token");
@@ -547,8 +648,14 @@ private:
             if (!number(line.pp_done) || !number(line.pp_total) || line.pp_done > line.pp_total ||
                 line.pp_total != admission.prompt_n || !time(ms) || !time(rate) || !end()) return lost("invalid PP");
             line.kind = EngineLine::PP;
+            if (line.pp_done > admission.pp_done) {
+                admission.pp_done = line.pp_done;
+                admission.last_progress = now_ms();
+            }
         } else if (tag == "REUSED" && batch_capacity_->protocol == BatchProtocol::strata_bgen_v1) {
-            if (!number(line.n) || line.n > admission.prompt_n || !end()) return lost("invalid REUSED");
+            if (admission.saw_reused || !number(line.n) || line.n > admission.prompt_n || !end()) return lost("invalid REUSED");
+            admission.saw_reused = true;
+            admission.last_progress = now_ms();
             line.kind = EngineLine::REUSED;
         } else {
             return lost("unexpected batch record");
@@ -593,23 +700,53 @@ private:
         return true;
     }
 
+    void quit_batch(bool lost_batch) {
+        const pid_t pid = pid_.exchange(-1);
+        if (pid > 0 && !lost_batch) send("QUIT\n");
+        if (in_fd_ >= 0) { ::close(in_fd_); in_fd_ = -1; }
+        if (out_fd_ >= 0) { ::close(out_fd_); out_fd_ = -1; }
+        alive_ = false;
+        if (pid <= 0) return;
+        const auto reap = [pid] {
+            const auto deadline = now_ms() + 1000;
+            do {
+                const auto rc = ::waitpid(pid, nullptr, WNOHANG);
+                if (rc == pid || (rc < 0 && errno == ECHILD)) return true;
+                ::usleep(10000);
+            } while (now_ms() < deadline);
+            return false;
+        };
+        if (!lost_batch && reap()) return;
+        ::kill(pid, SIGKILL);
+        // A kernel-blocked child may not become waitable yet. Keep ownership and forbid replacement in that case.
+        if (!reap()) pid_ = pid;
+    }
+
     bool send(const std::string & s) {
         if (in_fd_ < 0) {
             return false;
         }
+        const auto deadline = requested_batch_slots_ ? now_ms() + batch_timeouts_.write_ms : 0;
         size_t off = 0;
         while (off < s.size()) {
+            if (deadline && now_ms() >= deadline) break;
             const ssize_t n = ::write(in_fd_, s.data() + off, s.size() - off);
+            if (n < 0 && deadline && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+                struct pollfd pfd = { in_fd_, POLLOUT, 0 };
+                const auto rc = ::poll(&pfd, 1, static_cast<int>(std::max<int64_t>(0, deadline - now_ms())));
+                if (rc > 0 && (pfd.revents & POLLOUT)) continue;
+                if (rc < 0 && errno == EINTR) continue;
+                break;
+            }
             if (n < 0 && errno == EINTR) {
                 continue;
             }
-            if (n <= 0) {
-                alive_ = false;
-                return false;
-            }
+            if (n <= 0) break;
             off += (size_t) n;
         }
-        return true;
+        if (off == s.size()) return true;
+        alive_ = false;
+        return false;
     }
 
     // 1: a line; 0: timeout; -1: EOF/error
@@ -617,6 +754,7 @@ private:
         const int64_t deadline = now_ms() + timeout_ms;
         while (true) {
             const size_t nl = buf_.find('\n');
+            if (require_newline && std::min(nl, buf_.size()) > 65536) return -1;
             if (nl != std::string::npos) {
                 line.assign(buf_, 0, nl);
                 buf_.erase(0, nl + 1);
@@ -723,6 +861,9 @@ private:
     bool can_stop_  = false;
     long long max_context_ = 0;
     std::map<std::string, std::string> info_;
+    BatchTimeouts batch_timeouts_;
+    int64_t batch_admission_began_ = 0;
+    int64_t batch_admission_elapsed_ = 0;
     int requested_batch_slots_ = 0;
     bool invalid_batch_info_ = false;
     std::optional<BatchCapacity> batch_capacity_;

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Loopback HTTP admission and isolation over a BGEN child, with no model or GPU."""
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from http.client import HTTPConnection
 from itertools import zip_longest
 import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -174,7 +175,8 @@ def check_stops(root, stream_a):
     replay = (">BGEN 0 4 9707\n" + admission(0, 9707, continues=True) +
               ">BGEN 1 2 1879\nRESUME 0\nBT 0 1879\n" +
               admission(1, 11, continues=True).removeprefix("RESUME 0\n") +
-              "BT 0 11\nBT 1 1879\nBT 0 9707\nBDONE 1 2 length 1\nBDONE 0 4 length 1\n")
+              "BT 0 11\nBT 1 1879\nBDONE 1 2 length 1\n"
+              ">BSTOP 0\nBT 0 9707\nBDONE 0 4 cancel 1\n")
     log = root / f"stops-{stream_a}.log"
     with server(log, ["--test-http-batch", "--verbose"], FAKE_STARTUP=STARTUP,
                 FAKE_BATCH_ARG="3", FAKE_BATCH_REPLAY=replay) as (port, _):
@@ -353,6 +355,115 @@ def check_serial_contention(root):
     print("serial: a waiting second request is not admitted before the first terminal record")
 
 
+def batch_server(root, name, replay, *, startup=STARTUP, fast=False, **env):
+    log = root / f"{name}.log"
+    wire = root / f"{name}.wire"
+    return server(log, ["--test-http-batch", "--verbose"], FAKE_STARTUP=startup, FAKE_BATCH_ARG="3",
+                  FAKE_BATCH_REPLAY=replay, FAKE_BATCH_GATE_DIR=str(root), FAKE_WIRE_FILE=str(wire),
+                  **({"REDROCK_TEST_BATCH_TIMEOUTS": "1"} if fast else {}), **env)
+
+
+def check_admission_cancel(root):
+    # While admission is quiet longer than the decode timeout, the active peer is not stalled by definition.
+    replay = (">BGEN 0 3 9707\n" + admission(0, 9707, continues=True) +
+              ">BGEN 1 3 1879\nRESUME 0\n@prefill-continues\nPP 1 1 1000 1.0\n"
+              ">STOP\nBT 0 9707\nDONE 0 1 2200 0 cancel 0 0 0 0 0 0 0 0 1 0\nBADM 1 0\n"
+              ">BGEN 1 1 11\n" + admission(1, 11) + "BT 0 9707\nBDONE 0 3 length 1\n")
+    log = root / "admission-cancel.log"
+    with batch_server(root, "admission-cancel", replay, fast=True) as (port, _):
+        with completion(port, [9707], 3, stream=True) as a:
+            stream_a = events(a)
+            assert next(texts(stream_a)) == "Hello"
+            with post_completion(port, [1879], 3):
+                wait_for_log(log, "BGEN slot=1")
+                time.sleep(2.2)
+            wait_for_log(log, "cancel task, id_task =")
+            (root / "prefill-continues").touch()
+            assert one(port, [11], 1) == ","
+            tail = list(stream_a)
+            assert list(texts(tail)) == ["Hello", "Hello"], tail
+            assert_finished(tail, "length", 3, 1, 0)
+    print("batch: disconnect during long admission sends only STOP for that admission; peer and next owner complete")
+
+
+def check_decode_and_queue_cancel(root):
+    replay = (">BGEN 0 4 9707\n" + admission(0, 9707, continues=True) +
+              ">BGEN 1 3 1879\nRESUME 0\n@admit-peer\n" + admission(1, 1879, continues=True).removeprefix("RESUME 0\n") +
+              ">BSTOP 0\n@finish-drain\nBT 0 9707\nBT 1 1879\nBDONE 0 2 cancel 1\n"
+              ">BGEN 0 1 11\n" + admission(0, 11) + "BT 1 1879\nBDONE 1 3 length 1\n")
+    log = root / "decode-cancel.log"
+    with batch_server(root, "decode-cancel", replay) as (port, _):
+        with post_completion(port, [9707], 4, stream=True) as ca:
+            assert next(texts(events(ca.getresponse()))) == "Hello"
+            with completion(port, [1879], 3, stream=True) as b:
+                ca.close()
+                wait_for_log(log, "cancel task, id_task =")
+                # Both native slots remain owned, but disconnect returned the first client's HTTP permit.
+                with post_completion(port, [999], 1):
+                    wait_for_log(log, "defer task, id =")
+                until = deadline()
+                while log.read_text().count("cancel task, id_task =") < 2:
+                    assert time.monotonic() < until
+                    time.sleep(0.01)
+                (root / "admit-peer").touch()
+                wire = root / "decode-cancel.wire"
+                wait_for_log(wire, "BSTOP 0")
+                with post_completion(port, [11], 1) as next_owner:
+                    (root / "finish-drain").touch()
+                    fresh = json.load(next_owner.getresponse())
+                    assert list(texts([fresh])) == [","], fresh
+                tail = list(events(b))
+                assert list(texts(tail)) == [" world"] * 3, tail
+                assert_finished(tail, "length", 3, 1, 0)
+                assert "999" not in wire.read_text()
+    print("batch: queued cancel never reaches child; decode cancel drains old tokens before reusing only its slot")
+
+
+def child_pid(root, name):
+    wire = root / f"{name}.wire"
+    wait_for_log(wire, '"pid":')
+    return json.loads(wire.read_text().splitlines()[0])["pid"]
+
+
+def check_failed_child(root, change, reason):
+    replay = (">BGEN 0 4 9707\n" + admission(0, 9707, continues=True) +
+              ">BGEN 1 4 1879\n" + admission(1, 1879, continues=True))
+    if change == "stop-ignored":
+        replay += ">BSTOP 0\nBT 0 9707\nBT 1 1879\n@never-finish\n"
+    with batch_server(root, change, replay, fast=(change != "killed")) as (port, proc):
+        with post_completion(port, [9707], 4, stream=True) as ca, ExitStack() as pending:
+            a = ca.getresponse()
+            assert next(texts(events(a))) == "Hello"
+            b = pending.enter_context(completion(port, [1879], 4, stream=True))
+            assert next(texts(events(b))) == " world"
+            pid = child_pid(root, change)
+            if change == "killed":
+                os.kill(pid, signal.SIGKILL)
+            elif change == "stop-ignored":
+                ca.close()
+                wait_for_log(root / f"{change}.wire", "BSTOP 0")
+                queued = pending.enter_context(post_completion(port, [11], 1))
+                wait_for_log(root / f"{change}.log", "defer task, id =")
+                refused = queued.getresponse()
+                assert refused.status == 503 and "unavailable" in json.load(refused)["error"]["message"]
+            for res in ([b] if change == "stop-ignored" else [a, b]):
+                body = res.read()
+                assert b'"error"' in body and reason in body and b"[DONE]" not in body, body
+        assert proc.wait(timeout=5) == 1
+        assert not Path(f"/proc/{pid}").exists(), pid
+    print(f"batch: {change} explicitly fails interrupted work and reaps the child")
+
+
+def check_blocked_pipe(root):
+    startup = STARTUP.replace("64", "60000")
+    with batch_server(root, "blocked-pipe", "", startup=startup, fast=True, FAKE_BATCH_NO_READ="1") as (port, proc):
+        with completion(port, [9707] * 50000, 1) as res:
+            assert res.status == 503 and "could not write BGEN" in json.load(res)["error"]["message"]
+        assert proc.wait(timeout=5) == 1
+        assert not Path(f"/proc/{child_pid(root, 'blocked-pipe')}").exists()
+    print("batch: a non-reading child cannot block a large BGEN write or shutdown")
+
+
 def check_transport_loss(root):
     replay = (">BGEN 0 3 9707\n" + admission(0, 9707, continues=True) +
               ">BGEN 1 3 1879\n" + admission(1, 1879, continues=True) +
@@ -386,6 +497,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check_stops(root, True)
     check_stops(root, False)
     check_chat(root)
+    check_admission_cancel(root)
+    check_decode_and_queue_cancel(root)
+    check_failed_child(root, "killed", b"batch child")
+    check_failed_child(root, "stop-ignored", b"BSTOP did not reach BDONE")
+    check_failed_child(root, "decode-silent", b"decode made no progress")
+    check_blocked_pipe(root)
     check_transport_loss(root)
     with server(root / "fresh.log", ["--test-http-batch"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
                 FAKE_BATCH_REPLAY=">BGEN 0 1 11\n" + admission(0, 11)) as (port, _):
