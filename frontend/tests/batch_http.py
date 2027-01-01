@@ -515,7 +515,9 @@ def check_decode_and_queue_cancel(root, protocol):
                 tail = list(events(b))
                 assert list(texts(tail)) == [" world"] * 3, tail
                 assert_finished(tail, "length", 3, 1, 0)
-                assert "999" not in wire.read_text()
+                received = [json.loads(line) for line in wire.read_text().splitlines()]
+                assert not any(event["direction"] == "in" and event["line"].endswith(" 999")
+                               for event in received), received
     print(f"{protocol}: queued cancel never reaches child; decode cancel drains old tokens before reusing only its slot")
 
 
