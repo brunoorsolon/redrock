@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Loopback HTTP admission and isolation over a BGEN child, with no model or GPU."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack, contextmanager
 from functools import partial
 from http.client import HTTPConnection
@@ -65,7 +65,12 @@ def server(log, args, **env):
         finally:
             if proc.poll() is None:
                 proc.terminate()
-            proc.wait(timeout=12)
+            try:
+                proc.wait(timeout=12)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                raise
 
 
 @contextmanager
@@ -649,9 +654,7 @@ def check_long_context(root):
     print("batch: 8 advertised slots and a 180,000-token completion over a body larger than 1 MiB")
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    root = Path(tmp)
-    check_launch(root)
+def check_serial_defaults(root):
     for args in ([], ["--parallel", "1"]):
         log = root / "serial.log"
         args_file = root / "serial.args"
@@ -672,21 +675,46 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert [(part["stop"], part["id_slot"]) for part in parts] == [(False, -1), (True, 0)]
                 assert parts[-1]["timings"]["cache_n"] == 1, parts
     print("serial: default and explicit one retain GEN, draft options/counters and reported prompt reuse")
-    for protocol in (POLY, STRATA, QWEN4):
-        circuit = root / protocol
-        circuit.mkdir()
-        check_overlap(circuit, protocol)
-        check_decode_and_queue_cancel(circuit, protocol)
-        check_failed_child(circuit, "killed", b"batch child", protocol)
-    check_long_context(root)
-    check_serial_contention(root)
-    for stream in (False, True):
-        check_native_slot(root, stream)
-    check_stops(root, True)
-    check_stops(root, False)
-    check_chat(root)
-    check_admission_cancel(root)
-    check_failed_child(root, "stop-ignored", b"BSTOP did not reach BDONE")
-    check_failed_child(root, "decode-silent", b"decode made no progress")
-    check_blocked_pipe(root)
-    check_transport_loss(root)
+
+
+def run_fixture(check, *args):
+    name = f"{check.__name__}{args!r}" if args else check.__name__
+    print(f"running {name}")
+    with tempfile.TemporaryDirectory(prefix=f"batch-http-{check.__name__}-") as tmp:
+        try:
+            check(Path(tmp), *args)
+        except Exception as exc:
+            print(f"failed {name}: {exc}", file=sys.stderr)
+            raise
+
+
+# Each case owns its temporary files and uses an OS-assigned loopback port. Overlap the
+# slow deadline and cancellation cases without changing either their bounds or the CI cap.
+cases = [
+    (check_admission_cancel,),
+    (check_failed_child, "stop-ignored", b"BSTOP did not reach BDONE"),
+    (check_failed_child, "decode-silent", b"decode made no progress"),
+    (check_blocked_pipe,),
+    (check_launch,),
+    (check_serial_defaults,),
+    (check_serial_contention,),
+    (check_long_context,),
+    (check_native_slot, False),
+    (check_native_slot, True),
+    (check_stops, True),
+    (check_stops, False),
+    (check_chat,),
+    (check_transport_loss,),
+    *((check, protocol) for protocol in (POLY, STRATA, QWEN4)
+      for check in (check_overlap, check_decode_and_queue_cancel)),
+    *((check_failed_child, "killed", b"batch child", protocol) for protocol in (POLY, STRATA, QWEN4)),
+]
+with ThreadPoolExecutor(max_workers=4) as pool:
+    futures = [pool.submit(run_fixture, *case) for case in cases]
+    try:
+        for future in as_completed(futures):
+            future.result()
+    except BaseException:
+        for future in futures:
+            future.cancel()
+        raise

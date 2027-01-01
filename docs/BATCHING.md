@@ -103,7 +103,7 @@ cmake -S . -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
 cmake --build "$BUILD" --parallel 4 --target unbiased-strata engine_test
 "$BUILD/bin/engine_test" "$PWD/frontend/tests/fake-engine.py"
-timeout 30 python3 frontend/tests/batch_http.py "$BUILD/bin/unbiased-strata" \
+timeout 30 python3 -u frontend/tests/batch_http.py "$BUILD/bin/unbiased-strata" \
   "$GGML_DIR/models/ggml-vocab-qwen35.gguf"
 ```
 

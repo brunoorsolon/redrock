@@ -26,7 +26,7 @@ python3 "$root/tests/qwen4_grid_rewind.py" --test "$build/bin/qwen4_conversation
 for test in literals_test picture_cache_test hy4_sampling_test; do
   "$build/bin/$test"
 done
-timeout 30 python3 "$root/frontend/tests/batch_http.py" "$build/bin/unbiased-strata" \
+timeout 30 python3 -u "$root/frontend/tests/batch_http.py" "$build/bin/unbiased-strata" \
   "$build/adapter-source/llama.cpp/models/ggml-vocab-qwen35.gguf"
 timeout 180 bash "$root/frontend/tests/e2e.sh" "$build/bin/unbiased-strata"
 timeout 30 python3 "$root/frontend/tests/dsv41_contract.py" "$build/bin/unbiased-strata"
