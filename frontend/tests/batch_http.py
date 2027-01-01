@@ -463,7 +463,7 @@ def batch_server(root, name, replay, *, startup=STARTUP, fast=False, **env):
 def check_sampling_contract(root, protocol):
     replay = ">BGEN 0 2 9707\n" + admission(0, 9707, continues=True, protocol=protocol)
     if protocol == QWEN4:
-        replay += (">BGEN 1 1 logit_bias=11:-100,1879:2.5 11\n" +
+        replay += (">BGEN 1 1 logit_bias=11:-100,1879:2.5,9707:-125 11\n" +
                    admission(1, 1879, finish="length", protocol=protocol))
     replay += "@release-peer\nBT 0 9707\nBDONE 0 2 length 1\n"
     with batch_server(root, "sampling", replay, startup=STARTUP.replace(POLY, protocol)) as (port, _):
@@ -473,7 +473,7 @@ def check_sampling_contract(root, protocol):
             with completion(port, [11], 1, stream=True, ignore_eos=True) as refused:
                 assert refused.status == 501, (refused.status, refused.read())
                 assert "ignore_eos" in json.load(refused)["error"]["message"]
-            bias = {"11": False, "1879": 2.5}
+            bias = {"11": False, "1879": 2.5, "9707": -125}
             if protocol == QWEN4:
                 with completion(port, [11], 1, logit_bias={"11": 1e100}) as invalid:
                     assert invalid.status == 400, (invalid.status, invalid.read())

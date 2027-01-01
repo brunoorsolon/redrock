@@ -661,7 +661,7 @@ struct strata_context_impl {
             }
             for (auto & bias : sampling.logit_bias) {
                 // The HTTP schema represents a token ban as -inf; Qwen4's wire uses -100.
-                if (bias.bias <= -100.0f) bias.bias = -100.0f;
+                if (std::isinf(bias.bias) && bias.bias < 0.0f) bias.bias = -100.0f;
                 if (!std::isfinite(bias.bias)) {
                     send_error(t, "logit_bias must be finite or a token ban", ERROR_TYPE_INVALID_REQUEST);
                     slot.release();
