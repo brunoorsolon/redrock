@@ -122,7 +122,7 @@ def check_overlap(root, expected_single):
         ">BGEN 1 3 1879\nRESUME 0\nBT 0 9707\n" + admission(1, 1879, continues=True).removeprefix("RESUME 0\n") +
         "BT 1 1879\n@finish-first\nBDONE 0 2 stop 1\n" +
         ">BGEN 0 1 11\nERR BGEN: no such free slot (--batch 2) or a bad max_new\n" +
-        ">BGEN 0 1 11\n" + admission(0, 11) + "BDONE 1 2 stop 1\n"
+        ">BGEN 0 1 11\n" + admission(0, 11) + "BT 1 1879\nBDONE 1 3 length 1\n"
     )
     log = root / "batch.log"
     with server(log, ["--test-http-batch", "--verbose"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
@@ -165,25 +165,30 @@ def check_overlap(root, expected_single):
                     time.sleep(0.01)
                 assert one(port, [11], 1) == ","
                 end_b = list(stream_b)
-                assert end_b[-1]["usage"]["completion_tokens"] == 2, end_b
+                assert list(texts(end_b)) == [" world"], end_b
+                assert_finished(end_b, "length", 3, 1, 0)
     print("batch: interleaved continued output, reduced capacity, bounded 503s, refusal, and slot reuse")
 
 
-def check_stops(root):
+def check_stops(root, stream_a):
     replay = (">BGEN 0 4 9707\n" + admission(0, 9707, continues=True) +
               ">BGEN 1 2 1879\nRESUME 0\nBT 0 1879\n" +
               admission(1, 11, continues=True).removeprefix("RESUME 0\n") +
               "BT 0 11\nBT 1 1879\nBT 0 9707\nBDONE 1 2 length 1\nBDONE 0 4 length 1\n")
-    with server(root / "stops.log", ["--test-http-batch"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
-                FAKE_BATCH_REPLAY=replay) as (port, _):
-        with completion(port, [9707], 4, stream=True, stop=[" world,"]) as a:
-            stream_a = events(a)
-            assert next(texts(stream_a)) == "Hello"
+    log = root / f"stops-{stream_a}.log"
+    with server(log, ["--test-http-batch", "--verbose"], FAKE_STARTUP=STARTUP,
+                FAKE_BATCH_ARG="3", FAKE_BATCH_REPLAY=replay) as (port, _):
+        with post_completion(port, [9707], 4, stream=stream_a, stop=[" world,"]) as ca:
+            wait_for_log(log, "BGEN slot=0")
             with completion(port, [1879], 2, stream=True, stop=[" world!"]) as b:
-                for stream, suffix, reason, n in [(stream_a, "", "stop", 4), (events(b), ", world", "length", 2)]:
-                    chunks = list(stream)
-                    assert "".join(texts(chunks)) == suffix, chunks
-                    assert_finished(chunks, reason, n, 1, 0)
+                bc = list(events(b))
+                assert "".join(texts(bc)) == ", world", bc
+                assert_finished(bc, "length", 2, 1, 0)
+            a = ca.getresponse()
+            assert a.status == 200, (a.status, a.read())
+            ac = list(events(a)) if stream_a else [json.load(a)]
+            assert "".join(texts(ac)) == "Hello", ac
+            assert_finished(ac, "stop", 4, 1, 0)
     print("batch: split stop is hidden, unmatched stop prefix is flushed at length, and drained tokens count once")
 
 
@@ -222,6 +227,15 @@ def assert_chat(parts, owner):
     arguments = "".join(c["function"].get("arguments") or "" for c in calls)
     assert json.loads(arguments) == {"value": f"result_{owner}"}, calls
     return ids[0]
+
+
+def through_tool_call(stream):
+    chunks = []
+    for chunk in stream:
+        chunks.append(chunk)
+        if any(c["delta"].get("tool_calls") for c in chunk["choices"]):
+            return chunks
+    raise AssertionError("no streamed tool fragment before terminal gate")
 
 
 def check_chat(root):
@@ -273,8 +287,9 @@ def check_chat(root):
             + admission(1, bt[0], continues=True, prompt=len(bp), cached=3).removeprefix("RESUME 3\n")
             + "".join(f"BT {slot} {token}\n" for pair in zip_longest(at[2:], bt[1:])
                       for slot, token in enumerate(pair) if token is not None)
-            + f"@{gate}\nBDONE 0 {len(at)} stop 1\nBDONE 1 {len(bt)} stop 1\n"
+            + f"@{gate}\nBDONE 0 {len(at)} stop 1\n"
             + f">BGEN 0 1 {wire(fp)}\n" + admission(0, answer[0], prompt=len(fp), cached=5, finish="length")
+            + f"BDONE 1 {len(bt)} stop 1\n"
         )
         with server(root / f"chat-{stream_b}.log", ["--test-http-batch", *args], FAKE_STARTUP=CHAT_STARTUP,
                     FAKE_BATCH_ARG="3", FAKE_BATCH_REPLAY=replay, FAKE_BATCH_GATE_DIR=str(root)) as (port, _):
@@ -283,12 +298,28 @@ def check_chat(root):
             with post(port, path, {**a, "max_tokens": len(at) + 1, "stream": True}, AUTH) as ca:
                 ar = ca.getresponse()
                 with post(port, path, {**b, "max_tokens": len(bt) + 2, "stream": stream_b}, AUTH) as cb:
+                    a_events = events(ar)
+                    ac = through_tool_call(a_events)
                     if stream_b:
-                        br = cb.getresponse()
+                        b_events = events(cb.getresponse())
+                        bc = through_tool_call(b_events)
                     (root / gate).touch()
-                    ac = list(events(ar))
+                    ac += list(a_events)
+                    until = deadline()
+                    while True:
+                        with post(port, path, follow, AUTH) as next_turn:
+                            res = next_turn.getresponse()
+                            if res.status == 200:
+                                result = json.load(res)
+                                break
+                            assert res.status == 503 and time.monotonic() < until, (res.status, res.read())
+                        time.sleep(0.01)
+                    assert_finished([result], "length", 1, len(fp), 5)
+                    message = result["choices"][0]["message"]
+                    assert message["reasoning_content"] == "Confirmed", message
+                    assert not message.get("content") and not message.get("tool_calls"), message
                     if stream_b:
-                        bc = list(events(br))
+                        bc += list(b_events)
                     else:
                         br = cb.getresponse()
                         assert br.status == 200, (br.status, br.read())
@@ -300,9 +331,6 @@ def check_chat(root):
                     bid = assert_chat([choice["delta" if stream_b else "message"] for c in bc
                                        for choice in c["choices"]], "beta")
                     assert aid != bid
-            result = json_post(port, path, follow)
-            assert_finished([result], "length", 1, len(fp), 5)
-            assert result["choices"][0]["message"]["reasoning_content"] == "Confirmed"
     print("batch: authenticated chat streams/ordinary replies isolate sampling, reasoning, text, tool fragments, "
           "cache flags/counters and a tool-result continuation")
 
@@ -355,7 +383,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert failed.returncode == 1 and b"engine admitted 1 of 3 requested slots" in failed.stderr, failed.stderr
     check_serial_contention(root)
     check_overlap(root, single)
-    check_stops(root)
+    check_stops(root, True)
+    check_stops(root, False)
     check_chat(root)
     check_transport_loss(root)
     with server(root / "fresh.log", ["--test-http-batch"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
