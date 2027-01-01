@@ -690,14 +690,14 @@ def check_serial_defaults(root):
     for args in ([], ["--parallel", "1"]):
         log = root / "serial.log"
         args_file = root / "serial.args"
-        replay = (">GEN 55 9707\nRESUME 0\nT 9707\nT 1879\nDONE 2 1 1 1 stop 1 2 0\n"
-                  ">GEN 1 9707\nRESUME 1\nT 9707\nDONE 1 1 1 1 length 0 0 1\n"
-                  ">GEN 1 logit_bias=11:2.5 9707\nT 9707\nDONE 1 1 1 1 length\n")
+        replay = (">GEN 55 logit_bias=11:2.5 9707\nRESUME 0\nT 9707\nT 1879\nDONE 2 1 1 1 stop 1 2 0\n"
+                  ">GEN 1 9707\nRESUME 1\nT 9707\nDONE 1 1 1 1 length 0 0 1\n")
         with server(log, [*args, "--", *DRAFT_ARGS], FAKE_BATCH_ARG="", FAKE_STARTUP=STARTUP,
                     FAKE_BATCH_REPLAY=replay, FAKE_ARGS_FILE=str(args_file), LLAMA_ARG_N_PARALLEL="8") as (port, _):
             assert args_file.read_text().splitlines() == ["--serve", *DRAFT_ARGS]
             assert_capacity(port, 1, 1, 64)
-            first = json_post(port, "/completion", {"prompt": [9707], "n_predict": 1000, "temperature": 0})
+            first = json_post(port, "/completion", {"prompt": [9707], "n_predict": 1000, "temperature": 0,
+                                                     "logit_bias": {"11": 2.5}})
             assert first["content"] == "Hello world" and first["tokens_predicted"] == 2, first
             timings = first["timings"]
             assert (timings["draft_n"], timings["draft_n_accepted"], timings["cache_n"]) == (2, 1, 0), timings
@@ -707,7 +707,6 @@ def check_serial_defaults(root):
                 parts = native_events(res)
                 assert [(part["stop"], part["id_slot"]) for part in parts] == [(False, -1), (True, 0)]
                 assert parts[-1]["timings"]["cache_n"] == 1, parts
-            assert one(port, [9707], 1, logit_bias={"11": 2.5}) == "Hello"
     print("serial: default and explicit one retain GEN, draft options/counters, prompt reuse and bias forwarding")
 
 
