@@ -37,12 +37,15 @@
 #include <filesystem>
 #include <mutex>
 #include <set>
+#include <semaphore>
 #include <chrono>
 #include <thread>
 #include <unistd.h>
 
 using strata_frontend::Engine;
 using strata_frontend::EngineLine;
+using strata_frontend::BatchEvent;
+using strata_frontend::BatchOwner;
 
 namespace {
 
@@ -208,11 +211,11 @@ constexpr int ENGINE_POLL_MS = 20;
 // REGINA-112: every request without max_tokens got a 500 until the front end counted it)
 constexpr int ENGINE_CONTEXT_RESERVE = 8;
 
-// mirrors server_slot in server-context.cpp, for the one slot the engine is
+// mirrors server_slot in server-context.cpp
 struct Slot {
     std::unique_ptr<server_task> task;
 
-    bool started    = false; // GEN written
+    std::optional<BatchOwner> batch_owner;
     bool cancelled  = false; // the client went away: STOP sent, output is drained, no final result
     bool stop_sent  = false; // STOP sent for our own reason (stop string, limit); the final result is still sent
 
@@ -270,8 +273,15 @@ struct Slot {
     }
 };
 
+using BatchPermits = std::counting_semaphore<8>;
+struct ReturnBatchPermit {
+    void operator()(BatchPermits * permits) const { permits->release(); }
+};
+
 // mirrors server_res_generator in server-context.cpp
 struct res_generator : server_res_spipe {
+    // Return the permit after the reader removes its pending work, including on disconnect.
+    std::unique_ptr<BatchPermits, ReturnBatchPermit> batch_permit;
     server_response_reader rd;
     res_generator(server_queue & queue_tasks, server_response & queue_results)
             : rd(queue_tasks, queue_results, /* polling_interval_seconds */ 1) {}
@@ -379,7 +389,11 @@ struct strata_context_impl {
     std::atomic<bool>        stopping{false};
     std::atomic<bool>        engine_dead{false};
 
-    Slot slot;
+    Slot serial_slot;
+    std::vector<Slot> batch_slots;
+    BatchPermits batch_permits{0};
+    std::optional<BatchOwner> admitting_owner;
+    std::atomic<int> active_slots{0};
 
     const char * engine_name() const {
         if (engine_is_hy41) return "strata-hy41-gguf";
@@ -415,16 +429,33 @@ struct strata_context_impl {
         (void) is_yielding; // never yields: the engine is not driven from this process
         switch (task.type) {
             case SERVER_TASK_TYPE_COMPLETION:
-                if (slot.active()) {
+                if (!batch_slots.empty()) {
+                    if (engine_dead) {
+                        send_error(task, "the batch transport is unavailable", ERROR_TYPE_UNAVAILABLE);
+                    } else if (const int index = free_batch_slot(); index >= 0) {
+                        launch(batch_slots[index], std::move(task), index);
+                    } else if (queue_tasks.queue_tasks_deferred_size() < batch_slots.size()) {
+                        queue_tasks.defer(std::move(task));
+                    } else {
+                        send_error(task, "batch admission is full", ERROR_TYPE_UNAVAILABLE);
+                    }
+                } else if (serial_slot.active()) {
                     queue_tasks.defer(std::move(task));
-                    return true;
+                } else {
+                    launch(serial_slot, std::move(task));
                 }
-                launch(std::move(task));
                 return true;
 
             case SERVER_TASK_TYPE_CANCEL:
-                if (slot.active() && slot.task->id == task.id_target) {
-                    cancel_current();
+                if (serial_slot.active() && serial_slot.task->id == task.id_target) {
+                    cancel_current(serial_slot);
+                }
+                for (auto & slot : batch_slots) {
+                    if (slot.active() && slot.task->id == task.id_target) {
+                        // #180 owns native per-request stops. Drain this owner to its terminal record.
+                        slot.cancelled = true;
+                        break;
+                    }
                 }
                 return true;
 
@@ -434,7 +465,7 @@ struct strata_context_impl {
             case SERVER_TASK_TYPE_METRICS: {
                 auto res = std::make_unique<server_task_result_metrics>();
                 res->id = task.id;
-                res->n_processing_slots = slot.active() ? 1 : 0;
+                res->n_processing_slots = active_slots.load();
                 res->n_tasks_deferred   = (int) queue_tasks.queue_tasks_deferred_size();
                 res->metrics            = metrics;
                 queue_results.send(std::move(res));
@@ -447,37 +478,76 @@ struct strata_context_impl {
         }
     }
 
-    // mirrors update_slots in server-context.cpp: called by the queue after each round of tasks
-    void update_slots() {
-        if (!slot.active()) {
+    int free_batch_slot() const {
+        if (admitting_owner || !engine.batch_capacity()) return -1;
+        for (size_t i = 0; i < batch_slots.size(); ++i) {
+            if (!batch_slots[i].active()) return static_cast<int>(i);
+        }
+        return -1;
+    }
+
+    void fail_batch(const std::string & message) {
+        for (auto & slot : batch_slots) {
+            if (slot.active()) {
+                if (!slot.cancelled) send_error(*slot.task, message, ERROR_TYPE_UNAVAILABLE);
+                slot.release();
+            }
+        }
+        active_slots = 0;
+        engine_dead = true; // the existing process supervisor retires the child
+    }
+
+    void handle_batch_event(const BatchEvent & event) {
+        if (event.kind == BatchEvent::lost_sync) {
+            fail_batch(event.line.message);
             return;
         }
-        // keep the loop coming back while a request runs
-        {
+        const auto & owner = *event.owner;
+        auto & slot = batch_slots.at(owner.slot);
+        if (slot.batch_owner != owner) {
+            fail_batch("batch event did not match its HTTP request");
+            return;
+        }
+        // A terminal event for one slot can arrive while a different slot is admitting.
+        if (event.kind == BatchEvent::admitted || event.kind == BatchEvent::rejected ||
+            (event.kind == BatchEvent::done && slot.batch_owner == admitting_owner)) {
+            admitting_owner.reset();
+        }
+        if (event.kind != BatchEvent::admitted) handle_line(slot, event.line);
+    }
+
+    // mirrors update_slots in server-context.cpp: called by the queue after each round of tasks
+    void update_slots() {
+        const int64_t until = Engine::now_ms() + ENGINE_POLL_MS;
+        if (!batch_slots.empty()) {
+            while (active_slots && !engine_dead) {
+                // Offer one newly available admission to the oldest deferred task before reading more decode.
+                if (free_batch_slot() >= 0 && queue_tasks.queue_tasks_deferred_size() != 0) break;
+                const int left = (int) (until - Engine::now_ms());
+                auto event = engine.next_batch_event(std::max(left, 0));
+                if (!event) break;
+                handle_batch_event(*event);
+                if (left <= 0) break;
+            }
+            if (engine_dead || free_batch_slot() >= 0) queue_tasks.pop_deferred_task(-1);
+        } else {
+            EngineLine line;
+            while (serial_slot.active()) {
+                const int left = (int) (until - Engine::now_ms());
+                if (!engine.next_line(line, std::max(left, 0))) break;
+                handle_line(serial_slot, line);
+                if (left <= 0) break;
+            }
+        }
+        if (active_slots) {
             server_task task(SERVER_TASK_TYPE_NEXT_RESPONSE);
             task.id = queue_tasks.get_new_id();
             queue_tasks.post(std::move(task));
         }
-
-        // read what the engine has, for a bounded time, so a cancel posted meanwhile is seen within ENGINE_POLL_MS
-        const int64_t until = Engine::now_ms() + ENGINE_POLL_MS;
-        EngineLine line;
-        while (slot.active()) {
-            const int left = (int) (until - Engine::now_ms());
-            if (!engine.next_line(line, std::max(left, 0))) {
-                break; // nothing more right now
-            }
-            handle_line(line);
-            if (left <= 0) {
-                break;
-            }
-        }
     }
 
-    // ---- one request --------------------------------------------------------------------------------------------
-
     // mirrors launch_slot_with_task
-    void launch(server_task && task) {
+    void launch(Slot & slot, server_task && task, int batch_index = -1) {
         slot.release();
         slot.task = std::make_unique<server_task>(std::move(task));
         const server_task & t = *slot.task;
@@ -496,6 +566,11 @@ struct strata_context_impl {
         }
         std::vector<int32_t> ids;
         if (t.tokens.has_mtmd) {
+            if (batch_index >= 0) {
+                send_error(t, "batch fixture supports only text", ERROR_TYPE_NOT_SUPPORTED);
+                slot.release();
+                return;
+            }
             std::string ierr;
             if (!encode_pictures(t, ids, ierr)) {
                 send_error(t, ierr, ERROR_TYPE_SERVER);
@@ -529,28 +604,42 @@ struct strata_context_impl {
                     t.id, t.params.sampling.grammar.grammar.size());
         }
 
-        const std::string header = gen_header(t, slot.n_predict, slot.images_path, slot.image_keys);
-        if (!engine.send_request(header, ids)) {
+        const auto options = generation_options(t, slot.images_path, slot.image_keys);
+        const std::string header = (slot.images_path.empty() ? "GEN " : "GENI ") + std::to_string(slot.n_predict) + options;
+        if (batch_index >= 0) {
+            slot.batch_owner = engine.send_batch_request(t.id, batch_index, slot.n_predict,
+                options.empty() ? options : options.substr(1), ids);
+            if (!slot.batch_owner) {
+                send_error(t, "batch admission could not be submitted", ERROR_TYPE_UNAVAILABLE);
+                slot.release();
+                return;
+            }
+            admitting_owner = slot.batch_owner;
+        } else if (!engine.send_request(header, ids)) {
             send_error(t, "the engine is not running", ERROR_TYPE_UNAVAILABLE);
             slot.release();
             return;
         }
-        slot.started = true;
+        ++active_slots;
         slot.stats.update_prompt_start();
-        SRV_INF("task %d: %s prompt=%d n_predict=%d\n", t.id, header.c_str(), n_prompt, slot.n_predict);
+        if (batch_index >= 0) {
+            SRV_INF("task %d: BGEN slot=%d prompt=%d n_predict=%d\n", t.id, batch_index, n_prompt, slot.n_predict);
+        } else {
+            SRV_INF("task %d: %s prompt=%d n_predict=%d\n", t.id, header.c_str(), n_prompt, slot.n_predict);
+        }
 
         if (t.params.stream) {
             // the HTTP side sends the 200 and the stream headers on this, before the first token
-            send_partial_response(completion_token_output{}, /* is_progress */ false, /* is_begin */ true);
+            send_partial_response(slot, completion_token_output{}, /* is_progress */ false, /* is_begin */ true);
         }
     }
 
     // `GEN <max_new> key=value...` from the request's sampling parameters. Absent keys mean greedy to the engine
     // (generate.cpp: "Absent = greedy"), so temperature <= 0 sends none of them.
-    std::string gen_header(const server_task & t, int32_t max_new, const std::string & images_path = std::string(),
-                           const std::vector<uint64_t> & image_keys = {}) const {
+    std::string generation_options(const server_task & t, const std::string & images_path,
+                                   const std::vector<uint64_t> & image_keys) const {
         const auto & s = t.params.sampling;
-        std::string h = (images_path.empty() ? "GEN " : "GENI ") + std::to_string(max_new);
+        std::string h;
         char b[128];
         if (s.temp > 0.0f) {
             std::snprintf(b, sizeof b, " temperature=%g", (double) s.temp); h += b;
@@ -730,7 +819,7 @@ struct strata_context_impl {
             err = "cannot create the pictures file";
             return nullptr;
         }
-        slot.images_path = name;
+        serial_slot.images_path = name;
         std::FILE * f = ::fdopen(fd, "wb");
         if (f == nullptr) {
             ::close(fd);
@@ -739,11 +828,11 @@ struct strata_context_impl {
         return f;
     }
 
-    // the ids with every picture's rows written to `f` and image_pad in their place; slot.image_keys for the GENI line
+    // the ids with every picture's rows written to `f` and image_pad in their place; serial_slot.image_keys for the GENI line
     bool fill_pictures(const server_task & t, std::FILE * f, std::vector<int32_t> & ids, std::string & err) {
         const size_t n = t.tokens.size();
         ids.reserve(n);
-        slot.image_keys.clear();
+        serial_slot.image_keys.clear();
         for (size_t i = 0; i < n;) {
             if (t.tokens[i] != LLAMA_TOKEN_NULL) {
                 ids.push_back(t.tokens[i]);
@@ -755,7 +844,7 @@ struct strata_context_impl {
                 err = "only pictures are supported, not audio or video";
                 return false;
             }
-            const auto rows = picture_rows(ch, t.id, (int) slot.image_keys.size() + 1, err);
+            const auto rows = picture_rows(ch, t.id, (int) serial_slot.image_keys.size() + 1, err);
             if (rows == nullptr) {
                 return false;
             }
@@ -764,7 +853,7 @@ struct strata_context_impl {
                 return false;
             }
             ids.insert(ids.end(), (size_t) rows->n_tok, image_pad_id);
-            slot.image_keys.push_back(strata_frontend::PictureCache::engine_key(chunk_id(ch)));
+            serial_slot.image_keys.push_back(strata_frontend::PictureCache::engine_key(chunk_id(ch)));
             i += (size_t) rows->n_tok;
         }
         return true;
@@ -851,23 +940,24 @@ struct strata_context_impl {
         return std::fwrite(r.embd.data(), sizeof(float), r.embd.size(), f) == r.embd.size();
     }
 
-    void cancel_current() {
+    void cancel_current(Slot & slot) {
         if (!slot.active() || slot.cancelled) {
             return;
         }
         SRV_INF("task %d: cancelled by the client, stopping the engine's request\n", slot.task->id);
         slot.cancelled = true;
         if (!engine.stop()) {
-            // the engine is gone; the supervisor will report it
+            // Preserve serial shutdown behavior; the supervisor will report the failed write.
             slot.release();
+            --active_slots;
         }
     }
 
-    void handle_line(const EngineLine & line) {
+    void handle_line(Slot & slot, const EngineLine & line) {
         switch (line.kind) {
             case EngineLine::TOKEN:
                 if (!slot.cancelled && slot.has_next_token) {
-                    on_token(line.token);
+                    on_token(slot, line.token);
                 }
                 break;
 
@@ -877,12 +967,12 @@ struct strata_context_impl {
 
             case EngineLine::PP:
                 if (!slot.cancelled && slot.task->params.stream && slot.task->params.return_progress) {
-                    send_partial_response(completion_token_output{}, /* is_progress */ true, false, line.pp_done);
+                    send_partial_response(slot, completion_token_output{}, /* is_progress */ true, false, line.pp_done);
                 }
                 break;
 
             case EngineLine::DONE:
-                on_done(line);
+                on_done(slot, line);
                 break;
 
             case EngineLine::ERR:
@@ -890,7 +980,7 @@ struct strata_context_impl {
                 if (!slot.cancelled) {
                     send_error(*slot.task, "engine: " + line.message, ERROR_TYPE_SERVER);
                 }
-                finish_slot();
+                finish_slot(slot);
                 break;
 
             case EngineLine::EOF_:
@@ -898,7 +988,7 @@ struct strata_context_impl {
                 if (!slot.cancelled) {
                     send_error(*slot.task, "the engine exited during the request", ERROR_TYPE_UNAVAILABLE);
                 }
-                finish_slot();
+                finish_slot(slot);
                 engine_dead = true;
                 queue_tasks.terminate();
                 break;
@@ -914,13 +1004,13 @@ struct strata_context_impl {
         }
     }
 
-    bool accept_special_token(llama_token token) const {
+    bool accept_special_token(Slot & slot, llama_token token) const {
         return params.special ||
             slot.task->params.sampling.preserved_tokens.find(token) != slot.task->params.sampling.preserved_tokens.end();
     }
 
     // mirrors post_decode + process_token in server-context.cpp
-    void on_token(llama_token tok) {
+    void on_token(Slot & slot, llama_token tok) {
         if (slot.stats.n_gen == 0) {
             slot.stats.update_prompt_last();
         }
@@ -930,7 +1020,7 @@ struct strata_context_impl {
         completion_token_output result;
         result.tok          = tok;
         result.prob         = 1.0f;
-        result.text_to_send = common_token_to_piece(vocab, tok, accept_special_token(tok));
+        result.text_to_send = common_token_to_piece(vocab, tok, accept_special_token(slot, tok));
 
         const std::string token_str = result.text_to_send;
         slot.generated_text += token_str;
@@ -966,7 +1056,7 @@ struct strata_context_impl {
             result.text_to_send.clear();
         }
         if (slot.task->params.stream && (!incomplete || slot.task->params.return_tokens)) {
-            send_partial_response(result, false, false);
+            send_partial_response(slot, result, false, false);
         }
 
         if (slot.stats.n_gen > 0 && slot.has_next_token && !slot.has_budget()) {
@@ -984,11 +1074,11 @@ struct strata_context_impl {
         // a stop the engine does not know about (stop string, our limit): tell it, keep draining to its DONE
         if (!slot.has_next_token && slot.stop != STOP_TYPE_EOS && !slot.stop_sent) {
             slot.stop_sent = true;
-            engine.stop();
+            if (!slot.batch_owner) engine.stop();
         }
     }
 
-    void on_done(const EngineLine & d) {
+    void on_done(Slot & slot, const EngineLine & d) {
         if (!slot.active()) {
             return;
         }
@@ -1003,7 +1093,7 @@ struct strata_context_impl {
             if (!slot.cancelled) {
                 send_error(t, "engine response prompt size mismatch", ERROR_TYPE_SERVER);
             }
-            finish_slot();
+            finish_slot(slot);
             return;
         }
 
@@ -1019,12 +1109,12 @@ struct strata_context_impl {
         }
 
         if (slot.cancelled) {
-            finish_slot();
+            finish_slot(slot);
             return;
         }
         if (d.finish == "nonfinite") {
             send_error(t, "the engine produced non-finite logits", ERROR_TYPE_SERVER);
-            finish_slot();
+            finish_slot(slot);
             return;
         }
         if (slot.stop == STOP_TYPE_NONE) {
@@ -1035,17 +1125,19 @@ struct strata_context_impl {
                 slot.stop = STOP_TYPE_EOS;
             }
         }
-        send_final_response();
-        finish_slot();
+        send_final_response(slot);
+        finish_slot(slot);
     }
 
-    void finish_slot() {
+    void finish_slot(Slot & slot) {
+        const bool batched = slot.batch_owner.has_value();
         slot.release();
-        queue_tasks.pop_deferred_task(-1);
+        --active_slots;
+        if (!batched) queue_tasks.pop_deferred_task(-1);
     }
 
     // mirrors send_partial_response in server-context.cpp
-    void send_partial_response(const completion_token_output & tkn, bool is_progress, bool is_begin, long long pp_done = 0) {
+    void send_partial_response(Slot & slot, const completion_token_output & tkn, bool is_progress, bool is_begin, long long pp_done = 0) {
         auto res = std::make_unique<server_task_result_cmpl_partial>();
         const server_task & t = *slot.task;
 
@@ -1083,7 +1175,7 @@ struct strata_context_impl {
     }
 
     // mirrors send_final_response in server-context.cpp
-    void send_final_response() {
+    void send_final_response(Slot & slot) {
         auto res = std::make_unique<server_task_result_cmpl_final>();
         server_task & t = *slot.task;
 
@@ -1273,7 +1365,8 @@ struct strata_context_impl {
     // (n_cmpl > 1, prompt logging, message spans for checkpoints). `plain`: the prompt's byte spans that are text
     // (a control token's text inside a message, literals.hpp). `prefix`: a continued message the results repeat
     // marked, which gets its literals back in them
-    std::unique_ptr<res_generator> handle_completions(const server_http_req & req, const json & data,
+    std::unique_ptr<res_generator> handle_completions(std::unique_ptr<res_generator> res,
+                                                      const server_http_req & req, const json & data,
                                                       const std::vector<raw_buffer> & files, task_response_type res_type,
                                                       const std::vector<std::pair<size_t, size_t>> & plain = {},
                                                       std::shared_ptr<continued_prefix> prefix = nullptr) {
@@ -1282,7 +1375,6 @@ struct strata_context_impl {
             if (prefix) prefix->restore(literals, j);
             return j;
         };
-        auto res = create_response();
         auto completion_id = gen_chatcmplid();
         auto & rd = res->rd;
 
@@ -1308,6 +1400,10 @@ struct strata_context_impl {
             server_task task = server_task(SERVER_TASK_TYPE_COMPLETION);
             task.id     = rd.get_new_id();
             task.tokens = std::move(inputs[0]);
+            if (!batch_slots.empty() && task.n_tokens() >= n_ctx - ENGINE_CONTEXT_RESERVE) {
+                res->error(format_error_response("the request exceeds the batch context per sequence", ERROR_TYPE_EXCEED_CONTEXT_SIZE));
+                return res;
+            }
             task.params = server_schema::eval_llama_cmpl_schema(vocab, params, logit_bias_eog, data);
             if ((engine_is_hy4 || engine_is_hy41) && (!task.params.sampling.logit_bias.empty() || data.value("ignore_eos", false))) {
                 throw std::invalid_argument("Hy4 does not implement logit_bias or ignore_eos");
@@ -1758,6 +1854,8 @@ bool strata_context::load(common_params & params, std::string & err) {
         return false;
     }
     if (const auto batch = I.engine.batch_capacity()) {
+        I.batch_slots.resize(batch->effective_slots);
+        I.batch_permits.release(batch->effective_slots);
         LOG_INF("engine batch capacity: %d requested, %d admitted; %lld context per sequence\n",
                 batch->requested_slots, batch->effective_slots, batch->context_per_sequence);
     }
@@ -1835,7 +1933,7 @@ void strata_context::init_routes(server_http_context & http) {
         }
         // llama.cpp's shape ("status") plus the fields upstream PolyStrata clients (tools/strata_bench.py,
         // its is_strata / wait_ready) look for: "service" and "loaded". The engine only serves once loaded.
-        res->ok({{"status", "ok"}, {"busy", I->slot.active()},
+        res->ok({{"status", "ok"}, {"busy", I->active_slots.load() != 0},
                  {"service", "strata"}, {"loaded", true},
                  {"model", I->model_name}, {"max_context", I->n_ctx}});
         return res;
@@ -1960,26 +2058,45 @@ void strata_context::init_routes(server_http_context & http) {
         return data;
     };
 
-    auto post_chat_completions = [I, parse_chat](const server_http_req & req) {
+    // Bound accepted request bodies and hold capacity until the reader drains the response, not just until BDONE.
+    auto with_completion_capacity = [I](auto handler) {
+        return [I, handler](const server_http_req & req) -> std::unique_ptr<res_generator> {
+            auto res = I->create_response();
+            if (!I->batch_slots.empty()) {
+                if (req.body.size() > 1024 * 1024) {
+                    res->error(format_error_response("batch fixture request exceeds 1 MiB", ERROR_TYPE_INVALID_REQUEST));
+                    return res;
+                }
+                if (!I->batch_permits.try_acquire()) {
+                    res->error(format_error_response("batch admission is full", ERROR_TYPE_UNAVAILABLE));
+                    return res;
+                }
+                res->batch_permit.reset(&I->batch_permits);
+            }
+            return handler(std::move(res), req);
+        };
+    };
+
+    auto post_chat_completions = with_completion_capacity([I, parse_chat](auto res, const server_http_req & req) {
         std::vector<raw_buffer> files;
         std::vector<std::pair<size_t, size_t>> plain;
         json body = json::parse(req.body);
         std::shared_ptr<continued_prefix> prefix;
         json body_parsed = parse_chat(body, files, plain, prefix);
-        return I->handle_completions(req, body_parsed, files, TASK_RESPONSE_TYPE_OAI_CHAT, plain, prefix);
-    };
+        return I->handle_completions(std::move(res), req, body_parsed, files, TASK_RESPONSE_TYPE_OAI_CHAT, plain, prefix);
+    });
 
-    auto post_completions_oai = [I](const server_http_req & req) {
+    auto post_completions_oai = with_completion_capacity([I](auto res, const server_http_req & req) {
         std::vector<raw_buffer> files;
         const json body = json::parse(req.body);
-        return I->handle_completions(req, body, files, TASK_RESPONSE_TYPE_OAI_CMPL);
-    };
+        return I->handle_completions(std::move(res), req, body, files, TASK_RESPONSE_TYPE_OAI_CMPL);
+    });
 
-    auto post_completions = [I](const server_http_req & req) {
+    auto post_completions = with_completion_capacity([I](auto res, const server_http_req & req) {
         std::vector<raw_buffer> files;
         const json body = json::parse(req.body);
-        return I->handle_completions(req, body, files, TASK_RESPONSE_TYPE_NONE);
-    };
+        return I->handle_completions(std::move(res), req, body, files, TASK_RESPONSE_TYPE_NONE);
+    });
 
     auto post_apply_template = [I, parse_chat](const server_http_req & req) {
         auto res = I->create_response();

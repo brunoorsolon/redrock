@@ -22,6 +22,7 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_ENGINE_KIND  advertise this engine_kind in INFO (the default omits it)
   FAKE_STARTUP    exact startup records instead of the usual INFO and READY; exits if not newline terminated
   FAKE_BATCH_ARG assert the final two argv entries are --batch and this value (empty: no batch option)
+  FAKE_BATCH_GATE_DIR  if set, replay lines @name wait for this directory/name before continuing
   FAKE_BATCH_REPLAY pairs of >exact input line and raw replies; a partial last reply exits without a newline
   FAKE_PLAN_FILE  if set, read one JSON {mode, tokens} plan per GEN (mixed_turns.py)
   FAKE_WIRE_FILE  if set, append timestamped protocol lines as JSONL
@@ -78,8 +79,20 @@ if (replay := env("FAKE_BATCH_REPLAY")) is not None:
         if seen == "QUIT\n":
             sys.exit(0)
         assert seen == command + "\n", (command, seen)
-        out.write(response)
-        out.flush()
+        if (gate_dir := env("FAKE_BATCH_GATE_DIR")) is not None:
+            for record in response.splitlines(keepends=True):
+                if record.startswith("@"):
+                    gate = os.path.join(gate_dir, record[1:].strip())
+                    until = time.monotonic() + 10
+                    while not os.path.exists(gate):
+                        assert time.monotonic() < until, f"timed out waiting for {gate}"
+                        time.sleep(0.01)
+                else:
+                    out.write(record)
+                    out.flush()
+        else:
+            out.write(response)
+            out.flush()
     if replay.endswith("\n"):
         assert sys.stdin.readline() == "QUIT\n"
     sys.exit(0)

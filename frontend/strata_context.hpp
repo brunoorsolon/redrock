@@ -5,8 +5,8 @@
 // (server-queue), the task and result types with their OpenAI/Anthropic/Responses JSON (server-task), request parsing,
 // tokenization helpers and SSE formatting (server-common), the request schema (server-schema). What this file adds is
 // the part that llama.cpp does with llama_context, llama_batch and common_sampler and that the engine does inside
-// its own process: run one request at a time through `strata`/`strata-poly`, turn its `T <id>` lines into partial
-// results, and its `DONE` line into the final one.
+// its own process: run serial requests through the engine, turn token lines into partial results and terminal lines into final
+// results. A fixture-only mode exercises these HTTP queues with the retained BGEN transport.
 #pragma once
 
 #include "server-http.h"

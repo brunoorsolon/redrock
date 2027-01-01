@@ -105,6 +105,7 @@ int main(int argc, char ** argv) {
     std::vector<std::string> engine_args;
     std::vector<char *> llama_argv;
     bool mmproj_gpu = false; // the vision encoder on the card: only where the engine leaves room (a 48 GB card)
+    int requested_batch_slots = 0;
     long picture_cache = 64; // --picture-cache N: encoded pictures kept for the turns that resend them
     llama_argv.push_back(argv[0]);
     for (int i = 1; i < argc; ++i) {
@@ -115,6 +116,12 @@ int main(int argc, char ** argv) {
             }
             break;
         }
+#ifdef STRATA_HTTP_BATCH_TEST_ENGINE
+        if (a == "--test-http-batch") {
+            requested_batch_slots = 3; // fixture reports two usable slots
+            continue;
+        }
+#endif
         if (a == "--engine") {
             if (i + 1 >= argc) { usage(); return 2; }
             engine_exe = argv[++i];
@@ -168,6 +175,18 @@ int main(int argc, char ** argv) {
         std::fprintf(stderr, "unbiased-strata: -m <model> is required (the vocabulary and chat template come from it)\n");
         return 2;
     }
+#ifdef STRATA_HTTP_BATCH_TEST_ENGINE
+    if (requested_batch_slots) {
+        std::error_code ec;
+        if (params.hostname != "127.0.0.1" || !params.mmproj.path.empty() || !engine_args.empty() ||
+            !std::filesystem::equivalent(engine_exe, STRATA_HTTP_BATCH_TEST_ENGINE, ec) ||
+            !std::filesystem::equivalent(params.model.path, STRATA_HTTP_BATCH_TEST_VOCAB, ec) ||
+            std::getenv("STRATA_BATCH_MTP")) {
+            std::fprintf(stderr, "--test-http-batch requires the loopback text fixture and no engine options or STRATA_BATCH_MTP\n");
+            return 2;
+        }
+    }
+#endif
     auto model_name = params.model.get_name();
     if (params.model_alias.empty() && !model_name.empty()) {
         params.model_alias.insert(model_name);
@@ -189,7 +208,7 @@ int main(int argc, char ** argv) {
     ctx_server.init_routes(ctx_http);
 
     std::string err;
-    if (!ctx_server.start_engine(params, engine_exe, engine_args, err)) {
+    if (!ctx_server.start_engine(params, engine_exe, engine_args, err, requested_batch_slots)) {
         SRV_ERR("could not start the engine: %s\n", err.c_str());
         return 1;
     }
