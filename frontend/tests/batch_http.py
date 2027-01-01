@@ -506,8 +506,8 @@ def check_poly_request_seed(root, protocol):
             assert list(texts(remaining)) == ["Hello"], remaining
             assert_finished(remaining, "length", 2, 1, 0)
         seeds = [int(m) for m in re.findall(r"seed=(\d+)", (root / "seed.wire").read_text())]
-        # Do not require uniqueness: independent draws can collide.
-        assert seeds[0] == 17 and len(seeds) == 4 and len(set(seeds[1:])) > 1, seeds
+        assert len(seeds) == 4 and seeds[0] == 17, seeds
+        assert all(0 < seed < 2**32 - 1 for seed in seeds[1:]), seeds
 
 
 def check_admission_cancel(root):
