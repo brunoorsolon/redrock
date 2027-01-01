@@ -59,7 +59,7 @@ Real-device downstream corrections preserve unit-scale FP8 signed zeros and rest
 
 ### Internal BGEN startup negotiation (issue #176)
 
-Redrock retains the Strata, PolyStrata and Qwen4 batch loops already present in v1.3.1. The local startup markers distinguish their wire variants; the two Poly runners bound the advertised slots by the existing decode step width. The [source inventory and handshake contract](docs/BATCHING.md) cite the pinned upstream server checks and explain the distinct RID protocols, per-sequence limits and release backend coverage. No upstream or dependency pin advances, and no new hardware result is claimed.
+Redrock retains the Strata, PolyStrata and Qwen4 batch loops already present in v1.3.1. The local startup markers distinguish their wire variants; the two Poly runners bound the advertised slots by the existing decode step width. The [source inventory and handshake contract](docs/BATCHING.md) cite the pinned upstream server checks and explain the distinct RID protocols, per-sequence limits and release backend coverage. No upstream or dependency pin advances, and no new hardware result is claimed. [#182](https://github.com/brunoorsolon/redrock/issues/182) adds final [CLI and HTTP controlled-child proof](docs/BATCHING.md#reproduce-the-controlled-http-check) of these three retained wire variants; it does not import or exercise new native engine code.
 
 ### Qwen4 engine import (issue #59)
 
