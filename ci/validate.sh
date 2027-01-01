@@ -12,7 +12,7 @@ mkdir -p "$build"
 python3 "$root/tools/redrock.py" qwen4-source --out "$build/adapter-source"
 cmake -S "$root" -B "$build" -G Ninja -DSTRATA_GGML_DIR="$build/adapter-source/llama.cpp" \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$build/bin" \
-  -DSTRATA_PORTABLE=ON -DSTRATA_BUILD_TESTS=ON -DSTRATA_BUILD_CONVERSATION_TESTS=ON \
+  -DSTRATA_PORTABLE=ON -DSTRATA_BUILD_TESTS=ON -DSTRATA_BUILD_CONVERSATION_TESTS=ON -DSTRATA_HTTP_BATCH_TEST=ON \
   -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_ENABLE_HIP=OFF -DSTRATA_FRONTEND=ON \
   -DGGML_NATIVE=OFF -DGGML_CPU_KLEIDIAI=OFF -DGGML_OPENMP_FETCH=OFF \
   -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
@@ -26,6 +26,8 @@ python3 "$root/tests/qwen4_grid_rewind.py" --test "$build/bin/qwen4_conversation
 for test in literals_test picture_cache_test hy4_sampling_test; do
   "$build/bin/$test"
 done
+timeout 30 python3 "$root/frontend/tests/batch_http.py" "$build/bin/unbiased-strata" \
+  "$build/adapter-source/llama.cpp/models/ggml-vocab-qwen35.gguf"
 timeout 180 bash "$root/frontend/tests/e2e.sh" "$build/bin/unbiased-strata"
 timeout 30 python3 "$root/frontend/tests/dsv41_contract.py" "$build/bin/unbiased-strata"
 timeout 30 python3 "$root/frontend/tests/dsv41_1214_contract.py" "$build/bin/unbiased-strata"

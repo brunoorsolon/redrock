@@ -1,8 +1,8 @@
 # Native batches and HTTP requests
 
-The [HTTP adapter](../frontend/strata_context.cpp) owns one active generation. A waiting client is not a second decoding slot. Do not send a second `GEN` until the previous request terminates. Use the [serial cancellation procedure](PROTOCOL.md#cancellation-and-shutdown) before reusing the stream.
+By default the [HTTP adapter](../frontend/strata_context.cpp) owns one active generation. A waiting client is not a second decoding slot. Do not send a second `GEN` until the previous request terminates. Use the [serial cancellation procedure](PROTOCOL.md#cancellation-and-shutdown) before reusing the stream.
 
-Native batch modes do not enable concurrent HTTP generation. See [the isolation requirements](roadmap/G-concurrency.md) and the [inherited batch protocol](https://github.com/robertkarl/UnbiasedStrata/blob/9f75192287c2abf88c77da3b4b6f54ccee01db83/docs/BATCHING.md).
+Native batch modes do not enable public concurrent HTTP generation. See [the isolation requirements](roadmap/G-concurrency.md) and the [inherited batch protocol](https://github.com/robertkarl/UnbiasedStrata/blob/9f75192287c2abf88c77da3b4b6f54ccee01db83/docs/BATCHING.md).
 
 ## Retained source and release coverage
 
@@ -35,4 +35,10 @@ The adapter accepts `2 <= M <= N` and requires both context reports to agree. On
 
 An explicit admission refusal ends just that admission. An ambiguous error, malformed record, event for a slot that is not decoding, or incomplete stream invalidates the batch transport and produces a failure for each outstanding owner. Retire that child before submitting again. Ownership relies on the negotiated child obeying wire order: it emits every admission record before `BADM`, and a slot's last event is `BDONE` (or `BADM 0`). `T` has no wire identity and `BT` only has a slot number. A child emitting stale records that fit a new admission or an already-rebound decoding slot cannot be disambiguated by this protocol.
 
-The internal seam is exercised over real child pipes by [`engine_test`](../frontend/tests/engine_test.cpp). There is no public flag, HTTP batch scheduling, cancellation, model execution or hardware result in this change.
+The internal seam is exercised over real child pipes by [`engine_test`](../frontend/tests/engine_test.cpp). The transport itself exposes no public flag, HTTP scheduling or cancellation.
+
+## Controlled HTTP admission
+
+[#178](https://github.com/brunoorsolon/redrock/issues/178) uses the existing HTTP task queue with one prompt admission at a time and routes continued tokens through the bound slot owners. It checks the context per sequence and uses the child's effective slot count, not the requested count. Each accepted HTTP completion holds a permit through response teardown. Extra clients receive HTTP 503; up to one effective-slot count of already accepted tasks can be deferred in FIFO order while admission is busy or disconnected slots are draining. Accepted completion bodies are capped at 1 MiB before parsing. The HTTP library has already buffered the body at that point. This bounds admitted generation work, not the HTTP transport or device memory.
+
+Ordinary builds and launches still use the unchanged serial `GEN` path, including its lone-request caching and drafting. With `STRATA_BUILD_TESTS=ON` and the separate default-off CMake option `STRATA_HTTP_BATCH_TEST=ON`, `frontend/tests/batch_http.py` can exercise BGEN through the real loopback HTTP interface with the pinned vocabulary-only fixture and fake child. In that fixture the first request also uses BGEN; it does not switch a running `GEN` into batch or enable batch speculation. A wire failure retires the shared child. This is not a public batch setting: isolation and native request cancellation/recovery are follow-up work. There is no model, device-capacity, or performance result.

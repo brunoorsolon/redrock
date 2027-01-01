@@ -2320,6 +2320,7 @@ endif()
 # above, so llama.cpp's build reuses those targets.  Nothing here downloads: LLAMA_USE_PREBUILT_UI is off and
 # LLAMA_CURL is a no-op at this pin.
 option(STRATA_FRONTEND "Build the C++ front end (unbiased-strata); needs no CUDA, so it also builds on a laptop" ON)
+option(STRATA_HTTP_BATCH_TEST "Enable the loopback HTTP batch fixture" OFF)
 if(STRATA_FRONTEND AND STRATA_NATIVE_EXPERTS)
   set(LLAMA_BUILD_COMMON ON CACHE BOOL "" FORCE)
   set(LLAMA_BUILD_MTMD ON CACHE BOOL "" FORCE)
@@ -2355,6 +2356,11 @@ if(STRATA_FRONTEND AND STRATA_NATIVE_EXPERTS)
     target_compile_definitions(unbiased-strata PRIVATE STRATA_INKLING_PACK=1)
   endif()
   target_compile_features(unbiased-strata PRIVATE cxx_std_20)
+  if(STRATA_BUILD_TESTS AND STRATA_HTTP_BATCH_TEST)
+    target_compile_definitions(unbiased-strata PRIVATE
+      STRATA_HTTP_BATCH_TEST_ENGINE="${CMAKE_CURRENT_SOURCE_DIR}/frontend/tests/fake-engine.py"
+      STRATA_HTTP_BATCH_TEST_VOCAB="${STRATA_GGML_DIR}/models/ggml-vocab-qwen35.gguf")
+  endif()
   find_path(ZSTD_INCLUDE_DIR zstd.h)
   find_library(ZSTD_LIBRARY zstd)
   if(TARGET strata_zstd_dec)
