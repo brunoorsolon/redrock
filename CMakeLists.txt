@@ -2320,7 +2320,7 @@ endif()
 # above, so llama.cpp's build reuses those targets.  Nothing here downloads: LLAMA_USE_PREBUILT_UI is off and
 # LLAMA_CURL is a no-op at this pin.
 option(STRATA_FRONTEND "Build the C++ front end (unbiased-strata); needs no CUDA, so it also builds on a laptop" ON)
-option(STRATA_HTTP_BATCH_TEST "Enable the loopback HTTP batch fixture" OFF)
+option(STRATA_HTTP_BATCH_TEST "Allow shortened BGEN timeouts for the loopback HTTP fixture" OFF)
 if(STRATA_FRONTEND AND STRATA_NATIVE_EXPERTS)
   set(LLAMA_BUILD_COMMON ON CACHE BOOL "" FORCE)
   set(LLAMA_BUILD_MTMD ON CACHE BOOL "" FORCE)

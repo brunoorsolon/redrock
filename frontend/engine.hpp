@@ -127,17 +127,27 @@ public:
         batch_capacity_.reset();
         invalid_batch_info_ = false;
         requested_batch_slots_ = requested_batch_slots;
-        if (requested_batch_slots != 0) {
-            if (requested_batch_slots < 2 || requested_batch_slots > 8) {
-                err = "internal BGEN launch requires 2 to 8 batch slots";
+        for (size_t i = 1; i < args.size(); ++i) {
+            const auto & arg = args[i];
+            const auto name = arg.substr(0, arg.find('='));
+            if (name == "--batch" || name == "--slots" || name == "--parallel") {
+                err = "child capacity conflicts with adapter --parallel; remove " + arg + " from the engine options";
                 return false;
             }
-            for (const auto & arg : args) {
-                const auto name = arg.substr(0, arg.find('='));
-                if (name == "--batch" || name == "--slots" || name == "--parallel") {
-                    err = "internal BGEN launch conflicts with child option " + arg;
-                    return false;
-                }
+            if (requested_batch_slots && (name == "--batch-mtp" || name == "--batch-groups")) {
+                err = "adapter --parallel does not support " + arg;
+                return false;
+            }
+        }
+        if (requested_batch_slots != 0) {
+            if (requested_batch_slots < 2 || requested_batch_slots > 8) {
+                err = "BGEN launch requires 2 to 8 batch slots";
+                return false;
+            }
+            const char * batch_mtp = std::getenv("STRATA_BATCH_MTP");
+            if (batch_mtp && batch_mtp[0] && batch_mtp[0] != '0') {
+                err = "adapter --parallel does not support STRATA_BATCH_MTP";
+                return false;
             }
             args.insert(args.end(), {"--batch", std::to_string(requested_batch_slots)});
         }
@@ -186,7 +196,7 @@ public:
 
     // Reads start-up lines until READY. Loading a model takes minutes; `timeout_s` bounds the wait (<= 0: forever).
     // `READY <max_context> [stop]`: the context the engine actually allocated (its VRAM plan may lower the request);
-    // `stop` means it honours STOP mid-request. For internal BGEN opt-in, require the child's protocol marker
+    // `stop` means it honours STOP mid-request. For BGEN opt-in, require the child's protocol marker
     // and a consistent INFO capacity before publishing readiness.
     bool wait_ready(std::string & err, int timeout_s = 0) {
         const int64_t deadline = timeout_s > 0 ? now_ms() + (int64_t) timeout_s * 1000 : 0;
@@ -688,7 +698,8 @@ private:
         long long ctx = 0, info_ctx = 0;
         int slots = 0;
         if (invalid_batch_info_ || ctx_info == info_.end() || slots_info == info_.end() ||
-            !parse_decimal(context, ctx) || ctx <= 0 || !parse_decimal(ctx_info->second, info_ctx) || ctx != info_ctx ||
+            !parse_decimal(context, ctx) || ctx <= 0 || ctx > INT32_MAX ||
+            !parse_decimal(ctx_info->second, info_ctx) || ctx != info_ctx ||
             !parse_decimal(slots_info->second, slots) || slots > requested_batch_slots_) {
             err = "batch opt-in refused: malformed or contradictory startup capacity";
             return false;

@@ -39,7 +39,7 @@ MODEL=/absolute/path/to/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf
   --model "$MODEL" --max-context 4096 --no-draft --lookup 0
 ```
 
-Options before `--` configure HTTP and tokenization. Options after it go to the engine. Other models need different arguments; use the guide in the table rather than swapping just the filename.
+Options before `--` configure the adapter. Options after it go to the engine. Other models need different arguments; use the guide in the table rather than swapping just the filename. The default is one active request. For supported text engines, add [`--parallel 2` through `--parallel 8`](docs/BATCHING.md) before `--` to opt in to BGEN and check the effective capacity in `/props`.
 
 From another terminal:
 

@@ -29,6 +29,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -51,6 +52,7 @@ void usage() {
         "usage: unbiased-strata --engine <strata|strata-poly|strata-poly-qwen4|strata-dsv41|strata-dsv41-1214|maya-nemochonk|strata-hy41-gguf|strata-hy4|strata-ik2|strata-inkling|path> -m <model> [llama-server options] -- <engine options>\n"
         "\n"
         "  --engine PATH          the engine binary; a bare name is looked up beside this program\n"
+        "  --parallel N           1 (default) uses GEN; 2-8 require a child with BGEN capacity\n"
         "  -m, --model FILE       vocabulary and chat template from a GGUF or a Hy4 or Inkling .strata text checkpoint\n"
         "  --host, --port, --api-key, --threads-http, --temp, --top-k, --top-p, --min-p, --reasoning-format,\n"
         "  --chat-template-kwargs, --alias ...   llama-server options (see llama-server --help)\n"
@@ -105,7 +107,7 @@ int main(int argc, char ** argv) {
     std::vector<std::string> engine_args;
     std::vector<char *> llama_argv;
     bool mmproj_gpu = false; // the vision encoder on the card: only where the engine leaves room (a 48 GB card)
-    int requested_batch_slots = 0;
+    int parallel = 0; // zero means --parallel was not set
     long picture_cache = 64; // --picture-cache N: encoded pictures kept for the turns that resend them
     llama_argv.push_back(argv[0]);
     for (int i = 1; i < argc; ++i) {
@@ -116,12 +118,16 @@ int main(int argc, char ** argv) {
             }
             break;
         }
-#ifdef STRATA_HTTP_BATCH_TEST_ENGINE
-        if (a == "--test-http-batch") {
-            requested_batch_slots = 3; // fixture reports two usable slots
+        if (a == "--parallel" || a == "-np" || a.starts_with("--parallel=")) {
+            const std::string_view value = a.starts_with("--parallel=") ? std::string_view(a).substr(11) :
+                i + 1 < argc ? argv[++i] : "";
+            if (parallel || value.size() != 1 || value[0] < '1' || value[0] > '8') {
+                std::fprintf(stderr, "unbiased-strata: specify --parallel once with a count from 1 to 8\n");
+                return 2;
+            }
+            parallel = value[0] - '0';
             continue;
         }
-#endif
         if (a == "--engine") {
             if (i + 1 >= argc) { usage(); return 2; }
             engine_exe = argv[++i];
@@ -176,13 +182,12 @@ int main(int argc, char ** argv) {
         return 2;
     }
 #ifdef STRATA_HTTP_BATCH_TEST_ENGINE
-    if (requested_batch_slots) {
+    if (std::getenv("REDROCK_TEST_BATCH_TIMEOUTS")) {
         std::error_code ec;
-        if (params.hostname != "127.0.0.1" || !params.mmproj.path.empty() || !engine_args.empty() ||
+        if (parallel < 2 || params.hostname != "127.0.0.1" ||
             !std::filesystem::equivalent(engine_exe, STRATA_HTTP_BATCH_TEST_ENGINE, ec) ||
-            !std::filesystem::equivalent(params.model.path, STRATA_HTTP_BATCH_TEST_VOCAB, ec) ||
-            std::getenv("STRATA_BATCH_MTP")) {
-            std::fprintf(stderr, "--test-http-batch requires the loopback text fixture and no engine options or STRATA_BATCH_MTP\n");
+            !std::filesystem::equivalent(params.model.path, STRATA_HTTP_BATCH_TEST_VOCAB, ec)) {
+            std::fprintf(stderr, "REDROCK_TEST_BATCH_TIMEOUTS requires the loopback BGEN fixture\n");
             return 2;
         }
     }
@@ -208,7 +213,7 @@ int main(int argc, char ** argv) {
     ctx_server.init_routes(ctx_http);
 
     std::string err;
-    if (!ctx_server.start_engine(params, engine_exe, engine_args, err, requested_batch_slots)) {
+    if (!ctx_server.start_engine(params, engine_exe, engine_args, err, parallel)) {
         SRV_ERR("could not start the engine: %s\n", err.c_str());
         return 1;
     }

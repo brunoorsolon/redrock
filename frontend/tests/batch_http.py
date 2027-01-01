@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Loopback HTTP admission and isolation over a BGEN child, with no model or GPU."""
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from http.client import HTTPConnection
 from itertools import zip_longest
@@ -72,11 +73,47 @@ def post(port, path, body, headers=None):
         conn.close()
 
 
-def post_completion(port, prompt, tokens, *, stream=False, **params):
+def get(port, path, *, headers=AUTH, status=200):
+    conn = HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        conn.request("GET", path, headers=headers)
+        res = conn.getresponse()
+        body = res.read()
+        assert res.status == status, (path, res.status, body)
+        return json.loads(body) if path != "/metrics" or status != 200 else body.decode()
+    finally:
+        conn.close()
+
+
+def assert_capacity(port, requested, effective, context):
+    props = get(port, "/props")
+    assert props["total_slots"] == effective and props["requested_slots"] == requested, props
+    assert props["default_generation_settings"]["n_ctx"] == props["context_per_slot"] == context, props
+    assert props["shared_device_memory"] is (effective > 1) and props["shared_context_tokens"] is None, props
+    assert props["generation_mode"] == ("bgen" if effective > 1 else "gen"), props
+    for path in ("/health", "/v1/health"):
+        health = get(port, path, headers={})
+        assert health["status"] == "ok" and health["max_context"] == context, health
+
+
+def assert_queue(port, busy, waiting, effective=2, context=64):
+    # Scrape concurrently while slots are active; each queue-thread snapshot must agree with the gated wire state.
+    def scrape(_):
+        metrics = get(port, "/metrics")
+        for name, value in (("processing", len(busy)), ("deferred", waiting)):
+            assert re.search(rf"^llamacpp:requests_{name} {value}$", metrics, re.M), metrics
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(scrape, range(2)))
+    slots = get(port, "/slots")
+    assert slots == [{"id": i, "n_ctx": context, "is_processing": i in busy} for i in range(effective)], slots
+    assert get(port, "/health")["busy"] is bool(busy)
+
+
+def post_completion(port, prompt, tokens, *, stream=False, headers=None, **params):
     body = {"prompt": prompt, "max_tokens": tokens, "temperature": 0, "stream": stream, **params}
     if stream:
         body["stream_options"] = {"include_usage": True}
-    return post(port, "/v1/completions", body)
+    return post(port, "/v1/completions", body, headers)
 
 @contextmanager
 def completion(*args, **kwargs):
@@ -101,8 +138,8 @@ def texts(stream):
     return (choice["text"] for event in stream for choice in event.get("choices", []) if choice.get("text"))
 
 
-def one(port, prompt, budget):
-    with completion(port, prompt, budget) as res:
+def one(port, prompt, budget, **kwargs):
+    with completion(port, prompt, budget, **kwargs) as res:
         assert res.status == 200, (res.status, res.read())
         result = json.load(res)
         assert result["usage"]["completion_tokens"] == 1, result
@@ -126,48 +163,59 @@ def check_overlap(root, expected_single):
         ">BGEN 0 1 11\n" + admission(0, 11) + "BT 1 1879\nBDONE 1 3 length 1\n"
     )
     log = root / "batch.log"
-    with server(log, ["--test-http-batch", "--verbose"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
-                FAKE_BATCH_REPLAY=replay, FAKE_BATCH_GATE_DIR=str(root)) as (port, _):
+    args_file = root / "batch.args"
+    with server(log, ["--parallel", "3", "--verbose", "--metrics", "--api-key", "batch-fixture-key", "-c", "4096",
+                      "--", "--max-context", "128"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
+                FAKE_BATCH_REPLAY=replay, FAKE_BATCH_GATE_DIR=str(root), FAKE_ARGS_FILE=str(args_file)) as (port, _):
+        assert args_file.read_text().splitlines() == ["--serve", "--max-context", "128", "--batch", "3"]
         assert "3 requested, 2 admitted; 64 context per sequence" in log.read_text()
-        with completion(port, [9707] * 64, 1) as too_long:
+        for path in ("/props", "/slots", "/metrics"):
+            get(port, path, headers={}, status=401)
+        assert_capacity(port, 3, 2, 64)
+        assert_queue(port, set(), 0)
+        with completion(port, [9707] * 64, 1, headers=AUTH) as too_long:
             assert too_long.status == 400 and "context per sequence" in json.load(too_long)["error"]["message"]
-        with completion(port, "x" * (1024 * 1024), 1) as too_large:
-            assert too_large.status == 400 and "exceeds 1 MiB" in json.load(too_large)["error"]["message"]
-        assert one(port, [9707], 1000) == expected_single
-        with completion(port, [9707], 2, stream=True) as a:
+        with completion(port, "x" * (1024 * 1024), 1, headers=AUTH) as too_large:
+            assert too_large.status == 400 and "exceeds 1048576 bytes" in json.load(too_large)["error"]["message"]
+        assert one(port, [9707], 1000, headers=AUTH) == expected_single
+        with completion(port, [9707], 2, stream=True, headers=AUTH) as a:
             stream_a = events(a)
-            with post_completion(port, [1879], 3, stream=True) as pending_b:
+            with post_completion(port, [1879], 3, stream=True, headers=AUTH) as pending_b:
                 wait_for_log(log, "defer task, id =")
+                assert_queue(port, {0}, 1)
                 (root / "finish-admission").touch()
                 stream_b = events(pending_b.getresponse())
                 # Neither can finish until the test opens the gate. Both have a BT, not merely an admission T.
                 assert [next(texts(stream_a)), next(texts(stream_a))] == ["Hello", "Hello"]
                 assert [next(texts(stream_b)), next(texts(stream_b))] == [" world", " world"]
+                assert_queue(port, {0, 1}, 0)
                 for _ in range(3):
-                    with completion(port, [11], 1) as excess:
+                    with completion(port, [11], 1, headers=AUTH) as excess:
                         assert excess.status == 503 and "admission is full" in json.load(excess)["error"]["message"]
                 (root / "finish-first").touch()
                 end_a = list(stream_a)
                 assert_finished(end_a, "length", 2, 1, 0)
+                assert_queue(port, {1}, 0)
                 until = deadline()
                 while True:
-                    with completion(port, [11], 1, cache_prompt=False) as unsupported:
+                    with completion(port, [11], 1, cache_prompt=False, headers=AUTH) as unsupported:
                         if unsupported.status == 501:
                             assert "cache_prompt=false" in json.load(unsupported)["error"]["message"]
                             break
                         assert unsupported.status == 503 and time.monotonic() < until
                     time.sleep(0.01)
                 while True:
-                    with completion(port, [11], 1) as refused:
+                    with completion(port, [11], 1, headers=AUTH) as refused:
                         if refused.status == 500:
                             assert "admission refused" in json.load(refused)["error"]["message"]
                             break
                         assert refused.status == 503 and time.monotonic() < until
                     time.sleep(0.01)
-                assert one(port, [11], 1) == ","
+                assert one(port, [11], 1, headers=AUTH) == ","
                 end_b = list(stream_b)
                 assert list(texts(end_b)) == [" world"], end_b
                 assert_finished(end_b, "length", 3, 1, 0)
+                assert_queue(port, set(), 0)
     print("batch: interleaved continued output, reduced capacity, bounded 503s, refusal, and slot reuse")
 
 
@@ -178,7 +226,7 @@ def check_stops(root, stream_a):
               "BT 0 11\nBT 1 1879\nBDONE 1 2 length 1\n"
               ">BSTOP 0\nBT 0 9707\nBDONE 0 4 cancel 1\n")
     log = root / f"stops-{stream_a}.log"
-    with server(log, ["--test-http-batch", "--verbose"], FAKE_STARTUP=STARTUP,
+    with server(log, ["--parallel", "3", "--verbose"], FAKE_STARTUP=STARTUP,
                 FAKE_BATCH_ARG="3", FAKE_BATCH_REPLAY=replay) as (port, _):
         with post_completion(port, [9707], 4, stream=stream_a, stop=[" world,"]) as ca:
             wait_for_log(log, "BGEN slot=0")
@@ -293,7 +341,7 @@ def check_chat(root):
             + f">BGEN 0 1 {wire(fp)}\n" + admission(0, answer[0], prompt=len(fp), cached=5, finish="length")
             + f"BDONE 1 {len(bt)} stop 1\n"
         )
-        with server(root / f"chat-{stream_b}.log", ["--test-http-batch", *args], FAKE_STARTUP=CHAT_STARTUP,
+        with server(root / f"chat-{stream_b}.log", ["--parallel", "3", *args], FAKE_STARTUP=CHAT_STARTUP,
                     FAKE_BATCH_ARG="3", FAKE_BATCH_REPLAY=replay, FAKE_BATCH_GATE_DIR=str(root)) as (port, _):
             with post(port, path, a) as unauthorized:
                 assert unauthorized.getresponse().status == 401
@@ -341,13 +389,14 @@ def check_serial_contention(root):
     log = root / "serial-contention.log"
     replay = (">GEN 3 9707\nT 9707\n@finish-serial\nT 9707\nDONE 2 1 1 1 length\n"
               ">GEN 2 1879\nT 1879\nDONE 1 1 1 1 length\n")
-    with server(log, ["--verbose"], FAKE_BATCH_ARG="", FAKE_BATCH_REPLAY=replay,
+    with server(log, ["--verbose", "--metrics"], FAKE_BATCH_ARG="", FAKE_BATCH_REPLAY=replay,
                 FAKE_BATCH_GATE_DIR=str(root)) as (port, _):
         with completion(port, [9707], 3, stream=True) as a:
             stream_a = events(a)
             assert next(texts(stream_a)) == "Hello"
             with post_completion(port, [1879], 2, stream=True) as pending_b:
                 wait_for_log(log, "defer task, id =")
+                assert_queue(port, {0}, 1, effective=1, context=4096)
                 (root / "finish-serial").touch()
                 assert next(texts(stream_a)) == "Hello"
                 list(stream_a)
@@ -358,7 +407,7 @@ def check_serial_contention(root):
 def batch_server(root, name, replay, *, startup=STARTUP, fast=False, **env):
     log = root / f"{name}.log"
     wire = root / f"{name}.wire"
-    return server(log, ["--test-http-batch", "--verbose"], FAKE_STARTUP=startup, FAKE_BATCH_ARG="3",
+    return server(log, ["--parallel", "3", "--verbose"], FAKE_STARTUP=startup, FAKE_BATCH_ARG="3",
                   FAKE_BATCH_REPLAY=replay, FAKE_BATCH_GATE_DIR=str(root), FAKE_WIRE_FILE=str(wire),
                   **({"REDROCK_TEST_BATCH_TIMEOUTS": "1"} if fast else {}), **env)
 
@@ -468,7 +517,7 @@ def check_transport_loss(root):
     replay = (">BGEN 0 3 9707\n" + admission(0, 9707, continues=True) +
               ">BGEN 1 3 1879\n" + admission(1, 1879, continues=True) +
               "@inject-loss\nBT 5 9707\n")
-    with server(root / "loss.log", ["--test-http-batch"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
+    with server(root / "loss.log", ["--parallel", "3", "--metrics"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
                 FAKE_BATCH_REPLAY=replay, FAKE_BATCH_GATE_DIR=str(root)) as (port, proc):
         with completion(port, [9707], 3, stream=True) as a, completion(port, [1879], 3, stream=True) as b:
             assert next(texts(events(a))) == "Hello"
@@ -476,22 +525,85 @@ def check_transport_loss(root):
             (root / "inject-loss").touch()
             for res in (a, b):
                 assert res.status == 200 and b"lost synchronization with batch child" in res.read()
+            for path in ("/health", "/props", "/slots", "/metrics"):
+                try:
+                    get(port, path, status=503)
+                except ConnectionError:
+                    # No status is also valid once the adapter has closed its listener.
+                    assert proc.wait(timeout=5) == 1
+                    break
         assert proc.wait(timeout=5) == 1
     print("batch: malformed slot event fails both outstanding HTTP owners and retires the child")
 
 
+def check_launch(root):
+    args_file = root / "invalid.args"
+
+    def reject(args, reason, *, started=False, **env):
+        args_file.unlink(missing_ok=True)
+        failed = subprocess.run(command(*args), capture_output=True, timeout=5, text=True,
+                                env={**os.environ, "FAKE_ARGS_FILE": str(args_file), **env})
+        assert failed.returncode and reason in failed.stderr, failed.stderr
+        assert args_file.exists() == started, (args, started, failed.stderr)
+
+    for value in ("", "0", "9", "-1", "2.5", "2x", "99999999999999999999"):
+        reject([f"--parallel={value}"], "a count from 1 to 8")
+    for args in (["--parallel"], ["--parallel", "--", "--batch", "2"],
+                 ["--parallel", "2", "--parallel=2"], ["-np", "1", "--parallel", "2"]):
+        reject(args, "specify --parallel once")
+    for args in (["--", "--parallel", "2"], ["--parallel=1", "--", "--batch", "2"],
+                 ["--parallel", "2", "--", "--slots=2"], ["--parallel", "2", "--", "--batch-mtp"],
+                 ["--parallel", "2", "--", "--batch-groups", "2"]):
+        reject(args, "adapter --parallel")
+    reject(["--parallel", "2"], "does not support STRATA_BATCH_MTP", STRATA_BATCH_MTP="1")
+    reject(["--parallel", "2", "--mmproj", "unused"], "text-only")
+    reject(["--parallel", "2", "--host", "0.0.0.0"], "requires the loopback BGEN fixture",
+           REDROCK_TEST_BATCH_TIMEOUTS="1")
+    for name in ("strata-dsv41-1214", "maya-nemochonk", "strata-hy41-gguf"):
+        native = root / name
+        native.symlink_to(CHILD)
+        reject(["--parallel", "2", "--engine", str(native)], "does not implement BGEN")
+    for startup, reason in (("READY 4096 stop\n", "expected an explicit BGEN READY"),
+                            ("READY 4096 stop multi=2\n", "unsupported child batch protocol"),
+                            (STARTUP.replace("slots=2", "slots=1"), "engine admitted 1 of 3 requested slots"),
+                            (STARTUP.replace("READY 64", "READY 32"), "contradictory startup capacity"),
+                            (STARTUP.replace("64", "9"), "no room for a prompt and output")):
+        reject(["--parallel", "3"], reason, started=True, FAKE_BATCH_ARG="3", FAKE_STARTUP=startup)
+    print("parallel CLI: range and repeated settings, child option boundary, native serial-only children and handshake refusals")
+
+
+def check_long_context(root):
+    # The body exceeds the old 1 MiB fixture ceiling but fits the child's actual context.
+    count = 180000
+    prompt = [9707] * count
+    replay = root / "long.replay"
+    replay.write_text(f">BGEN 0 1 {','.join(map(str, prompt))}\n" + admission(0, 9707, prompt=count))
+    startup = STARTUP.replace("64", "200000").replace("slots=2", "slots=8")
+    with server(root / "long.log", ["--parallel=8"], FAKE_STARTUP=startup, FAKE_BATCH_ARG="8",
+                FAKE_BATCH_REPLAY_FILE=str(replay)) as (port, _):
+        assert_capacity(port, 8, 8, 200000)
+        assert get(port, "/slots") == [{"id": i, "n_ctx": 200000, "is_processing": False} for i in range(8)]
+        get(port, "/metrics", status=501)
+        with completion(port, prompt, 1) as res:
+            assert res.status == 200, (res.status, res.read())
+            body = json.load(res)
+            assert body["usage"]["prompt_tokens"] == count and body["choices"][0]["text"] == "Hello", body
+    print("batch: 8 advertised slots and a 180,000-token completion over a body larger than 1 MiB")
+
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    refused = subprocess.run(command("--test-http-batch", "--host", "0.0.0.0"), capture_output=True, timeout=5)
-    assert refused.returncode == 2 and b"requires the loopback text fixture" in refused.stderr
-    with server(root / "serial.log", [], FAKE_BATCH_ARG="", FAKE_TOKENS="9707", FAKE_CONTEXT="64",
-                FAKE_GEN_FILE=str(root / "gen")) as (port, _):
-        single = one(port, [9707], 1000)
-        assert single == "Hello" and (root / "gen").read_text() == "GEN 55 9707\n"
-    print("serial: lone request uses GEN without requesting batch slots")
-    failed = subprocess.run(command("--test-http-batch"), capture_output=True, timeout=5,
-                            env={**os.environ, "FAKE_BATCH_ARG": "3", "FAKE_STARTUP": STARTUP.replace("slots=2", "slots=1")})
-    assert failed.returncode == 1 and b"engine admitted 1 of 3 requested slots" in failed.stderr, failed.stderr
+    check_launch(root)
+    for args in ([], ["--parallel", "1"]):
+        gen_file = root / "gen"
+        gen_file.unlink(missing_ok=True)
+        with server(root / "serial.log", args, FAKE_BATCH_ARG="", FAKE_TOKENS="9707", FAKE_STARTUP=STARTUP,
+                    FAKE_GEN_FILE=str(gen_file), LLAMA_ARG_N_PARALLEL="8") as (port, _):
+            assert_capacity(port, 1, 1, 64)
+            single = one(port, [9707], 1000)
+            assert single == "Hello" and gen_file.read_text() == "GEN 55 9707\n"
+    print("serial: default and explicit one use GEN without requesting batch slots")
+    check_long_context(root)
     check_serial_contention(root)
     check_overlap(root, single)
     check_stops(root, True)
@@ -504,7 +616,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check_failed_child(root, "decode-silent", b"decode made no progress")
     check_blocked_pipe(root)
     check_transport_loss(root)
-    with server(root / "fresh.log", ["--test-http-batch"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
+    with server(root / "fresh.log", ["--parallel", "2", "--no-slots"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="2",
                 FAKE_BATCH_REPLAY=">BGEN 0 1 11\n" + admission(0, 11)) as (port, _):
+        assert_capacity(port, 2, 2, 64)
+        get(port, "/slots", status=501)
         assert one(port, [11], 1) == ","
-    print("batch: a fresh process serves a new request after transport loss")
+    print("batch: a fresh process reports capacity and serves a new request after transport loss")

@@ -114,6 +114,7 @@ static void check_batch_startup(const std::string & script) {
     reject(info + "READY 3072 stop batch=strata-bgen-v1 multi=4\n", "explicit BGEN READY");
     reject(info + "READY 3072oops stop batch=strata-bgen-v1\n", "malformed or contradictory");
     reject(info + "READY 3012 stop batch=strata-bgen-v1\n", "malformed or contradictory");
+    reject("INFO context=2147483648 batch_slots=4\nREADY 2147483648 stop batch=strata-bgen-v1\n", "malformed or contradictory");
     reject(info + "INFO batch_slots=3\n" + ready, "malformed or contradictory");
     reject("INFO context=3072 batch_slots=5\n" + ready, "malformed or contradictory");
     reject("INFO context=3072 batch_slots=99999999999999999999\n" + ready, "malformed or contradictory");

@@ -395,11 +395,16 @@ struct strata_context_impl {
 
     Slot serial_slot;
     std::vector<Slot> batch_slots;
+    int requested_slots = 1;
     BatchPermits batch_permits{0};
     std::optional<BatchOwner> admitting_owner;
     std::atomic<bool> batch_child_dead{false};
     std::atomic<int64_t> batch_failure_at{0};
     std::atomic<int> active_slots{0};
+
+    bool accepting_requests() const {
+        return engine.alive() && !stopping && !engine_dead && !batch_child_dead && !batch_failure_at;
+    }
 
     const char * engine_name() const {
         if (engine_is_hy41) return "strata-hy41-gguf";
@@ -436,7 +441,7 @@ struct strata_context_impl {
         switch (task.type) {
             case SERVER_TASK_TYPE_COMPLETION:
                 if (!batch_slots.empty()) {
-                    if (engine_dead) {
+                    if (!accepting_requests()) {
                         send_error(task, "the batch transport is unavailable", ERROR_TYPE_UNAVAILABLE);
                     } else if (const int index = free_batch_slot(); index >= 0) {
                         launch(batch_slots[index], std::move(task), index);
@@ -474,6 +479,20 @@ struct strata_context_impl {
                 res->n_processing_slots = active_slots.load();
                 res->n_tasks_deferred   = (int) queue_tasks.queue_tasks_deferred_size();
                 res->metrics            = metrics;
+                metrics.reset_bucket();
+                queue_results.send(std::move(res));
+                return true;
+            }
+
+            case SERVER_TASK_TYPE_SLOT_GET: {
+                auto res = std::make_unique<server_task_result_slots>();
+                res->id = task.id;
+                res->slots_data = json::array();
+                const auto add_slot = [&](size_t id, const Slot & slot) {
+                    res->slots_data.push_back({{"id", id}, {"n_ctx", n_ctx}, {"is_processing", slot.active()}});
+                };
+                if (batch_slots.empty()) add_slot(0, serial_slot);
+                else for (size_t i = 0; i < batch_slots.size(); ++i) add_slot(i, batch_slots[i]);
                 queue_results.send(std::move(res));
                 return true;
             }
@@ -583,7 +602,7 @@ struct strata_context_impl {
         std::vector<int32_t> ids;
         if (t.tokens.has_mtmd) {
             if (batch_index >= 0) {
-                send_error(t, "batch fixture supports only text", ERROR_TYPE_NOT_SUPPORTED);
+                send_error(t, "parallel BGEN serving supports only text", ERROR_TYPE_NOT_SUPPORTED);
                 slot.release();
                 return;
             }
@@ -1617,7 +1636,7 @@ strata_context::strata_context() : impl(std::make_unique<strata_context_impl>())
 strata_context::~strata_context() = default;
 
 bool strata_context::start_engine(const common_params & params, const std::string & engine_exe,
-                                  const std::vector<std::string> & engine_args, std::string & err, int requested_batch_slots) {
+                                  const std::vector<std::string> & engine_args, std::string & err, int parallel) {
     impl->params      = params;
     impl->engine_exe  = engine_exe;
     impl->engine_args = engine_args;
@@ -1635,6 +1654,17 @@ bool strata_context::start_engine(const common_params & params, const std::strin
     impl->engine_is_poly_qwen4 = !is_pack && name == "strata-poly-qwen4";
     impl->engine_is_dsv41_1214 = name == "strata-dsv41-1214";
     impl->engine_is_dsv41 = !is_pack && (name == "strata-dsv41" || impl->engine_is_dsv41_1214);
+    if (parallel > 1) {
+        if (is_pack || impl->engine_is_hy41 || impl->engine_is_nemochonk || impl->engine_is_dsv41 ||
+            impl->engine_is_dsv41_1214 || name == "strata-ik2" || name == "strata-inkling" || name == "strata-hy4") {
+            err = name.string() + " does not implement BGEN for this adapter; use --parallel 1";
+            return false;
+        }
+        if (!params.mmproj.path.empty() || params.mmproj_use_gpu) {
+            err = "adapter --parallel above 1 is text-only; remove --mmproj and --mmproj-gpu";
+            return false;
+        }
+    }
     if (impl->engine_is_dsv41_1214) {
         gguf_context_ptr meta(gguf_init_from_file(checkpoint.string().c_str(), {true, nullptr}));
         const int64_t arch = meta ? gguf_find_key(meta.get(), "general.architecture") : -1;
@@ -1715,7 +1745,7 @@ bool strata_context::start_engine(const common_params & params, const std::strin
     for (const auto & a : engine_args) {
         argv.push_back(a);
     }
-    return impl->engine.start(engine_exe, std::move(argv), err, requested_batch_slots);
+    return impl->engine.start(engine_exe, std::move(argv), err, parallel > 1 ? parallel : 0);
 }
 
 void strata_context::set_picture_cache(size_t entries, size_t bytes) {
@@ -1887,6 +1917,11 @@ bool strata_context::load(common_params & params, std::string & err) {
         return false;
     }
     if (const auto batch = I.engine.batch_capacity()) {
+        if (batch->context_per_sequence < ENGINE_CONTEXT_RESERVE + 2) {
+            err = "batch opt-in refused: context per sequence leaves no room for a prompt and output";
+            return false;
+        }
+        I.requested_slots = batch->requested_slots;
         I.batch_slots.resize(batch->effective_slots);
         I.batch_permits.release(batch->effective_slots);
         LOG_INF("engine batch capacity: %d requested, %d admitted; %lld context per sequence\n",
@@ -1969,7 +2004,7 @@ bool strata_context::engine_exited(std::string & why) {
 }
 
 bool strata_context::engine_alive() const {
-    return impl->engine.alive() && !impl->engine_dead;
+    return impl->accepting_requests();
 }
 
 long long strata_context::n_ctx() const {
@@ -1981,7 +2016,7 @@ void strata_context::init_routes(server_http_context & http) {
 
     auto get_health = [I](const server_http_req &) {
         auto res = I->create_response();
-        if (!I->engine.alive() || I->engine_dead) {
+        if (!I->accepting_requests()) {
             res->error(format_error_response("the engine is not running", ERROR_TYPE_UNAVAILABLE));
             return res;
         }
@@ -2004,13 +2039,22 @@ void strata_context::init_routes(server_http_context & http) {
 
     auto get_props = [I](const server_http_req &) {
         auto res = I->create_response();
+        if (!I->accepting_requests()) {
+            res->error(format_error_response("the engine is not running", ERROR_TYPE_UNAVAILABLE));
+            return res;
+        }
         json caps = json::object();
         for (const auto & kv : I->chat_caps) {
             caps[kv.first] = kv.second;
         }
         json props = {
             {"default_generation_settings", {{"n_ctx", I->n_ctx}}},
-            {"total_slots", 1},
+            {"total_slots", I->batch_slots.empty() ? 1 : I->batch_slots.size()},
+            {"requested_slots", I->requested_slots},
+            {"context_per_slot", I->n_ctx},
+            {"shared_context_tokens", nullptr},
+            {"shared_device_memory", !I->batch_slots.empty()},
+            {"generation_mode", I->batch_slots.empty() ? "gen" : "bgen"},
             {"model_path", I->model_path},
             {"model_alias", I->model_name},
             {"modalities", {{"vision", I->chat_params.allow_image}, {"audio", false}}},
@@ -2022,6 +2066,36 @@ void strata_context::init_routes(server_http_context & http) {
         if (I->engine_is_nemochonk) props["attribution"] = MAYA_CREDIT;
         res->ok(props);
         return res;
+    };
+
+    auto get_queue_status = [I](server_task_type type) {
+        return [I, type](const server_http_req & req) {
+            auto res = I->create_response();
+            if (!(type == SERVER_TASK_TYPE_METRICS ? I->params.endpoint_metrics : I->params.endpoint_slots)) {
+                res->error(format_error_response("this monitoring endpoint is disabled", ERROR_TYPE_NOT_SUPPORTED));
+                return res;
+            }
+            server_task_result_ptr result;
+            if (I->accepting_requests()) {
+                server_task task(type);
+                task.id = res->rd.get_new_id();
+                // FIFO: sample after any completions already posted to the task queue.
+                res->rd.post_task(std::move(task));
+                result = res->rd.next([&] { return req.should_stop() || !I->accepting_requests(); });
+            }
+            if (!result || !I->accepting_requests()) {
+                res->error(format_error_response("the engine is not running", ERROR_TYPE_UNAVAILABLE));
+            } else if (type == SERVER_TASK_TYPE_METRICS) {
+                auto & snapshot = static_cast<server_task_result_metrics &>(*result);
+                res->headers["Process-Start-Time-Unix"] = std::to_string(snapshot.metrics.t_start);
+                res->content_type = "text/plain; version=0.0.4";
+                res->status = 200;
+                res->data = snapshot.to_metrics();
+            } else {
+                res->ok(result->to_json());
+            }
+            return res;
+        };
     };
 
     // a control token's text inside a message stays text (literals.hpp): marked before the template renders,
@@ -2117,16 +2191,23 @@ void strata_context::init_routes(server_http_context & http) {
         return [I, handler](const server_http_req & req) -> std::unique_ptr<res_generator> {
             auto res = I->create_response();
             if (!I->batch_slots.empty()) {
-                if (req.body.size() > 1024 * 1024) {
-                    res->error(format_error_response("batch fixture request exceeds 1 MiB", ERROR_TYPE_INVALID_REQUEST));
+                if (!I->accepting_requests()) {
+                    res->error(format_error_response("the batch transport is unavailable", ERROR_TYPE_UNAVAILABLE));
+                    return res;
+                }
+                // Leave room for long JSON token arrays while bounding pre-tokenization work.
+                const auto body_limit = std::max(1024LL * 1024, 8LL * I->n_ctx);
+                if (req.body.size() > static_cast<uint64_t>(body_limit)) {
+                    res->error(format_error_response("batch request exceeds " + std::to_string(body_limit) + " bytes", ERROR_TYPE_INVALID_REQUEST));
                     return res;
                 }
                 if (!I->batch_permits.try_acquire()) {
-                    res->error(format_error_response("batch admission is full", ERROR_TYPE_UNAVAILABLE));
+                    res->error(format_error_response(I->accepting_requests() ? "batch admission is full" :
+                        "the batch transport is unavailable", ERROR_TYPE_UNAVAILABLE));
                     return res;
                 }
                 res->batch_permit.reset(&I->batch_permits);
-                if (I->batch_failure_at) {
+                if (!I->accepting_requests()) {
                     res->error(format_error_response("the batch transport is unavailable", ERROR_TYPE_UNAVAILABLE));
                     return res;
                 }
@@ -2213,6 +2294,8 @@ void strata_context::init_routes(server_http_context & http) {
     http.get ("/health",              ex_wrapper(get_health));
     http.get ("/v1/health",           ex_wrapper(get_health));
     http.get ("/props",               ex_wrapper(get_props));
+    http.get ("/slots",               ex_wrapper(get_queue_status(SERVER_TASK_TYPE_SLOT_GET)));
+    http.get ("/metrics",             ex_wrapper(get_queue_status(SERVER_TASK_TYPE_METRICS)));
     http.get ("/models",              ex_wrapper(get_models));
     http.get ("/v1/models",           ex_wrapper(get_models));
     http.post("/completion",          ex_wrapper(post_completions));
