@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 
 
 ADAPTER, VOCAB = sys.argv[1:]
@@ -69,7 +70,7 @@ def server(log, args, **env):
                 proc.wait(timeout=12)
             except subprocess.TimeoutExpired:
                 proc.kill()
-                proc.wait()
+                proc.wait(timeout=12)
                 raise
 
 
@@ -681,12 +682,12 @@ def check_serial_defaults(root):
 
 def run_fixture(check, *args):
     name = f"{check.__name__}{args!r}" if args else check.__name__
-    print(f"running {name}")
+    sys.stdout.write(f"running {name}\n")
     with tempfile.TemporaryDirectory(prefix=f"batch-http-{check.__name__}-") as tmp:
         try:
             check(Path(tmp), *args)
-        except Exception as exc:
-            print(f"failed {name}: {exc}", file=sys.stderr)
+        except Exception:
+            sys.stderr.write(f"failed {name}:\n{traceback.format_exc()}")
             raise
 
 
