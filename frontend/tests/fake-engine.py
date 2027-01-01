@@ -24,7 +24,7 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_BATCH_ARG assert the final two argv entries are --batch and this value (empty: no batch option)
   FAKE_BATCH_GATE_DIR  if set, replay lines @name wait for this directory/name before continuing
   FAKE_BATCH_REPLAY_DELAY_MS  pause between replayed response records
-  FAKE_BATCH_REPLAY pairs of >exact input line and raw replies; a partial last reply exits without a newline
+  FAKE_BATCH_REPLAY pairs of >exact input line (or >~regex) and raw replies; a partial last reply exits without a newline
   FAKE_BATCH_REPLAY_FILE read those pairs from a file instead (for long prompts)
   FAKE_BATCH_NO_READ announce READY but never consume input (write timeout fixture)
   FAKE_PLAN_FILE  if set, read one JSON {mode, tokens} plan per GEN (mixed_turns.py)
@@ -32,6 +32,7 @@ Environment variables choose the answers, so one script covers the cases:
 """
 import json
 import os
+import re
 import select
 import sys
 import time
@@ -91,8 +92,9 @@ if replay is not None:
         seen = sys.stdin.readline()
         if seen == "QUIT\n":
             sys.exit(0)
-        assert seen == command + "\n", (command, seen)
-        trace("in", command)
+        assert (re.fullmatch(command[1:], seen.removesuffix("\n")) if command.startswith("~")
+                else seen == command + "\n"), (command, seen)
+        trace("in", seen.removesuffix("\n"))
         if (gate_dir := env("FAKE_BATCH_GATE_DIR")) is not None:
             for record in response.splitlines(keepends=True):
                 if record.startswith("@"):
