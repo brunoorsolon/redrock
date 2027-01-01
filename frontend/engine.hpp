@@ -559,6 +559,7 @@ private:
             double slot_ms = 0;
             if (!number(line.produced) || !(input >> line.finish) || !batch_finish(line.finish) ||
                 !time(slot_ms) || !end() || line.produced != active.produced) return lost("invalid BDONE");
+            if (line.finish == "cancel" && !active.decode_stopped_at) return lost("unexpected slot cancellation");
             // BDONE counts the first token but times only the slot. Keep admission prompt/cache accounting.
             EngineLine done = std::move(*active.admission_done);
             done.produced = line.produced;
@@ -626,6 +627,7 @@ private:
             if (!number(line.produced) || line.produced != admission.produced || !number(line.prompt_n) ||
                 line.prompt_n != admission.prompt_n || !time(line.prompt_ms) || !time(line.decode_ms) ||
                 !(input >> line.finish) || !batch_finish(line.finish)) return lost("invalid admission DONE");
+            if (line.finish == "cancel" && !admission.admission_stop_sent) return lost("unexpected admission cancellation");
             // All retained loops send these positional counters. Strata adds optional lookup stats and two keys.
             long long stats = 0;
             double file_mb = 0;
