@@ -31,7 +31,7 @@ struct strata_context {
 
     // fork+exec the engine. Call before any thread exists (before http.start()).
     bool start_engine(const common_params & params, const std::string & engine_exe, const std::vector<std::string> & engine_args,
-                      std::string & err, int requested_batch_slots = 0);
+                      std::string & err, int parallel = 0);
 
     // Loads the vocabulary and chat template from the GGUF (vocab only, no tensors) and waits for the engine's READY.
     bool load(common_params & params, std::string & err);
