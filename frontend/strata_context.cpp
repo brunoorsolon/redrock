@@ -371,7 +371,11 @@ struct strata_context_impl {
     server_queue    queue_tasks;
     server_response queue_results;
 
-    Engine                   engine;
+    Engine                   engine{
+#ifdef STRATA_HTTP_BATCH_TEST_ENGINE
+        std::getenv("REDROCK_TEST_BATCH_TIMEOUTS") ? strata_frontend::BatchTimeouts{400, 2000, 5200} :
+#endif
+        strata_frontend::BatchTimeouts{}};
     std::string              engine_exe;
     std::vector<std::string> engine_args;
     bool                     engine_is_poly = false;
@@ -393,6 +397,8 @@ struct strata_context_impl {
     std::vector<Slot> batch_slots;
     BatchPermits batch_permits{0};
     std::optional<BatchOwner> admitting_owner;
+    std::atomic<bool> batch_child_dead{false};
+    std::atomic<int64_t> batch_failure_at{0};
     std::atomic<int> active_slots{0};
 
     const char * engine_name() const {
@@ -452,8 +458,8 @@ struct strata_context_impl {
                 }
                 for (auto & slot : batch_slots) {
                     if (slot.active() && slot.task->id == task.id_target) {
-                        // #180 owns native per-request stops. Drain this owner to its terminal record.
                         slot.cancelled = true;
+                        engine.stop_batch_request(*slot.batch_owner);
                         break;
                     }
                 }
@@ -487,6 +493,7 @@ struct strata_context_impl {
     }
 
     void fail_batch(const std::string & message) {
+        batch_failure_at = Engine::now_ms();
         for (auto & slot : batch_slots) {
             if (slot.active()) {
                 if (!slot.cancelled) send_error(*slot.task, message, ERROR_TYPE_UNAVAILABLE);
@@ -494,7 +501,9 @@ struct strata_context_impl {
             }
         }
         active_slots = 0;
-        engine_dead = true; // the existing process supervisor retires the child
+        admitting_owner.reset();
+        engine.quit(/* lost_batch */ true);
+        engine_dead = true; // the process supervisor exits so the normal supervisor can restart both
     }
 
     void handle_batch_event(const BatchEvent & event) {
@@ -520,6 +529,9 @@ struct strata_context_impl {
     void update_slots() {
         const int64_t until = Engine::now_ms() + ENGINE_POLL_MS;
         if (!batch_slots.empty()) {
+            if (!engine_dead && batch_child_dead.load()) {
+                fail_batch("the batch child exited; active requests were not completed");
+            }
             while (active_slots && !engine_dead) {
                 // Offer one newly available admission to the oldest deferred task before reading more decode.
                 if (free_batch_slot() >= 0 && queue_tasks.queue_tasks_deferred_size() != 0) break;
@@ -529,7 +541,11 @@ struct strata_context_impl {
                 handle_batch_event(*event);
                 if (left <= 0) break;
             }
-            if (engine_dead || free_batch_slot() >= 0) queue_tasks.pop_deferred_task(-1);
+            if (engine_dead) {
+                while (queue_tasks.queue_tasks_deferred_size()) queue_tasks.pop_deferred_task(-1);
+            } else if (free_batch_slot() >= 0) {
+                queue_tasks.pop_deferred_task(-1);
+            }
         } else {
             EngineLine line;
             while (serial_slot.active()) {
@@ -1086,6 +1102,7 @@ struct strata_context_impl {
         if (!slot.has_next_token && slot.stop != STOP_TYPE_EOS && !slot.stop_sent) {
             slot.stop_sent = true;
             if (!slot.batch_owner) engine.stop();
+            else if (slot.stop == STOP_TYPE_WORD && slot.has_budget()) engine.stop_batch_request(*slot.batch_owner);
         }
     }
 
@@ -1923,7 +1940,28 @@ void strata_context::terminate() {
 }
 
 bool strata_context::engine_exited(std::string & why) {
-    if (impl->engine_dead) {
+    auto & I = *impl;
+    if (!I.batch_slots.empty()) {
+        if (I.engine_dead) {
+            // Let accepted HTTP readers flush their failures before setting the global shutdown flag.
+            int returned = 0;
+            while (returned < static_cast<int>(I.batch_slots.size()) && I.batch_permits.try_acquire()) ++returned;
+            if (returned) I.batch_permits.release(returned);
+            if (returned < static_cast<int>(I.batch_slots.size()) && Engine::now_ms() - I.batch_failure_at < 2000) {
+                return false;
+            }
+            why = "the batch transport failed";
+            return true;
+        }
+        // Observe but do not reap: let the task loop fail HTTP owners before the supervisor stops it.
+        if (I.engine.batch_child_exited() && !I.batch_child_dead.exchange(true)) {
+            server_task task(SERVER_TASK_TYPE_NEXT_RESPONSE);
+            task.id = I.queue_tasks.get_new_id();
+            I.queue_tasks.post(std::move(task));
+        }
+        return false;
+    }
+    if (I.engine_dead) {
         why = "the engine closed its output";
         return true;
     }
@@ -2088,6 +2126,10 @@ void strata_context::init_routes(server_http_context & http) {
                     return res;
                 }
                 res->batch_permit.reset(&I->batch_permits);
+                if (I->batch_failure_at) {
+                    res->error(format_error_response("the batch transport is unavailable", ERROR_TYPE_UNAVAILABLE));
+                    return res;
+                }
             }
             return handler(std::move(res), req);
         };

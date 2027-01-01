@@ -235,6 +235,77 @@ static void check_batch_interleave(const std::string & script, const std::string
     CHECK(!e.busy() && !e.next_batch_event(0));
 }
 
+static void check_batch_stop_owner(const std::string & script, const std::string & protocol) {
+    Engine e;
+    const std::string done = "DONE 1 1 1 1 length 0 0 0 0 0 0 0 0 1 0" +
+        std::string(protocol == "strata-bgen-v1" ? " chunk=1 experts_streamed=0\n" : "\n");
+    const std::string request = ">BGEN 0 3 15\nRESUME 0\n";
+    CHECK(start_batch_replay(e, script, protocol, request + ">STOP\nT 101\n" + done + "BADM 0 1\n"
+        ">BSTOP 0\nBT 0 102\nBDONE 0 2 length 1\n" + request + "T 201\n" + done + "BADM 0 0\n"));
+    const auto old = e.send_batch_request(11, 0, 3, "", {15});
+    if (!old) { CHECK(old); return; }
+    CHECK(e.stop_batch_request(*old));
+    CHECK(expect_batch(e, old, BatchEvent::progress).kind == EngineLine::RESUME);
+    CHECK(expect_batch(e, old, BatchEvent::token).token == 101);
+    expect_batch(e, old, BatchEvent::admitted);
+    CHECK(e.stop_batch_request(*old));
+    CHECK(expect_batch(e, old, BatchEvent::token).token == 102);
+    CHECK(expect_batch(e, old, BatchEvent::done).produced == 2);
+    const auto same_slot = e.send_batch_request(22, 0, 3, "", {15});
+    CHECK(same_slot && !e.stop_batch_request(*old));
+    expect_batch(e, same_slot, BatchEvent::progress);
+    CHECK(expect_batch(e, same_slot, BatchEvent::token).token == 201);
+    expect_batch(e, same_slot, BatchEvent::done);
+    e.quit();
+
+    // The producer can already have finished when it receives the queued stop. The stop must precede reuse on stdin.
+    CHECK(start_batch_replay(e, script, protocol, request + "T 301\n" + done + "BADM 0 1\nBDONE 0 1 stop 1\n"
+        ">BSTOP 0\n" + request + "T 401\n" + done + "BADM 0 0\n"));
+    const auto replacement = e.send_batch_request(11, 0, 3, "", {15});
+    if (!replacement) { CHECK(replacement); return; }
+    CHECK(replacement != old && !e.stop_batch_request(*old));
+    expect_batch(e, replacement, BatchEvent::progress);
+    CHECK(expect_batch(e, replacement, BatchEvent::token).token == 301);
+    expect_batch(e, replacement, BatchEvent::admitted);
+    CHECK(e.stop_batch_request(*replacement));
+    expect_batch(e, replacement, BatchEvent::done);
+    const auto next = e.send_batch_request(33, 0, 3, "", {15});
+    CHECK(next && !e.stop_batch_request(*replacement));
+    expect_batch(e, next, BatchEvent::progress);
+    CHECK(expect_batch(e, next, BatchEvent::token).token == 401);
+    expect_batch(e, next, BatchEvent::done);
+}
+
+static void check_batch_cancel_deadline(const std::string & script) {
+    Engine e({400, 2000, 900});
+    const auto * gate_dir = std::getenv("TMPDIR");
+    ::setenv("FAKE_BATCH_GATE_DIR", gate_dir ? gate_dir : "/tmp", 1);
+    ::setenv("FAKE_BATCH_REPLAY_DELAY_MS", "200", 1);
+    const bool started = start_batch_replay(e, script, "poly-bgen-v1", ">BGEN 0 3 15,16,17,18,19,20\nRESUME 0\n"
+        ">STOP\nPP 1 6 1 1\nPP 2 6 2 1\nPP 3 6 3 1\nPP 4 6 4 1\nPP 5 6 5 1\nPP 6 6 6 1\n");
+    ::unsetenv("FAKE_BATCH_GATE_DIR");
+    ::unsetenv("FAKE_BATCH_REPLAY_DELAY_MS");
+    CHECK(started);
+    const auto owner = e.send_batch_request(11, 0, 3, "", {15, 16, 17, 18, 19, 20});
+    if (!owner) { CHECK(owner); return; }
+    expect_batch(e, owner, BatchEvent::progress);
+    CHECK(e.stop_batch_request(*owner));
+    const auto until = Engine::now_ms() + 2000;
+    int progress = 0;
+    while (Engine::now_ms() < until) {
+        const auto event = e.next_batch_event(25);
+        if (!event) continue;
+        if (event->kind == BatchEvent::progress) {
+            ++progress;
+            continue;
+        }
+        CHECK(event->owner == owner && event->kind == BatchEvent::lost_sync && progress > 1 && progress < 6);
+        CHECK(event->line.message.find("cancelled batch request did not reach a terminal record") != std::string::npos);
+        return;
+    }
+    CHECK(false);
+}
+
 static void check_batch_loss(const std::string & script) {
     const std::string protocol = "poly-bgen-v1";
     const std::string done = "DONE 1 1 1.0 0.5 length 0 0 0 1 1 0 0 0.0 1 0\n";
@@ -388,7 +459,9 @@ int main(int argc, char ** argv) {
     check_batch_startup(script);
     for (const auto * protocol : {"strata-bgen-v1", "poly-bgen-v1", "poly-qwen4-bgen-v1"}) {
         check_batch_interleave(script, protocol);
+        check_batch_stop_owner(script, protocol);
     }
+    check_batch_cancel_deadline(script);
     check_batch_loss(script);
     if (failures) { std::fprintf(stderr, "%d failure(s)\n", failures); return 1; }
     std::printf("engine_test: serial lifecycle, batch startup and BGEN ownership cases passed\n");
