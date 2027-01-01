@@ -299,7 +299,7 @@ def licenses(destination):
 # The same README ships in engine-only candidates and complete bundles. Keep its entry points usable offline.
 GUIDES = (
     "README.md", "UPSTREAM.md", "RELEASING.md", "LICENSE", "releases/1.0.0.md",
-    "docs/README.md", "docs/BUILD.md", "docs/AMD_HIP.md", "docs/PROTOCOL.md",
+    "docs/README.md", "docs/BUILD.md", "docs/AMD_HIP.md", "docs/PROTOCOL.md", "docs/BATCHING.md",
     "docs/adr/0001-upstream-first.md", "docs/roadmap/README.md", "docs/strata-poly-models.md",
     "docs/QWEN4.md", "docs/INKLING_MINI_MAINLINE.md", "docs/INKLING_MINI_HIP.md",
     "docs/NATIVE-GGUF.md", "docs/HY4.md", "docs/DEEPSEEK41-1017.md", "docs/DEEPSEEK41-1214.md",

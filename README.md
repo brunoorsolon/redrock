@@ -22,7 +22,7 @@ Match the **model files** and your **GPU architecture**. The current build targe
 | [Mistral 5 Nano Preview](docs/NATIVE-GGUF.md#mistral-5-nano-95b-a7b-preview) · Maya-S or XS | `maya-nemochonk` | ✓ | — | ✓ |
 | [Hy4.1 Flash](docs/NATIVE-GGUF.md#tencent-hy41-flash) · AngelSlim IQ2_CH and FP8 Engram | `strata-hy41-gguf` | ✓ | — | ✓ |
 
-A checkmark means the engine is selected for that bundle. It doesn't say whether a particular model fits your machine or has been [tested on your configuration](docs/roadmap/README.md#capability-inventory).
+A checkmark means the engine is selected for that bundle. It doesn't say whether a particular model fits your machine or has been [tested on your configuration](docs/roadmap/README.md#capability-inventory). The current adapter negotiates [parallel text serving](docs/BATCHING.md) with matching BGEN children for `strata`, `strata-poly` and `strata-poly-qwen4`; the other rows are serial through this adapter.
 
 ## Serve a model
 

@@ -2,18 +2,40 @@
 
 The [HTTP adapter](../frontend/strata_context.cpp) defaults to one active generation. `--parallel 1` is the same: it uses the original `GEN` path, including the child's serial cache and drafting where supported. A waiting client is not a second decoding slot.
 
-For concurrent text requests, put `--parallel N` **before** the `--` that separates adapter and child arguments. Use `N=2..8` with a child implementing one of the BGEN variants below. For example, add `--parallel 4` to the adapter options in the [launch example](../README.md#serve-a-model), leaving the model and context options after `--` unchanged. The adapter sends `BGEN` even for the first or only request in this mode. It neither interrupts and replays a lone `GEN` to start a batch nor turns on per-slot drafting. BGEN may use different prefill, cache and decode paths, affecting latency and generated text relative to `GEN`.
+For concurrent text requests, start with the standalone command for your local engine and its existing inputs. Add `--parallel 4 --metrics` **before** the `--` that separates adapter and child arguments; leave model and context options in their original positions. Use matching adapter and child builds; the child must advertise one of the BGEN variants below. The opt-in range is 2–8, and `--metrics` is optional.
 
 Supply the count once. `LLAMA_ARG_N_PARALLEL` does not select Redrock generation capacity; only the adapter command line does. Use that option, not child `--batch`, `--slots` or `--parallel`. BGEN mode refuses vision (`--mmproj`/`--mmproj-gpu`), `--batch-groups`, and batch speculation (`--batch-mtp` or an enabling `STRATA_BATCH_MTP`). Known non-BGEN packaged runners are rejected before launch; otherwise the wire handshake below decides support, not a model-name allowlist. A refused launch exits with a reason; the operator can explicitly relaunch with `--parallel 1`. Standalone operators and managing processes use the same command line and HTTP API.
 
-### HTTP capacity
+## Serial and batch controls
+
+| Setting | Default or `--parallel 1` | `--parallel 2` through `--parallel 8` |
+| --- | --- | --- |
+| Request path | `GEN` for text. A second request waits. | `BGEN` from the **first** request, even with no peers. No silent `GEN` fallback, mode switch or replay. |
+| Prompt caching | The child retains its existing serial reuse behavior. On `strata-poly-qwen4`, send `"cache_prompt": false` to reread the prompt for that request; other serial children do not receive that control. | The Qwen4 wire variant accepts the same request control; Strata and Poly BGEN return HTTP 501 for `cache_prompt: false`. This is not a cache purge or a promise of cache isolation beyond the supported protocol. |
+| Drafting | Use the engine's options after `--`, and only with supported inputs. For example, Strata uses `--mtp DIR --spec T` (`T >= 2`); Poly and Qwen4 have `--lookup N`, `--lookup 0` to disable lookup, and `--no-draft` to disable the draft block. | Serial draft settings are not a request for per-slot speculation. Per-slot drafting is not enabled by this adapter; batch-MTP controls are refused. Use `--parallel 1` to exercise the serial draft path. |
+
+BGEN can use different prefill, cache and decode paths, even at one active request. Placement and cache choices can also affect numerics. Do not assume equal tokens, faster individual responses, or improved aggregate throughput. The cached token count in OpenAI-style usage (`prompt_tokens_details.cached_tokens`) or native `/completion` timings (`cache_n`) is what the child reported, not a check of KV contents or numerical fidelity. Native timings can also carry `draft_n` and `draft_n_accepted` when the child reports drafts.
+
+## HTTP capacity
+
+On the loopback launch above (port 8080 in the [standalone example](../README.md#serve-a-model)), inspect the negotiation before increasing client concurrency:
+
+```sh
+url=http://127.0.0.1:8080
+curl -fsS "$url/health"
+curl -fsS "$url/props"
+curl -fsS "$url/slots"
+curl -fsS "$url/metrics"  # if enabled
+```
+
+If the adapter uses `--api-key`, send `Authorization: Bearer <key>` on the protected calls. Start at the reported `total_slots`, not `requested_slots`: e.g., a launch requesting four may admit two and report a smaller per-sequence context than requested. If the count is under two, the opt-in launch fails; choose another supported configuration or relaunch explicitly in serial mode.
 
 - `GET /props`: `requested_slots` and `total_slots` are the configured and effective counts. `generation_mode` is `gen` or `bgen`. `context_per_slot` (also `default_generation_settings.n_ctx`) is the actual per-sequence context in tokens, not the requested context. The adapter keeps eight positions back for BGEN and clamps the generation budget to what remains after the prompt. `shared_context_tokens: null` means no separate aggregate token pool is reported. `shared_device_memory: true` warns that batch slots still compete for memory; the context limit is not a promise that every slot can reach it together.
 - `GET /slots` (disable with `--no-slots`): effective zero-based slot IDs with `n_ctx` and `is_processing`. Processing includes prompt admission and cancellation drain, not just decode. An idle engine slot is not a promise of immediate HTTP admission: another prompt may be admitting, or a previous client may still hold a response permit.
 - `GET /metrics` (enable with `--metrics`): `llamacpp:requests_processing` counts owned native slots; `llamacpp:requests_deferred` counts tasks deferred in the adapter queue awaiting admission, not refused clients or work that has not reached that queue. Metrics and slots are sampled on the task loop. No prompt text or request identity is exposed by slot monitoring.
 - `/health` and `/v1/health` retain the existing public liveness shape, including `busy` (any processing slot) and `max_context`. Capacity and monitoring routes use the same API-key middleware as completions. Health and monitoring stop reporting usable capacity on detected transport loss; restart the adapter and child together.
 
-Status and scheduling are tested on loopback with a controlled child, not with GPU inference. See [the isolation requirements](roadmap/G-concurrency.md) and the [inherited batch protocol](https://github.com/robertkarl/UnbiasedStrata/blob/9f75192287c2abf88c77da3b4b6f54ccee01db83/docs/BATCHING.md).
+Submit text requests to the same endpoints as in serial mode. Treat HTTP 503 with `admission is full` as backpressure: reduce concurrent submissions or retry that refused request with backoff. On child loss an already-open stream can fail after HTTP 200: handle its error event or a disconnect before the expected terminal event as failure, not a completed answer. Check the process and startup log; after the old child is gone, launch a fresh adapter/child pair and recheck `/props`. The adapter does not replay interrupted requests.
 
 ## Retained source and release coverage
 
@@ -63,3 +85,26 @@ The transport is exercised over real child pipes by [`engine_test`](../frontend/
 The adapter matches the stop to the slot use, not just its number. The retained producers clear slot stop state when assigning a new request. An in-flight late stop is read before the next request for that slot on the same pipe, or handled in another request's prefill hook while the old slot is still bound or idle. No stop is sent on a replacement pipe. This follows the pinned upstream servers' stop-and-drain behavior without using `BYIELD`, speculative replay, or adding a scheduling policy.
 
 Batch writes are bounded to 5 seconds. Admission has a 600-second no-progress limit (the upstream quarantine interval); validated prompt progress resets it. Slot decode and `BSTOP` drain have a 30-second limit outside admission, because a producer can legitimately prefill before stepping any peers. An interrupted owner additionally has a 600-second wall-clock deadline from the stop request: neither prompt progress nor subsequent admissions can hold it indefinitely. More tokens are not a substitute for its terminal event. Exceeding these bounds, a bad wire record, or child death invalidates the transport, fails unfinished work, and retires the owned child; the adapter exits nonzero after giving HTTP readers a bounded opportunity to receive those failures. Recovery is a fresh adapter/child launch, as for serial child loss, not an in-process restart or silent replay. If an OS-blocked child cannot be reaped even after `SIGKILL`, the adapter reports that condition; verify the old child is gone before restarting. These limits cannot distinguish a hung child from a calculation that remains silent beyond the admission limit. The controlled HTTP and pipe tests exercise the boundaries without model weights; there is no hardware result.
+
+## Reproduce the controlled HTTP check
+
+From the root of a clean checkout with the [build prerequisites](BUILD.md#prepare-explicitly) and the locked submodule prepared (`python3 tools/redrock.py prepare`), build the CPU adapter with the CI test switches. The early steps use the pinned submodule; no model download, service manager, or GPU is needed. Leave the build outside the checkout.
+
+```sh
+WORK=$(mktemp -d)
+python3 tools/redrock.py qwen4-source --out "$WORK/adapter-source"
+GGML_DIR="$WORK/adapter-source/llama.cpp"
+BUILD="$WORK/build"
+cmake -S . -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$BUILD/bin" -DSTRATA_GGML_DIR="$GGML_DIR" \
+  -DSTRATA_PORTABLE=ON -DSTRATA_FRONTEND=ON -DSTRATA_BUILD_TESTS=ON -DSTRATA_HTTP_BATCH_TEST=ON \
+  -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_ENABLE_HIP=OFF \
+  -DGGML_NATIVE=OFF -DGGML_CPU_KLEIDIAI=OFF -DGGML_OPENMP_FETCH=OFF \
+  -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
+cmake --build "$BUILD" --parallel 4 --target unbiased-strata engine_test
+"$BUILD/bin/engine_test" "$PWD/frontend/tests/fake-engine.py"
+timeout 30 python3 frontend/tests/batch_http.py "$BUILD/bin/unbiased-strata" \
+  "$GGML_DIR/models/ggml-vocab-qwen35.gguf"
+```
+
+This builds the adapter and pipe test, **not** the native GPU engines. The Python check uses the public `--engine`, `-m` and `--parallel` options with real HTTP clients and exact wire replays. For each of the three BGEN variants it checks a request made alone, a reduction from three requested slots to two at a reported context of 64, two distinct streams with continued tokens before either finishes, bounded overload, cancellation and drained slot reuse, and child death followed by a clean launch. The same suite exercises tool and usage isolation, unsupported negotiation, malformed wire and timeout handling, plus default and explicit single-slot `GEN` with reported reuse and drafts. These are protocol and process-lifecycle results, not native overlap, VRAM fit, cache fidelity, numerical parity, throughput, or model capability results. See [request isolation](roadmap/G-concurrency.md) for scope.
