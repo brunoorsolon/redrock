@@ -19,11 +19,12 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
 import tempfile
 import threading
 import time
 
-from owned_run import OwnedRun
+from owned_run import OwnedRun, watchdog_detail
 
 HERE = Path(__file__).resolve().parent
 CHAT = "/v1/chat/completions"
@@ -468,16 +469,20 @@ def main():
     parser.add_argument("--soak-rehearsal", action="store_true", help="record a short, nonqualifying replay interval")
     args = parser.parse_args()
     mode = "guarded-cpu-fixture" if args.guarded else "cpu-fixture"
-    with adapter_fixture(args.adapter, args.vocabulary, args.attempt, mode=mode,
-                         soak=CPU_REHEARSAL if args.soak_rehearsal else None) as (run, fixture):
-        if args.soak_rehearsal:
-            rehearse(run, fixture)
-        else:
-            for cycle in (1, 2):
-                run_cycle(fixture, cycle, run.emit, controls=cycle == 2)
+    try:
+        with adapter_fixture(args.adapter, args.vocabulary, args.attempt, mode=mode,
+                             soak=CPU_REHEARSAL if args.soak_rehearsal else None) as (run, fixture):
+            if args.soak_rehearsal:
+                rehearse(run, fixture)
+            else:
+                for cycle in (1, 2):
+                    run_cycle(fixture, cycle, run.emit, controls=cycle == 2)
+    except (OSError, RuntimeError, ValueError):
+        print(f"CPU fixture failed: {watchdog_detail(args.attempt / 'trace.jsonl')}", file=sys.stderr)
+        return 1
     label = "bounded CPU soak rehearsal" if args.soak_rehearsal else "mixed turns"
     print(f"{label}: two cycles on one adapter/engine pair; trace: {run.trace}")
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

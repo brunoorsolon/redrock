@@ -652,7 +652,36 @@ def check_transport_loss(root):
     print("batch: malformed slot event fails both outstanding HTTP owners and retires the child")
 
 
-def check_batch_token_or_copy_failure(root, fault):
+def check_disconnect_with_busy_peer(root):
+    # With a bounded poll, BSTOP is already on stdin by the midpoint of the peer's uninterrupted output.
+    count = 80
+    burst = "BT 0 9707\n" * (count // 2)
+    replay = (f">BGEN 0 {count + 1} 9707\n" + admission(0, 9707, continues=True) +
+              ">BGEN 1 4 1879\n" + admission(1, 1879, continues=True) + burst +
+              ">BSTOP 1\nBDONE 1 1 cancel 1\n" + burst + f"BDONE 0 {count + 1} length 1\n"
+              ">BGEN 0 1 11\n" + admission(0, 11))
+    name = "busy-peer"
+    with batch_server(root, name, replay, startup=STARTUP.replace("64", "128"),
+                      FAKE_BATCH_REPLAY_DELAY_MS="60") as (port, _):
+        with completion(port, [9707], count + 1, stream=True) as peer:
+            stream = events(peer)
+            assert next(texts(stream)) == "Hello"
+            with post_completion(port, [1879], 4):
+                assert next(texts(stream)) == "Hello"  # child sent BADM for the ordinary request
+            log = root / f"{name}.log"
+            until = time.monotonic() + 2.5
+            while "cancel task, id_task =" not in log.read_text():
+                assert time.monotonic() < until, "busy peer prevented disconnect polling"
+                time.sleep(0.01)
+            wait_for_log(root / f"{name}.wire", "BSTOP 1")
+            tail = list(stream)
+            assert list(texts(tail)) == ["Hello"] * (count - 1), tail
+            assert_finished(tail, "length", count + 1, 1, 0)
+        assert one(port, [11], 1) == ","
+    print("batch: disconnected ordinary request stops while its peer keeps streaming")
+
+
+def check_malformed_batch_event(root, fault):
     invalid_id = 2147483647  # valid wire integer, outside the fixture vocabulary
     protocol = STRATA if fault == "copy" else POLY
     startup = STARTUP.replace(POLY, protocol)
@@ -661,6 +690,12 @@ def check_batch_token_or_copy_failure(root, fault):
     if fault == "copy":
         reply = reply.removesuffix("BADM 1 1\n") + "ERR batch admission copy failed\n"
         reason = b"expected BADM after admission DONE"
+    elif fault == "admission-cancel":
+        reply = admit(1, 1879, finish="cancel")
+        reason = b"unexpected admission cancellation"
+    elif fault == "decode-cancel":
+        reply += "BT 1 1879\nBDONE 1 2 cancel 1\n"
+        reason = b"unexpected slot cancellation"
     else:
         if fault == "decode-token":
             reply += f"BT 1 {invalid_id}\n"
@@ -677,7 +712,7 @@ def check_batch_token_or_copy_failure(root, fault):
                     body = res.read()
                     assert res.status == 200 and body.count(b'"error"') == 1 and reason in body, body
                     assert b"[DONE]" not in body and b'"finish_reason":"length"' not in body, body
-                    if res is owner and fault != "decode-token":
+                    if res is owner and fault not in ("decode-token", "decode-cancel"):
                         assert b" world" not in body, body  # an unconfirmed admission cannot publish its first token
         assert proc.wait(timeout=5) == 1
         assert not Path(f"/proc/{pid}").exists(), pid
@@ -793,7 +828,9 @@ cases = [
     (check_stops, False),
     (check_chat,),
     (check_transport_loss,),
-    *((check_batch_token_or_copy_failure, fault) for fault in ("admission-token", "decode-token", "copy")),
+    (check_disconnect_with_busy_peer,),
+    *((check_malformed_batch_event, fault) for fault in
+      ("admission-token", "decode-token", "copy", "admission-cancel", "decode-cancel")),
     *((check, protocol) for protocol in (POLY, STRATA, QWEN4)
       for check in (check_overlap, check_sampling_contract, check_decode_and_queue_cancel)),
     *((check_poly_request_seed, protocol) for protocol in (POLY, QWEN4)),
