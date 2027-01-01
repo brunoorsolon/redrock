@@ -604,7 +604,15 @@ struct strata_context_impl {
                     t.id, t.params.sampling.grammar.grammar.size());
         }
 
-        const auto options = generation_options(t, slot.images_path, slot.image_keys);
+        const auto batch = batch_index >= 0 ? engine.batch_capacity() : std::nullopt;
+        const bool cache_control = batch ? batch->protocol == strata_frontend::BatchProtocol::poly_qwen4_bgen_v1
+                                         : engine_is_poly_qwen4;
+        if (batch && !cache_control && !t.params.cache_prompt) {
+            send_error(t, "this batch protocol does not support cache_prompt=false", ERROR_TYPE_NOT_SUPPORTED);
+            slot.release();
+            return;
+        }
+        const auto options = generation_options(t, slot.images_path, slot.image_keys, cache_control);
         const std::string header = (slot.images_path.empty() ? "GEN " : "GENI ") + std::to_string(slot.n_predict) + options;
         if (batch_index >= 0) {
             slot.batch_owner = engine.send_batch_request(t.id, batch_index, slot.n_predict,
@@ -637,7 +645,7 @@ struct strata_context_impl {
     // `GEN <max_new> key=value...` from the request's sampling parameters. Absent keys mean greedy to the engine
     // (generate.cpp: "Absent = greedy"), so temperature <= 0 sends none of them.
     std::string generation_options(const server_task & t, const std::string & images_path,
-                                   const std::vector<uint64_t> & image_keys) const {
+                                   const std::vector<uint64_t> & image_keys, bool cache_control) const {
         const auto & s = t.params.sampling;
         std::string h;
         char b[128];
@@ -668,8 +676,7 @@ struct strata_context_impl {
             }
             h += lb;
         }
-        // This is a capability of the packaged runner, not of its selected model.
-        if (!t.params.cache_prompt && engine_is_poly_qwen4) h += " cache_prompt=0";
+        if (!t.params.cache_prompt && cache_control) h += " cache_prompt=0";
         if (!images_path.empty()) {
             // GENI <max_new> [key=value ...] image_pad=<id> <file> <ids>: the engine reads strata-vision records from the
             // file and places them at the runs of image_pad (src/poly/main.cpp take_pictures, generate.cpp for strata)
@@ -958,6 +965,10 @@ struct strata_context_impl {
             case EngineLine::TOKEN:
                 if (!slot.cancelled && slot.has_next_token) {
                     on_token(slot, line.token);
+                } else if (slot.batch_owner && !slot.cancelled) {
+                    // A client-side stop hides later tokens, but the child can still decode until BDONE.
+                    ++slot.stats.n_gen;
+                    slot.stats.update_gen_last();
                 }
                 break;
 
@@ -1184,8 +1195,13 @@ struct strata_context_impl {
         res->index   = t.index;
 
         if (t.params.stream) {
-            res->content = "";
-            res->tokens  = llama_tokens{};
+            if (slot.batch_owner) {
+                // A buffered prefix of a stop string is ordinary text if generation ends without matching it.
+                const size_t end = validate_utf8(slot.generated_text);
+                if (end > slot.n_sent_text) {
+                    res->content = slot.generated_text.substr(slot.n_sent_text, end - slot.n_sent_text);
+                }
+            }
         } else {
             res->content = std::move(slot.generated_text);
             res->tokens  = std::move(slot.generated_tokens);

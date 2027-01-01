@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Loopback HTTP admission over a negotiated BGEN child, with no model or GPU."""
+"""Loopback HTTP admission and isolation over a BGEN child, with no model or GPU."""
 
 from contextlib import contextmanager
 from http.client import HTTPConnection
+from itertools import zip_longest
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,10 @@ import time
 ADAPTER, VOCAB = sys.argv[1:]
 CHILD = Path(__file__).with_name("fake-engine.py").resolve()
 STARTUP = "INFO context=64 batch_slots=2\nREADY 64 stop batch=poly-bgen-v1\n"
+CHAT_STARTUP = STARTUP.replace("64", "2048").replace("poly-bgen", "poly-qwen4-bgen")
+CHAT_ARGS = ["--jinja", "--reasoning-format", "deepseek", "--chat-template-file",
+             str(CHILD.parent / "data/qwen4-chat-template.jinja")]
+AUTH = {"Authorization": "Bearer batch-fixture-key"}
 
 
 def command(*args):
@@ -57,17 +62,20 @@ def server(log, args, **env):
 
 
 @contextmanager
-def post_completion(port, prompt, tokens, *, stream=False):
+def post(port, path, body, headers=None):
     conn = HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        body = {"prompt": prompt, "max_tokens": tokens, "temperature": 0, "stream": stream}
-        if stream:
-            body["stream_options"] = {"include_usage": True}
-        conn.request("POST", "/v1/completions", json.dumps(body), {"Content-Type": "application/json"})
+        conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json", **(headers or {})})
         yield conn
     finally:
         conn.close()
 
+
+def post_completion(port, prompt, tokens, *, stream=False, **params):
+    body = {"prompt": prompt, "max_tokens": tokens, "temperature": 0, "stream": stream, **params}
+    if stream:
+        body["stream_options"] = {"include_usage": True}
+    return post(port, "/v1/completions", body)
 
 @contextmanager
 def completion(*args, **kwargs):
@@ -100,9 +108,10 @@ def one(port, prompt, budget):
         return result["choices"][0]["text"]
 
 
-def admission(slot, token, *, continues=False):
-    finish = "length" if continues else "stop"
-    return (f"RESUME 0\nT {token}\nDONE 1 1 1 1 {finish} 0 0 0 1 1 0 0 0 1 0\n"
+def admission(slot, token, *, continues=False, prompt=1, cached=0, finish="stop"):
+    if continues:
+        finish = "length"
+    return (f"RESUME {cached}\nT {token}\nDONE 1 {prompt} 1 1 {finish} 0 0 {cached} 1 1 0 0 0 1 0\n"
             f"BADM {slot} {int(continues)}\n")
 
 
@@ -141,6 +150,13 @@ def check_overlap(root, expected_single):
                 assert end_a[-1]["usage"]["completion_tokens"] == 2, end_a
                 until = deadline()
                 while True:
+                    with completion(port, [11], 1, cache_prompt=False) as unsupported:
+                        if unsupported.status == 501:
+                            assert "cache_prompt=false" in json.load(unsupported)["error"]["message"]
+                            break
+                        assert unsupported.status == 503 and time.monotonic() < until
+                    time.sleep(0.01)
+                while True:
                     with completion(port, [11], 1) as refused:
                         if refused.status == 500:
                             assert "admission refused" in json.load(refused)["error"]["message"]
@@ -151,6 +167,144 @@ def check_overlap(root, expected_single):
                 end_b = list(stream_b)
                 assert end_b[-1]["usage"]["completion_tokens"] == 2, end_b
     print("batch: interleaved continued output, reduced capacity, bounded 503s, refusal, and slot reuse")
+
+
+def check_stops(root):
+    replay = (">BGEN 0 4 9707\n" + admission(0, 9707, continues=True) +
+              ">BGEN 1 2 1879\nRESUME 0\nBT 0 1879\n" +
+              admission(1, 11, continues=True).removeprefix("RESUME 0\n") +
+              "BT 0 11\nBT 1 1879\nBT 0 9707\nBDONE 1 2 length 1\nBDONE 0 4 length 1\n")
+    with server(root / "stops.log", ["--test-http-batch"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
+                FAKE_BATCH_REPLAY=replay) as (port, _):
+        with completion(port, [9707], 4, stream=True, stop=[" world,"]) as a:
+            stream_a = events(a)
+            assert next(texts(stream_a)) == "Hello"
+            with completion(port, [1879], 2, stream=True, stop=[" world!"]) as b:
+                for stream, suffix, reason, n in [(stream_a, "", "stop", 4), (events(b), ", world", "length", 2)]:
+                    chunks = list(stream)
+                    assert "".join(texts(chunks)) == suffix, chunks
+                    assert_finished(chunks, reason, n, 1, 0)
+    print("batch: split stop is hidden, unmatched stop prefix is flushed at length, and drained tokens count once")
+
+
+def assert_finished(chunks, reason, n, prompt, cached):
+    assert len({chunk["id"] for chunk in chunks}) == 1, chunks
+    assert [choice["finish_reason"] for chunk in chunks for choice in chunk["choices"]
+            if choice["finish_reason"] is not None] == [reason], chunks
+    assert [chunk["usage"] for chunk in chunks if chunk.get("usage") is not None] == [{
+        "completion_tokens": n, "prompt_tokens": prompt, "total_tokens": n + prompt,
+        "prompt_tokens_details": {"cached_tokens": cached},
+    }], chunks
+
+
+def chat_body(owner, **params):
+    return {"messages": [{"role": "user", "content": f"Check {owner}"}], "temperature": 0,
+            "tools": [{"type": "function", "function": {"name": f"tool_{owner}", "parameters": {
+                "type": "object", "properties": {"value": {"type": "string"}}, "required": ["value"],
+            }}}], **params}
+
+
+def json_post(port, path, body):
+    with post(port, path, body, AUTH) as conn:
+        res = conn.getresponse()
+        assert res.status == 200, (res.status, res.read())
+        return json.load(res)
+
+
+def assert_chat(parts, owner):
+    assert "".join(p.get("content") or "" for p in parts) == f"Answer {owner}."
+    assert "".join(p.get("reasoning_content") or "" for p in parts) == f"Plan {owner}."
+    calls = [c for part in parts for c in part.get("tool_calls") or []]
+    assert {c.get("index", 0) for c in calls} == {0}, calls
+    ids = [c["id"] for c in calls if c.get("id")]
+    assert len(ids) == 1, calls
+    assert "".join(c["function"].get("name") or "" for c in calls) == f"tool_{owner}", calls
+    arguments = "".join(c["function"].get("arguments") or "" for c in calls)
+    assert json.loads(arguments) == {"value": f"result_{owner}"}, calls
+    return ids[0]
+
+
+def check_chat(root):
+    path = "/v1/chat/completions"
+    args = [*CHAT_ARGS, "--api-key", "batch-fixture-key"]
+    # Use the actual template/tokenizer to obtain wire IDs without loading weights.
+    with server(root / "chat-template.log", args, FAKE_CONTEXT="2048", FAKE_BATCH_ARG="") as (port, _):
+        def tokenize(text):
+            return json_post(port, "/tokenize", {"content": text})["tokens"]
+
+        def prompt_ids(body):
+            rendered = json_post(port, "/apply-template", body)["prompt"]
+            return tokenize(rendered)
+
+        a = chat_body("alpha", temperature=0.25, top_k=7, top_p=0.5, min_p=0, seed=17, cache_prompt=False)
+        b = chat_body("beta", temperature=0.75, top_k=11, top_p=0.9, min_p=0, seed=29)
+        b["messages"][0]["content"] += " with a second instruction"
+        ap, bp = prompt_ids(a), prompt_ids(b)
+        assert len(ap) != len(bp)
+        # Start inside the thinking block opened by the template, then interleave tool argument pieces.
+        def output_ids(owner):
+            return tokenize(f"Plan {owner}.</think>Answer {owner}.<tool_call>\n<function=tool_{owner}>\n"
+                            f"<parameter=value>\nresult_{owner}\n</parameter>\n</function>\n</tool_call>")
+
+        eos, = tokenize("<|im_end|>")
+        at, bt = output_ids("alpha") + [eos], output_ids("beta") + [eos]
+        # One client-supplied continuation (a tool-result turn) with its own prior tool name and argument.
+        follow = chat_body("alpha", max_tokens=1)
+        follow["messages"] += [
+            {"role": "assistant", "content": "Answer alpha.", "tool_calls": [
+                {"id": "prior_alpha", "type": "function", "function": {"name": "tool_alpha",
+                 "arguments": '{"value":"result_alpha"}'}}]},
+            {"role": "tool", "tool_call_id": "prior_alpha", "content": "alpha tool confirmed"},
+        ]
+        fp = prompt_ids(follow)
+        answer = tokenize("Confirmed")
+        assert len(answer) == 1
+
+    def wire(ids):
+        return ",".join(map(str, ids))
+
+    for stream_b in (True, False):
+        gate = f"finish-chat-{stream_b}"
+        replay = (
+            f">BGEN 0 {len(at) + 1} temperature=0.25 top_p=0.5 top_k=7 seed=17 cache_prompt=0 {wire(ap)}\n"
+            + admission(0, at[0], continues=True, prompt=len(ap))
+            + f">BGEN 1 {len(bt) + 2} temperature=0.75 top_p=0.9 top_k=11 seed=29 {wire(bp)}\n"
+            + f"RESUME 3\nBT 0 {at[1]}\n"
+            + admission(1, bt[0], continues=True, prompt=len(bp), cached=3).removeprefix("RESUME 3\n")
+            + "".join(f"BT {slot} {token}\n" for pair in zip_longest(at[2:], bt[1:])
+                      for slot, token in enumerate(pair) if token is not None)
+            + f"@{gate}\nBDONE 0 {len(at)} stop 1\nBDONE 1 {len(bt)} stop 1\n"
+            + f">BGEN 0 1 {wire(fp)}\n" + admission(0, answer[0], prompt=len(fp), cached=5, finish="length")
+        )
+        with server(root / f"chat-{stream_b}.log", ["--test-http-batch", *args], FAKE_STARTUP=CHAT_STARTUP,
+                    FAKE_BATCH_ARG="3", FAKE_BATCH_REPLAY=replay, FAKE_BATCH_GATE_DIR=str(root)) as (port, _):
+            with post(port, path, a) as unauthorized:
+                assert unauthorized.getresponse().status == 401
+            with post(port, path, {**a, "max_tokens": len(at) + 1, "stream": True}, AUTH) as ca:
+                ar = ca.getresponse()
+                with post(port, path, {**b, "max_tokens": len(bt) + 2, "stream": stream_b}, AUTH) as cb:
+                    if stream_b:
+                        br = cb.getresponse()
+                    (root / gate).touch()
+                    ac = list(events(ar))
+                    if stream_b:
+                        bc = list(events(br))
+                    else:
+                        br = cb.getresponse()
+                        assert br.status == 200, (br.status, br.read())
+                        bc = [json.load(br)]
+                    assert_finished(ac, "tool_calls", len(at), len(ap), 0)
+                    assert_finished(bc, "tool_calls", len(bt), len(bp), 3)
+                    assert ac[0]["id"] != bc[0]["id"]
+                    aid = assert_chat([choice["delta"] for c in ac for choice in c["choices"]], "alpha")
+                    bid = assert_chat([choice["delta" if stream_b else "message"] for c in bc
+                                       for choice in c["choices"]], "beta")
+                    assert aid != bid
+            result = json_post(port, path, follow)
+            assert_finished([result], "length", 1, len(fp), 5)
+            assert result["choices"][0]["message"]["reasoning_content"] == "Confirmed"
+    print("batch: authenticated chat streams/ordinary replies isolate sampling, reasoning, text, tool fragments, "
+          "cache flags/counters and a tool-result continuation")
 
 
 def check_serial_contention(root):
@@ -201,6 +355,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert failed.returncode == 1 and b"engine admitted 1 of 3 requested slots" in failed.stderr, failed.stderr
     check_serial_contention(root)
     check_overlap(root, single)
+    check_stops(root)
+    check_chat(root)
     check_transport_loss(root)
     with server(root / "fresh.log", ["--test-http-batch"], FAKE_STARTUP=STARTUP, FAKE_BATCH_ARG="3",
                 FAKE_BATCH_REPLAY=">BGEN 0 1 11\n" + admission(0, 11)) as (port, _):
