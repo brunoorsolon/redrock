@@ -631,6 +631,40 @@ def check_transport_loss(root):
     print("batch: malformed slot event fails both outstanding HTTP owners and retires the child")
 
 
+def check_batch_token_or_copy_failure(root, fault):
+    invalid_id = 2147483647  # valid wire integer, outside the fixture vocabulary
+    protocol = STRATA if fault == "copy" else POLY
+    startup = STARTUP.replace(POLY, protocol)
+    admit = partial(admission, protocol=protocol)
+    reply = admit(1, invalid_id if fault == "admission-token" else 1879, continues=True)
+    if fault == "copy":
+        reply = reply.removesuffix("BADM 1 1\n") + "ERR batch admission copy failed\n"
+        reason = b"expected BADM after admission DONE"
+    else:
+        if fault == "decode-token":
+            reply += f"BT 1 {invalid_id}\n"
+        reason = b"batch token is outside the vocabulary"
+    replay = (">BGEN 0 3 9707\n" + admit(0, 9707, continues=True) +
+              ">BGEN 1 3 1879\n@give-fault\n" + reply)
+    with batch_server(root, fault, replay, startup=startup) as (port, proc):
+        with completion(port, [9707], 3, stream=True) as peer:
+            assert next(texts(events(peer))) == "Hello"
+            with completion(port, [1879], 3, stream=True) as owner:
+                pid = child_pid(root, fault)
+                (root / "give-fault").touch()
+                for res in (owner, peer):
+                    body = res.read()
+                    assert res.status == 200 and body.count(b'"error"') == 1 and reason in body, body
+                    assert b"[DONE]" not in body and b'"finish_reason":"length"' not in body, body
+                    if res is owner and fault != "decode-token":
+                        assert b" world" not in body, body  # an unconfirmed admission cannot publish its first token
+        assert proc.wait(timeout=5) == 1
+        assert not Path(f"/proc/{pid}").exists(), pid
+    with batch_server(root, f"fresh-{fault}", ">BGEN 0 1 11\n" + admit(0, 11), startup=startup) as (port, _):
+        assert one(port, [11], 1) == ","
+    print(f"batch: {fault} fails both owners, reaps the child and permits a fresh launch")
+
+
 def check_launch(root):
     args_file = root / "invalid.args"
 
@@ -738,6 +772,7 @@ cases = [
     (check_stops, False),
     (check_chat,),
     (check_transport_loss,),
+    *((check_batch_token_or_copy_failure, fault) for fault in ("admission-token", "decode-token", "copy")),
     *((check, protocol) for protocol in (POLY, STRATA, QWEN4)
       for check in (check_overlap, check_sampling_contract, check_decode_and_queue_cancel)),
     *((check_failed_child, "killed", b"batch child", protocol) for protocol in (POLY, STRATA, QWEN4)),

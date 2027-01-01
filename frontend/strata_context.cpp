@@ -537,6 +537,11 @@ struct strata_context_impl {
             fail_batch("batch event did not match its HTTP request");
             return;
         }
+        if (event.kind == BatchEvent::token &&
+            (event.line.token < 0 || event.line.token >= llama_vocab_n_tokens(vocab))) {
+            fail_batch("batch token is outside the vocabulary");
+            return;
+        }
         // A terminal event for one slot can arrive while a different slot is admitting.
         if (event.kind == BatchEvent::admitted || event.kind == BatchEvent::rejected ||
             (event.kind == BatchEvent::done && slot.batch_owner == admitting_owner)) {
