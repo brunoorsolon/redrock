@@ -460,6 +460,35 @@ def batch_server(root, name, replay, *, startup=STARTUP, fast=False, **env):
                   **({"REDROCK_TEST_BATCH_TIMEOUTS": "1"} if fast else {}), **env)
 
 
+def check_sampling_contract(root, protocol):
+    replay = ">BGEN 0 2 9707\n" + admission(0, 9707, continues=True, protocol=protocol)
+    if protocol == QWEN4:
+        replay += (">BGEN 1 1 logit_bias=11:-100,1879:2.5,9707:-125 11\n" +
+                   admission(1, 1879, finish="length", protocol=protocol))
+    replay += "@release-peer\nBT 0 9707\nBDONE 0 2 length 1\n"
+    with batch_server(root, "sampling", replay, startup=STARTUP.replace(POLY, protocol)) as (port, _):
+        with completion(port, [9707], 2, stream=True) as peer:
+            stream = events(peer)
+            assert next(texts(stream)) == "Hello"
+            with completion(port, [11], 1, stream=True, ignore_eos=True) as refused:
+                assert refused.status == 501, (refused.status, refused.read())
+                assert "ignore_eos" in json.load(refused)["error"]["message"]
+            bias = {"11": False, "1879": 2.5, "9707": -125}
+            if protocol == QWEN4:
+                with completion(port, [11], 1, logit_bias={"11": 1e100}) as invalid:
+                    assert invalid.status == 400, (invalid.status, invalid.read())
+                    assert "logit_bias" in json.load(invalid)["error"]["message"]
+                assert one(port, [11], 1, logit_bias=bias) == " world"
+            else:
+                with completion(port, [11], 1, logit_bias=bias) as refused:
+                    assert refused.status == 501, (refused.status, refused.read())
+                    assert "logit_bias" in json.load(refused)["error"]["message"]
+            (root / "release-peer").touch()
+            remaining = list(stream)
+            assert list(texts(remaining)) == ["Hello"], remaining
+            assert_finished(remaining, "length", 2, 1, 0)
+
+
 def check_admission_cancel(root):
     # While admission is quiet longer than the decode timeout, the active peer is not stalled by definition.
     replay = (">BGEN 0 3 9707\n" + admission(0, 9707, continues=True) +
@@ -661,13 +690,14 @@ def check_serial_defaults(root):
     for args in ([], ["--parallel", "1"]):
         log = root / "serial.log"
         args_file = root / "serial.args"
-        replay = (">GEN 55 9707\nRESUME 0\nT 9707\nT 1879\nDONE 2 1 1 1 stop 1 2 0\n"
+        replay = (">GEN 55 logit_bias=11:2.5 9707\nRESUME 0\nT 9707\nT 1879\nDONE 2 1 1 1 stop 1 2 0\n"
                   ">GEN 1 9707\nRESUME 1\nT 9707\nDONE 1 1 1 1 length 0 0 1\n")
         with server(log, [*args, "--", *DRAFT_ARGS], FAKE_BATCH_ARG="", FAKE_STARTUP=STARTUP,
                     FAKE_BATCH_REPLAY=replay, FAKE_ARGS_FILE=str(args_file), LLAMA_ARG_N_PARALLEL="8") as (port, _):
             assert args_file.read_text().splitlines() == ["--serve", *DRAFT_ARGS]
             assert_capacity(port, 1, 1, 64)
-            first = json_post(port, "/completion", {"prompt": [9707], "n_predict": 1000, "temperature": 0})
+            first = json_post(port, "/completion", {"prompt": [9707], "n_predict": 1000, "temperature": 0,
+                                                     "logit_bias": {"11": 2.5}})
             assert first["content"] == "Hello world" and first["tokens_predicted"] == 2, first
             timings = first["timings"]
             assert (timings["draft_n"], timings["draft_n_accepted"], timings["cache_n"]) == (2, 1, 0), timings
@@ -677,7 +707,7 @@ def check_serial_defaults(root):
                 parts = native_events(res)
                 assert [(part["stop"], part["id_slot"]) for part in parts] == [(False, -1), (True, 0)]
                 assert parts[-1]["timings"]["cache_n"] == 1, parts
-    print("serial: default and explicit one retain GEN, draft options/counters and reported prompt reuse")
+    print("serial: default and explicit one retain GEN, draft options/counters, prompt reuse and bias forwarding")
 
 
 def run_fixture(check, *args):
@@ -709,7 +739,7 @@ cases = [
     (check_chat,),
     (check_transport_loss,),
     *((check, protocol) for protocol in (POLY, STRATA, QWEN4)
-      for check in (check_overlap, check_decode_and_queue_cancel)),
+      for check in (check_overlap, check_sampling_contract, check_decode_and_queue_cancel)),
     *((check_failed_child, "killed", b"batch child", protocol) for protocol in (POLY, STRATA, QWEN4)),
 ]
 with ThreadPoolExecutor(max_workers=4) as pool:

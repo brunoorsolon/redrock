@@ -33,6 +33,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <mutex>
@@ -585,7 +586,7 @@ struct strata_context_impl {
     void launch(Slot & slot, server_task && task, int batch_index = -1) {
         slot.release();
         slot.task = std::make_unique<server_task>(std::move(task));
-        const server_task & t = *slot.task;
+        server_task & t = *slot.task;
 
         if (!engine.alive()) {
             send_error(t, "the engine is not running", ERROR_TYPE_UNAVAILABLE);
@@ -640,14 +641,35 @@ struct strata_context_impl {
         }
 
         const auto batch = batch_index >= 0 ? engine.batch_capacity() : std::nullopt;
-        const bool cache_control = batch ? batch->protocol == strata_frontend::BatchProtocol::poly_qwen4_bgen_v1
-                                         : engine_is_poly_qwen4;
-        if (batch && !cache_control && !t.params.cache_prompt) {
-            send_error(t, "this batch protocol does not support cache_prompt=false", ERROR_TYPE_NOT_SUPPORTED);
-            slot.release();
-            return;
+        const bool qwen4_batch = batch && batch->protocol == strata_frontend::BatchProtocol::poly_qwen4_bgen_v1;
+        const bool cache_control = batch ? qwen4_batch : engine_is_poly_qwen4;
+        const bool bias_control = batch ? qwen4_batch : !engine_is_poly && !engine_is_hy4;
+        if (batch) {
+            const char * unsupported = nullptr;
+            auto & sampling = t.params.sampling;
+            if (sampling.ignore_eos) {
+                unsupported = "ignore_eos=true";
+            } else if (!bias_control && !sampling.logit_bias.empty()) {
+                unsupported = "logit_bias";
+            } else if (!cache_control && !t.params.cache_prompt) {
+                unsupported = "cache_prompt=false";
+            }
+            if (unsupported) {
+                send_error(t, std::string("this batch protocol does not support ") + unsupported, ERROR_TYPE_NOT_SUPPORTED);
+                slot.release();
+                return;
+            }
+            for (auto & bias : sampling.logit_bias) {
+                // The HTTP schema represents a token ban as -inf; Qwen4's wire uses -100.
+                if (std::isinf(bias.bias) && bias.bias < 0.0f) bias.bias = -100.0f;
+                if (!std::isfinite(bias.bias)) {
+                    send_error(t, "logit_bias must be finite or a token ban", ERROR_TYPE_INVALID_REQUEST);
+                    slot.release();
+                    return;
+                }
+            }
         }
-        const auto options = generation_options(t, slot.images_path, slot.image_keys, cache_control);
+        const auto options = generation_options(t, slot.images_path, slot.image_keys, cache_control, bias_control);
         const std::string header = (slot.images_path.empty() ? "GEN " : "GENI ") + std::to_string(slot.n_predict) + options;
         if (batch_index >= 0) {
             slot.batch_owner = engine.send_batch_request(t.id, batch_index, slot.n_predict,
@@ -680,7 +702,7 @@ struct strata_context_impl {
     // `GEN <max_new> key=value...` from the request's sampling parameters. Absent keys mean greedy to the engine
     // (generate.cpp: "Absent = greedy"), so temperature <= 0 sends none of them.
     std::string generation_options(const server_task & t, const std::string & images_path,
-                                   const std::vector<uint64_t> & image_keys, bool cache_control) const {
+                                   const std::vector<uint64_t> & image_keys, bool cache_control, bool bias_control) const {
         const auto & s = t.params.sampling;
         std::string h;
         char b[128];
@@ -702,7 +724,7 @@ struct strata_context_impl {
                           (double) s.penalty_repeat, (double) s.penalty_freq, (double) s.penalty_present);
             h += b;
         }
-        if (!s.logit_bias.empty() && !engine_is_poly && !engine_is_hy4) {
+        if (bias_control && !s.logit_bias.empty()) {
             std::string lb = " logit_bias=";
             for (size_t i = 0; i < s.logit_bias.size(); ++i) {
                 if (i) lb += ',';
