@@ -18,6 +18,8 @@
 #include <tuple>
 #include <vector>
 
+using strata_frontend::BatchEvent;
+using strata_frontend::BatchOwner;
 using strata_frontend::BatchProtocol;
 using strata_frontend::Engine;
 using strata_frontend::EngineLine;
@@ -125,6 +127,169 @@ static void check_batch_startup(const std::string & script) {
     CHECK(launch(4, info + ready)); // a fresh child can negotiate after failed startup
 }
 
+static bool start_batch_replay(Engine & e, const std::string & script, const std::string & protocol,
+                               const std::string & replay) {
+    const std::string startup = "INFO context=3072 batch_slots=2\nREADY 3072 stop batch=" + protocol + "\n";
+    ::setenv("FAKE_STARTUP", startup.c_str(), 1);
+    ::setenv("FAKE_BATCH_ARG", "2", 1);
+    ::setenv("FAKE_BATCH_REPLAY", replay.c_str(), 1);
+    std::string err;
+    const bool ok = e.start(script, {script}, err, 2) && e.wait_ready(err, 2);
+    ::unsetenv("FAKE_STARTUP");
+    ::unsetenv("FAKE_BATCH_ARG");
+    ::unsetenv("FAKE_BATCH_REPLAY");
+    if (!ok) std::fprintf(stderr, "start batch replay: %s\n", err.c_str());
+    return ok;
+}
+
+static EngineLine expect_batch(Engine & e, const std::optional<BatchOwner> & owner, BatchEvent::Kind kind) {
+    const auto event = e.next_batch_event(1000);
+    CHECK(event && event->kind == kind && event->owner == owner);
+    return event ? event->line : EngineLine{};
+}
+
+static void check_batch_interleave(const std::string & script, const std::string & protocol) {
+    Engine e;
+    const bool strata = protocol == "strata-bgen-v1";
+    const bool qwen4 = protocol == "poly-qwen4-bgen-v1";
+    const std::string first_done = "DONE 1 2 3.0 0.5 length 0 0 1 4 4 0 0 0.0 1 0" +
+        std::string(strata ? " 0 0 0 0 1 chunk=1 experts_streamed=0\n" : "\n");
+    CHECK(start_batch_replay(e, script, protocol,
+        std::string(">BGEN 0 4 temperature=0.6 15,16\nRESUME 1\nPP 2 2 1 1000.0\n") +
+        (strata ? "REUSED 1\n" : "") + "T 101\n" + first_done + "BADM 0 1\n" +
+        ">BGEN 1 1 25\nRESUME 0\nBT 0 102\nPP 1 1 1 1000.0\nT 201\n"
+        "DONE 1 1 1.0 0.5 length 0 0 0 4 4 0 0 0.0 1 0" +
+        (strata ? " chunk=1 experts_streamed=0\n" : "\n") + "BT 0 103\n" +
+        (qwen4 ? "TTRACE {\"kind\":\"request_done\"}\n" : "") + "BADM 1 0\n" +
+        ">BGEN 1 3 35\nERR BGEN: no such free slot (--batch 2) or a bad max_new\n" +
+        ">BGEN 1 3 45\nRESUME 0\nBDONE 0 3 " + (strata ? "nonfinite" : "stop") + " 2.5\n" +
+        (qwen4 ? "T 401\nDONE 1 1 1.0 0.5 length 0 0 0 4 4 0 0 0.0 1 0\nBADM 1 1\nBDONE 1 1 length 0.0\n" :
+                 "T 401\nDONE 1 1 1.0 0.5 stop 0 0 0 4 4 0 0 0.0 1 0" +
+                     std::string(strata ? " chunk=1 experts_streamed=0\n" : "\n") + "BADM 1 0\n")));
+    CHECK(!e.send_request("GEN 1", {33}) && !e.stop());
+    EngineLine serial;
+    CHECK(!e.next_line(serial, 0));
+    std::string reply, err;
+    CHECK(!e.command("VRAM", "VRAM", reply, err));
+    CHECK(!e.send_batch_request(11, 2, 1, "", {15})); // actual negotiated capacity, not a filename/guess
+    CHECK(!e.send_batch_request(11, 0, 1, "\nBGEN 1 1", {15}));
+
+    const auto a = e.send_batch_request(11, 0, 4, "temperature=0.6", {15, 16});
+    CHECK(a && a->request_id == 11 && a->slot == 0 && e.busy());
+    CHECK(!e.send_batch_request(22, 1, 1, "", {25})); // until BADM, the control stream still belongs to A
+    auto line = expect_batch(e, a, BatchEvent::progress);
+    CHECK(line.kind == EngineLine::RESUME && line.n == 1);
+    line = expect_batch(e, a, BatchEvent::progress);
+    CHECK(line.kind == EngineLine::PP && line.pp_done == 2 && line.pp_total == 2);
+    if (strata) {
+        line = expect_batch(e, a, BatchEvent::progress);
+        CHECK(line.kind == EngineLine::REUSED && line.n == 1);
+    }
+    CHECK(expect_batch(e, a, BatchEvent::token).token == 101);
+    expect_batch(e, a, BatchEvent::admitted);
+    CHECK(e.busy() && !e.send_batch_request(11, 1, 1, "", {25}) && !e.send_batch_request(22, 0, 1, "", {25}));
+
+    const auto b = e.send_batch_request(22, 1, 1, "", {25});
+    CHECK(b && b->request_id == 22 && b->slot == 1);
+    CHECK(expect_batch(e, b, BatchEvent::progress).kind == EngineLine::RESUME);
+    CHECK(expect_batch(e, a, BatchEvent::token).token == 102);
+    CHECK(expect_batch(e, b, BatchEvent::progress).pp_done == 1);
+    CHECK(expect_batch(e, a, BatchEvent::token).token == 103);
+    CHECK(expect_batch(e, b, BatchEvent::token).token == 201);
+    CHECK(!e.send_batch_request(33, 1, 3, "", {35})); // consume the preceding owner's queued terminal first
+    line = expect_batch(e, b, BatchEvent::done);
+    CHECK(line.produced == 1 && line.prompt_n == 1 && line.decode_ms == 0.5 && line.finish == "length");
+    CHECK(e.busy());
+
+    const auto refused = e.send_batch_request(33, 1, 3, "", {35});
+    CHECK(refused && b && refused->slot == b->slot && refused->slot_use != b->slot_use);
+    CHECK(expect_batch(e, refused, BatchEvent::rejected).message == "batch admission refused");
+    CHECK(e.busy() && e.batch_capacity());
+    const auto c = e.send_batch_request(44, 1, 3, "", {45});
+    CHECK(c && c->slot == 1 && c->request_id == 44);
+    CHECK(expect_batch(e, c, BatchEvent::progress).kind == EngineLine::RESUME);
+    line = expect_batch(e, a, BatchEvent::done);
+    CHECK(line.produced == 3 && line.prompt_n == 2 && line.reused == 1 && line.prompt_ms == 3.0 &&
+          line.decode_ms == 3.0 && line.finish == (strata ? "nonfinite" : "stop"));
+    CHECK(expect_batch(e, c, BatchEvent::token).token == 401);
+    if (qwen4) expect_batch(e, c, BatchEvent::admitted);
+    line = expect_batch(e, c, BatchEvent::done);
+    CHECK(line.produced == 1 && line.prompt_n == 1 && line.finish == (qwen4 ? "length" : "stop"));
+    CHECK(!e.busy() && !e.next_batch_event(0));
+    e.quit();
+
+    if (!qwen4) return;
+    CHECK(start_batch_replay(e, script, protocol, ">BGEN 0 3 15\nRESUME 0\nT 501\n"
+          "DONE 1 1 1.0 0.5 length 0 0 0 1 1 0 0 0.0 1 0\nBADM 0 1\n"
+          ">BGEN 1 1 25\nRESUME 0\nBDONE 0 1 length 0.0\nT 601\n"
+          "DONE 1 1 1.0 0.5 length 0 0 0 1 1 0 0 0.0 1 0\nBADM 1 0\n"));
+    const auto growing = e.send_batch_request(55, 0, 3, "", {15});
+    CHECK(growing && expect_batch(e, growing, BatchEvent::progress).kind == EngineLine::RESUME);
+    CHECK(expect_batch(e, growing, BatchEvent::token).token == 501);
+    expect_batch(e, growing, BatchEvent::admitted);
+    const auto short_request = e.send_batch_request(66, 1, 1, "", {25});
+    CHECK(short_request && expect_batch(e, short_request, BatchEvent::progress).kind == EngineLine::RESUME);
+    CHECK(expect_batch(e, growing, BatchEvent::done).produced == 1);
+    CHECK(expect_batch(e, short_request, BatchEvent::token).token == 601);
+    CHECK(expect_batch(e, short_request, BatchEvent::done).produced == 1);
+    CHECK(!e.busy() && !e.next_batch_event(0));
+}
+
+static void check_batch_loss(const std::string & script) {
+    const std::string protocol = "poly-bgen-v1";
+    const std::string done = "DONE 1 1 1.0 0.5 length 0 0 0 1 1 0 0 0.0 1 0\n";
+    Engine e;
+    std::optional<BatchOwner> previous;
+    for (const auto & bad : {"BT 2 888\n", "BT 0 888tail\n", "BDONE 0 2 stop 1.0\n", "BADM 0 0\n",
+                             "ERR batch step failed with private payload\n",
+                             "RESUME 0\nT 202\nDONE 1 1 1.0 0.5 length 0 0 0 1 1 0 0 0.0 1 0\nBADM 1 0",
+                             "RESUME 0\nT 202\nDONE 1 1 1.0 0.5 length 0 0 0 1 1 0 0 0.0 1 0 garbage\nBADM 1 0\n",
+                             "RESUME 0\nT 999\nT 202\n"}) {
+        CHECK(start_batch_replay(e, script, protocol, ">BGEN 0 4 15\nRESUME 0\nT 101\n" + done + "BADM 0 1\n" +
+              ">BGEN 1 1 25\n" + bad));
+        const auto a = e.send_batch_request(11, 0, 4, "", {15});
+        CHECK(a && a != previous); // same request and slot on a different child still has a new binding
+        previous = a;
+        CHECK(expect_batch(e, a, BatchEvent::progress).kind == EngineLine::RESUME);
+        CHECK(expect_batch(e, a, BatchEvent::token).token == 101);
+        expect_batch(e, a, BatchEvent::admitted);
+        const auto b = e.send_batch_request(22, 1, 1, "", {25});
+        CHECK(b);
+        if (bad[0] == 'R') {
+            CHECK(expect_batch(e, b, BatchEvent::progress).kind == EngineLine::RESUME);
+        }
+        for (const auto & owner : {a, b}) {
+            auto line = expect_batch(e, owner, BatchEvent::lost_sync);
+            CHECK(line.kind == EngineLine::ERR && line.raw.empty() && line.token == -1 &&
+                  line.message.starts_with("lost synchronization") && line.message.find("private payload") == std::string::npos);
+        }
+        CHECK(!e.batch_capacity() && !e.busy() && !e.next_batch_event(0) && !e.send_batch_request(33, 0, 1, "", {35}));
+        e.quit();
+    }
+
+    // Delay the old slot's token until a new BGEN is reading that same slot. A reservation is not a live decode owner.
+    CHECK(start_batch_replay(e, script, protocol, ">BGEN 0 1 15\nRESUME 0\nT 101\n" + done + "BADM 0 0\n" +
+          ">BGEN 0 2 25\nBT 0 999\nT 202\n"));
+    const auto old = e.send_batch_request(11, 0, 1, "", {15});
+    CHECK(old && expect_batch(e, old, BatchEvent::progress).kind == EngineLine::RESUME);
+    CHECK(expect_batch(e, old, BatchEvent::token).token == 101);
+    CHECK(expect_batch(e, old, BatchEvent::done).produced == 1);
+    const auto fresh = e.send_batch_request(22, 0, 2, "", {25});
+    CHECK(fresh && old && fresh->slot_use != old->slot_use);
+    CHECK(expect_batch(e, fresh, BatchEvent::lost_sync).token == -1);
+    CHECK(!e.next_batch_event(0));
+    e.quit();
+
+    CHECK(start_batch_replay(e, script, "strata-bgen-v1", ">BGEN 0 3 15\nRESUME 0\n"
+          "DONE 0 1 1.0 0.0 nonfinite 0 0 0 1 1 0 0 0.0 1 0 chunk=1 experts_streamed=0\nBADM 0 0\nBT 0 999\n"));
+    const auto zero = e.send_batch_request(11, 0, 3, "", {15});
+    CHECK(zero && expect_batch(e, zero, BatchEvent::progress).kind == EngineLine::RESUME);
+    const auto ended = expect_batch(e, zero, BatchEvent::done);
+    CHECK(ended.produced == 0 && ended.finish == "nonfinite");
+    CHECK(expect_batch(e, std::nullopt, BatchEvent::lost_sync).token == -1);
+    CHECK(!e.next_batch_event(0));
+}
+
 int main(int argc, char ** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: engine_test <fake-engine.py>\n"); return 2; }
     const std::string script = argv[1];
@@ -221,7 +386,11 @@ int main(int argc, char ** argv) {
     // The adapter ignores SIGPIPE globally; startup failure also exercises writing QUIT to a dead child.
     std::signal(SIGPIPE, SIG_IGN);
     check_batch_startup(script);
+    for (const auto * protocol : {"strata-bgen-v1", "poly-bgen-v1", "poly-qwen4-bgen-v1"}) {
+        check_batch_interleave(script, protocol);
+    }
+    check_batch_loss(script);
     if (failures) { std::fprintf(stderr, "%d failure(s)\n", failures); return 1; }
-    std::printf("engine_test: serial lifecycle and batch startup cases passed\n");
+    std::printf("engine_test: serial lifecycle, batch startup and BGEN ownership cases passed\n");
     return 0;
 }
