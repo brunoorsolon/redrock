@@ -4,6 +4,7 @@
 from contextlib import contextmanager
 from dataclasses import replace
 import errno
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -280,12 +281,12 @@ owned_run._usage = sample
                     self.assertIsNone(result["guard_failure"])
                     self.assertEqual({p["pid"] for p in result["leaked"]}, {pair["engine"]["pid"]})
 
-    def test_teardown_esrch_requires_exit_proof(self):
+    def test_teardown_missing_counters_require_exit_proof(self):
         owner = os.getpid()
         ident = {"pid": owner + 1, "start_ticks": 101, "ppid": owner}
-        failure = ProcessLookupError(errno.ESRCH, "synthetic missing mm")
-        for exited in (True, False):
-            with self.subTest(exited=exited), patch.multiple(owned_run,
+        failures = (ProcessLookupError(errno.ESRCH, "synthetic missing mm"), KeyError("VmSize"))
+        for failure, exited in product(failures, (True, False)):
+            with self.subTest(failure=failure, exited=exited), patch.multiple(owned_run,
                     _reap=Mock(side_effect=[False, True]), _scope=Mock(return_value=[ident]),
                     _identity=Mock(return_value=(ident, "R")), _usage=Mock(side_effect=failure),
                     _signal=Mock(return_value=True), _headroom=Mock(return_value={
@@ -303,7 +304,7 @@ owned_run._usage = sample
                 if exited:
                     self.assertIsNone(result["guard_failure"])
                 else:
-                    self.assertIn("synthetic missing mm", result["guard_failure"])
+                    self.assertEqual(str(failure), result["guard_failure"])
 
     def test_scratch_guard_checks_final_snapshot_after_fast_clean_exit(self):
         run = self.run_fixture(mode="write-on-term")

@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from mixed_turns import adapter_fixture, published_rows, rehearse, wait_for
-from owned_run import RunFailed
+from owned_run import RunFailed, watchdog_detail
 from soak_recovery import MEMORY, RECOVERY_SOAK, fail_engine, first_reply, persist, recovery_rehearsal, sealed_prefix
 from soak_replay import MIN_CYCLES, MIN_NS, read_trace, replay
 from test_owned_run import fault_worker
@@ -22,7 +22,8 @@ class RecoveryTests(unittest.TestCase):
     def run_rehearsal(self, name, **options):
         path = self.directory / name
         result = recovery_rehearsal(self.adapter, self.vocabulary, path, **options)
-        self.assertIn("injection", result, result["failure"])
+        if "injection" not in result:
+            self.fail(f"original failed before injection: {watchdog_detail(path / 'original' / 'trace.jsonl')}")
         verdict_path = path / "interval.json"
         trace = path / "original/trace.jsonl"
         verdict = json.loads(verdict_path.read_text())
@@ -57,7 +58,10 @@ class RecoveryTests(unittest.TestCase):
     def test_sealed_interval_then_clean_recovery(self):
         with patch("soak_recovery.fail_engine", side_effect=self.fail_original):
             path, result, verdict, growth = self.run_rehearsal("clean")
-        self.assertTrue(result["passed"], result["failure"])
+        if not result["passed"]:
+            stage = result["failure"]["stage"]
+            attempt = "replacement" if stage == "replacement" else "original"
+            self.fail(f"{stage} failed: {watchdog_detail(path / attempt / 'trace.jsonl')}")
         self.assertTrue(result["cleanup"]["cleaned"])
         self.assertFalse(result["cleanup"]["survivors"])
         self.assertLessEqual(result["cleanup_elapsed_ns"], result["cleanup_bound_ns"])
@@ -119,7 +123,11 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(result["cleanup"]["cleaned"])
         self.assertEqual(result["failure"], {"stage": "replacement", "reason": "wrong reply"})
-        reply, = [row for row in read_trace(path / result["replacement_trace"]) if row["event"] == "result"]
+        trace = path / result["replacement_trace"]
+        detail = watchdog_detail(trace)
+        self.assertEqual(detail["workload-error"], "detail redacted")
+        self.assertTrue(detail["teardown"]["cleaned"])
+        reply, = [row for row in read_trace(trace) if row["event"] == "result"]
         self.assertEqual(reply["status"], 200)
         self.assertEqual(reply["body"]["choices"][0]["message"]["content"], "Wrong first reply.")
 

@@ -37,6 +37,11 @@
         "path": "third_party/polystrata-qwen4/src/poly",
         "issue": 108,
         "scope": "Prefer a periodic checkpoint over an incidental off-grid Qwen4 prompt-end rewind; see UPSTREAM.md"
+      },
+      {
+        "path": "third_party/polystrata-qwen4/src/poly/main.cpp",
+        "issue": 176,
+        "scope": "Advertise the BGEN wire variant and bound usable batch slots by step width; see docs/BATCHING.md"
       }
     ]
   },

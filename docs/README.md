@@ -19,7 +19,7 @@ BUNDLE="$PWD/${archive%.tar.gz}"
 ```
 
 4. Check the runtime inventory against the host. For [AMD HIP](AMD_HIP.md), select the included ROCr library for the process. For NVIDIA, provide the CUDA runtime, cuBLAS and driver and leave `libstrata_kq.so` beside the engines.
-5. Use the adapter and engine from the same `bin/` directory. Keep model files separate. The [HTTP example](../README.md#serve-a-model) binds to loopback. `GET /health` checks readiness; `GET /v1/models` lists the served model. Use one generation request at a time.
+5. Use the adapter and engine from the same `bin/` directory. Keep model files separate. The [HTTP example](../README.md#serve-a-model) binds to loopback. `GET /health` checks readiness; `GET /v1/models` lists the served model. Serving defaults to one active generation. See [parallel text serving](BATCHING.md) for opt-in, capacity discovery and recovery.
 
 ## Find the right instructions
 

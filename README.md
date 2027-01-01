@@ -22,7 +22,7 @@ Match the **model files** and your **GPU architecture**. The current build targe
 | [Mistral 5 Nano Preview](docs/NATIVE-GGUF.md#mistral-5-nano-95b-a7b-preview) · Maya-S or XS | `maya-nemochonk` | ✓ | — | ✓ |
 | [Hy4.1 Flash](docs/NATIVE-GGUF.md#tencent-hy41-flash) · AngelSlim IQ2_CH and FP8 Engram | `strata-hy41-gguf` | ✓ | — | ✓ |
 
-A checkmark means the engine is selected for that bundle. It doesn't say whether a particular model fits your machine or has been [tested on your configuration](docs/roadmap/README.md#capability-inventory).
+A checkmark means the engine is selected for that bundle. It doesn't say whether a particular model fits your machine or has been [tested on your configuration](docs/roadmap/README.md#capability-inventory). The current adapter negotiates [parallel text serving](docs/BATCHING.md) with matching BGEN children for `strata`, `strata-poly` and `strata-poly-qwen4`; the other rows are serial through this adapter.
 
 ## Serve a model
 
@@ -39,7 +39,7 @@ MODEL=/absolute/path/to/Qwen3.6-35B-A3B-UD-IQ4_XS.gguf
   --model "$MODEL" --max-context 4096 --no-draft --lookup 0
 ```
 
-Options before `--` configure HTTP and tokenization. Options after it go to the engine. Other models need different arguments; use the guide in the table rather than swapping just the filename.
+Options before `--` configure the adapter. Options after it go to the engine. Other models need different arguments; use the guide in the table rather than swapping just the filename. The default is one active request. For supported text engines, add [`--parallel 2` through `--parallel 8`](docs/BATCHING.md) before `--` to opt in to BGEN and check the effective capacity in `/props`.
 
 From another terminal:
 

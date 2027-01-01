@@ -94,7 +94,7 @@ else:
         self.assertEqual((runtime / "bin/strata").read_bytes(), b"fixture payload: strata")
         self.assertEqual([p.name for p in (runtime / "bin").iterdir()], ["strata"])
         metadata = runtime / "share/redrock"
-        for name in ("README.md", "AMD_HIP.md", "QWEN4.md", "BUILD.md"):
+        for name in ("README.md", "AMD_HIP.md", "QWEN4.md", "BUILD.md", "BATCHING.md"):
             self.assertEqual((metadata / "docs" / name).read_text(), f"docs/{name}\n")
         record = json.loads((metadata / "build.json").read_text())
         self.assertEqual(record["redrock_commit"], self.git(self.root, "rev-parse", "HEAD").strip())

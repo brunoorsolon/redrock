@@ -20,11 +20,19 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_REUSED     number reused tokens reported in DONE (default 0)
   FAKE_ARGS_FILE  if set, write the received arguments there, one per line, before READY
   FAKE_ENGINE_KIND  advertise this engine_kind in INFO (the default omits it)
+  FAKE_STARTUP    exact startup records instead of the usual INFO and READY; exits if not newline terminated
+  FAKE_BATCH_ARG assert the final two argv entries are --batch and this value (empty: no batch option)
+  FAKE_BATCH_GATE_DIR  if set, replay lines @name wait for this directory/name before continuing
+  FAKE_BATCH_REPLAY_DELAY_MS  pause between replayed response records
+  FAKE_BATCH_REPLAY pairs of >exact input line (or >~regex) and raw replies; a partial last reply exits without a newline
+  FAKE_BATCH_REPLAY_FILE read those pairs from a file instead (for long prompts)
+  FAKE_BATCH_NO_READ announce READY but never consume input (write timeout fixture)
   FAKE_PLAN_FILE  if set, read one JSON {mode, tokens} plan per GEN (mixed_turns.py)
   FAKE_WIRE_FILE  if set, append timestamped protocol lines as JSONL
 """
 import json
 import os
+import re
 import select
 import sys
 import time
@@ -53,9 +61,59 @@ if env("FAKE_ARGS_FILE"):
     with open(env("FAKE_ARGS_FILE") + ".part", "w") as f:
         f.writelines(a + "\n" for a in sys.argv[1:])
     os.rename(f.name, env("FAKE_ARGS_FILE"))   # a reader never sees half of the list
-kind = env("FAKE_ENGINE_KIND")
-say("INFO engine=fake batch_slots=0" + (f" engine_kind={kind}" if kind else ""))
-say("READY %s%s" % (env("FAKE_CONTEXT", "4096"), "" if env("FAKE_NO_STOP") else " stop"))
+if (batch_arg := env("FAKE_BATCH_ARG")) is not None:
+    if batch_arg:
+        assert sys.argv[-2:] == ["--batch", batch_arg], sys.argv
+    else:
+        assert "--batch" not in sys.argv and "--slots" not in sys.argv, sys.argv
+if (startup := env("FAKE_STARTUP")) is not None:
+    out.write(startup)
+    out.flush()
+    if not startup.endswith("\n"):
+        sys.exit(3)
+else:
+    kind = env("FAKE_ENGINE_KIND")
+    say("INFO engine=fake batch_slots=0" + (f" engine_kind={kind}" if kind else ""))
+    say("READY %s%s" % (env("FAKE_CONTEXT", "4096"), "" if env("FAKE_NO_STOP") else " stop"))
+
+if env("FAKE_BATCH_NO_READ"):
+    trace("out", "READY")
+    time.sleep(60)
+    sys.exit(0)
+
+replay = env("FAKE_BATCH_REPLAY")
+if replay_file := env("FAKE_BATCH_REPLAY_FILE"):
+    with open(replay_file) as f:
+        replay = f.read()
+if replay is not None:
+    delay = int(env("FAKE_BATCH_REPLAY_DELAY_MS", "0")) / 1000
+    for exchange in replay.split(">")[1:]:
+        command, response = exchange.split("\n", 1)
+        seen = sys.stdin.readline()
+        if seen == "QUIT\n":
+            sys.exit(0)
+        assert (re.fullmatch(command[1:], seen.removesuffix("\n")) if command.startswith("~")
+                else seen == command + "\n"), (command, seen)
+        trace("in", seen.removesuffix("\n"))
+        if (gate_dir := env("FAKE_BATCH_GATE_DIR")) is not None:
+            for record in response.splitlines(keepends=True):
+                if record.startswith("@"):
+                    gate = os.path.join(gate_dir, record[1:].strip())
+                    until = time.monotonic() + 10
+                    while not os.path.exists(gate):
+                        assert time.monotonic() < until, f"timed out waiting for {gate}"
+                        time.sleep(0.01)
+                else:
+                    out.write(record)
+                    out.flush()
+                    if delay:
+                        time.sleep(delay)
+        else:
+            out.write(response)
+            out.flush()
+    if replay.endswith("\n"):
+        assert sys.stdin.readline() == "QUIT\n"
+    sys.exit(0)
 
 first = True
 pending = []  # lines read while checking for STOP that are not STOP/QUIT

@@ -1,12 +1,12 @@
 // UnbiasedStrata: the server context with a Strata engine behind it.
 //
 // This is the fork's replacement for llama.cpp's tools/server/server-context.cpp. Everything around it is llama.cpp's
-// own, compiled unmodified from the submodule: the HTTP layer (server-http), the task queue and response reader
-// (server-queue), the task and result types with their OpenAI/Anthropic/Responses JSON (server-task), request parsing,
+// own: the HTTP layer (server-http), the task queue and response reader (server-queue, with a local polling deadline),
+// the task and result types with their OpenAI/Anthropic/Responses JSON (server-task), request parsing,
 // tokenization helpers and SSE formatting (server-common), the request schema (server-schema). What this file adds is
 // the part that llama.cpp does with llama_context, llama_batch and common_sampler and that the engine does inside
-// its own process: run one request at a time through `strata`/`strata-poly`, turn its `T <id>` lines into partial
-// results, and its `DONE` line into the final one.
+// its own process: run serial requests through the engine, turn token lines into partial results and terminal lines into final
+// results. A fixture-only mode exercises these HTTP queues with the retained BGEN transport.
 #pragma once
 
 #include "server-http.h"
@@ -30,7 +30,8 @@ struct strata_context {
     void init_routes(server_http_context & http);
 
     // fork+exec the engine. Call before any thread exists (before http.start()).
-    bool start_engine(const common_params & params, const std::string & engine_exe, const std::vector<std::string> & engine_args, std::string & err);
+    bool start_engine(const common_params & params, const std::string & engine_exe, const std::vector<std::string> & engine_args,
+                      std::string & err, int parallel = 0);
 
     // Loads the vocabulary and chat template from the GGUF (vocab only, no tensors) and waits for the engine's READY.
     bool load(common_params & params, std::string & err);
