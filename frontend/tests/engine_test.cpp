@@ -276,6 +276,36 @@ static void check_batch_stop_owner(const std::string & script, const std::string
     expect_batch(e, next, BatchEvent::done);
 }
 
+static void check_batch_cancel_deadline(const std::string & script) {
+    Engine e({400, 2000, 900});
+    const auto * gate_dir = std::getenv("TMPDIR");
+    ::setenv("FAKE_BATCH_GATE_DIR", gate_dir ? gate_dir : "/tmp", 1);
+    ::setenv("FAKE_BATCH_REPLAY_DELAY_MS", "200", 1);
+    const bool started = start_batch_replay(e, script, "poly-bgen-v1", ">BGEN 0 3 15,16,17,18,19,20\nRESUME 0\n"
+        ">STOP\nPP 1 6 1 1\nPP 2 6 2 1\nPP 3 6 3 1\nPP 4 6 4 1\nPP 5 6 5 1\nPP 6 6 6 1\n");
+    ::unsetenv("FAKE_BATCH_GATE_DIR");
+    ::unsetenv("FAKE_BATCH_REPLAY_DELAY_MS");
+    CHECK(started);
+    const auto owner = e.send_batch_request(11, 0, 3, "", {15, 16, 17, 18, 19, 20});
+    if (!owner) { CHECK(owner); return; }
+    expect_batch(e, owner, BatchEvent::progress);
+    CHECK(e.stop_batch_request(*owner));
+    const auto until = Engine::now_ms() + 2000;
+    int progress = 0;
+    while (Engine::now_ms() < until) {
+        const auto event = e.next_batch_event(25);
+        if (!event) continue;
+        if (event->kind == BatchEvent::progress) {
+            ++progress;
+            continue;
+        }
+        CHECK(event->owner == owner && event->kind == BatchEvent::lost_sync && progress > 1 && progress < 6);
+        CHECK(event->line.message.find("cancelled batch request did not reach a terminal record") != std::string::npos);
+        return;
+    }
+    CHECK(false);
+}
+
 static void check_batch_loss(const std::string & script) {
     const std::string protocol = "poly-bgen-v1";
     const std::string done = "DONE 1 1 1.0 0.5 length 0 0 0 1 1 0 0 0.0 1 0\n";
@@ -431,6 +461,7 @@ int main(int argc, char ** argv) {
         check_batch_interleave(script, protocol);
         check_batch_stop_owner(script, protocol);
     }
+    check_batch_cancel_deadline(script);
     check_batch_loss(script);
     if (failures) { std::fprintf(stderr, "%d failure(s)\n", failures); return 1; }
     std::printf("engine_test: serial lifecycle, batch startup and BGEN ownership cases passed\n");

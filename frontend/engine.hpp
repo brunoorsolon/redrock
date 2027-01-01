@@ -271,7 +271,7 @@ public:
         if (!batch_capacity() || owner.slot < 0 || static_cast<size_t>(owner.slot) >= batch_slots_.size()) return false;
         auto & slot = batch_slots_[owner.slot];
         if (!slot || slot->owner != owner) return false;
-        slot->stop_requested = true;
+        if (!slot->stop_requested_at) slot->stop_requested_at = now_ms();
         return true;
     }
 
@@ -416,7 +416,7 @@ private:
         long long produced = 0;
         bool saw_resume = false;
         bool saw_reused = false;
-        bool stop_requested = false;
+        int64_t stop_requested_at = 0;
         bool admission_stop_sent = false;
         int64_t decode_stopped_at = 0;
         int32_t first_token = -1;
@@ -462,13 +462,18 @@ private:
         for (auto & slot : batch_slots_) {
             if (!slot) continue;
             const auto now = now_ms();
+            if (slot->stop_requested_at && now - slot->stop_requested_at >= batch_timeouts_.admission_ms) {
+                lose_batch_sync("cancelled batch request did not reach a terminal record before its deadline");
+                return false;
+            }
             if (admitting_slot_ == slot->owner.slot) {
                 if (now - slot->last_progress >= batch_timeouts_.admission_ms) {
                     lose_batch_sync("batch admission made no progress before its deadline");
                     return false;
                 }
                 // The reader sets STOP asynchronously; RESUME proves this producer has cleared the previous STOP.
-                if (slot->stop_requested && slot->saw_resume && !slot->produced && !slot->admission_done && !slot->admission_stop_sent) {
+                if (slot->stop_requested_at && slot->saw_resume && !slot->produced &&
+                    !slot->admission_done && !slot->admission_stop_sent) {
                     if (!send("STOP\n")) {
                         lose_batch_sync("could not write admission STOP");
                         return false;
@@ -484,7 +489,7 @@ private:
                                                            : "batch decode made no progress before its deadline");
                     return false;
                 }
-                if (slot->stop_requested && !slot->decode_stopped_at) {
+                if (slot->stop_requested_at && !slot->decode_stopped_at) {
                     // BSTOP and the next BGEN are FIFO on stdin even if BDONE is already in flight.
                     if (!send("BSTOP " + std::to_string(slot->owner.slot) + '\n')) {
                         lose_batch_sync("could not write BSTOP");
@@ -718,8 +723,11 @@ private:
         };
         if (!lost_batch && reap()) return;
         ::kill(pid, SIGKILL);
-        // A kernel-blocked child may not become waitable yet. Keep ownership and forbid replacement in that case.
-        if (!reap()) pid_ = pid;
+        if (!reap()) {
+            // A kernel-blocked child may not become waitable yet. Keep ownership and forbid replacement.
+            pid_ = pid;
+            std::fprintf(stderr, "unbiased-strata: batch child %ld was not reaped after SIGKILL\n", static_cast<long>(pid));
+        }
     }
 
     bool send(const std::string & s) {

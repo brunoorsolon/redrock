@@ -23,6 +23,7 @@ Environment variables choose the answers, so one script covers the cases:
   FAKE_STARTUP    exact startup records instead of the usual INFO and READY; exits if not newline terminated
   FAKE_BATCH_ARG assert the final two argv entries are --batch and this value (empty: no batch option)
   FAKE_BATCH_GATE_DIR  if set, replay lines @name wait for this directory/name before continuing
+  FAKE_BATCH_REPLAY_DELAY_MS  pause between replayed response records
   FAKE_BATCH_REPLAY pairs of >exact input line and raw replies; a partial last reply exits without a newline
   FAKE_BATCH_NO_READ announce READY but never consume input (write timeout fixture)
   FAKE_PLAN_FILE  if set, read one JSON {mode, tokens} plan per GEN (mixed_turns.py)
@@ -79,6 +80,7 @@ if env("FAKE_BATCH_NO_READ"):
     sys.exit(0)
 
 if (replay := env("FAKE_BATCH_REPLAY")) is not None:
+    delay = int(env("FAKE_BATCH_REPLAY_DELAY_MS", "0")) / 1000
     for exchange in replay.split(">")[1:]:
         command, response = exchange.split("\n", 1)
         seen = sys.stdin.readline()
@@ -97,6 +99,8 @@ if (replay := env("FAKE_BATCH_REPLAY")) is not None:
                 else:
                     out.write(record)
                     out.flush()
+                    if delay:
+                        time.sleep(delay)
         else:
             out.write(response)
             out.flush()
