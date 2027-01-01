@@ -276,8 +276,10 @@ class ReplayTest(unittest.TestCase):
 
 
 def check_adapter(adapter, vocabulary, attempt):
-    subprocess.run([sys.executable, str(Path(__file__).with_name("mixed_turns.py")), "--soak-rehearsal",
-                    adapter, vocabulary, attempt], check=True, timeout=30)
+    fixture = subprocess.run([sys.executable, str(Path(__file__).with_name("mixed_turns.py")), "--soak-rehearsal",
+                              adapter, vocabulary, attempt], timeout=30)
+    if fixture.returncode:
+        raise SystemExit(fixture.returncode)  # mixed_turns already printed redacted watchdog diagnostics
     rows = list(read_trace(Path(attempt) / "trace.jsonl"))
     result = replay(rows)
     assert not result["passed"] and result["cycles"] == 2 and result["source"] == "cpu-rehearsal", result

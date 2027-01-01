@@ -5,7 +5,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import select
 import signal
 import sys
@@ -13,55 +12,18 @@ import unittest
 from unittest.mock import patch
 
 from mixed_turns import adapter_fixture, published_rows, rehearse, wait_for
-from owned_run import RunFailed
+from owned_run import RunFailed, watchdog_detail
 from soak_recovery import MEMORY, RECOVERY_SOAK, fail_engine, first_reply, persist, recovery_rehearsal, sealed_prefix
 from soak_replay import MIN_CYCLES, MIN_NS, read_trace, replay
 from test_owned_run import fault_worker
-
-
-def watchdog_detail(trace):
-    # Public CI logs must not include trace payloads, commands, paths or arbitrary exception text.
-    known = {
-        "adapter/engine ownership changed", "sampling gap exceeded limit", "late sample",
-        "resource sampling overran gap limit", "sample publication overran gap limit",
-        "incomplete resource sample", "controller closed without completing the workload",
-        "expected exactly one direct engine child", "time limit reached", "memory limit reached",
-        "storage limit reached", "no-swap limit violated", "host headroom or scratch limit reached during teardown",
-        "memory or no-swap limit violated during teardown", "watchdog did not exit within cleanup bound",
-        "replacement idle occupancy differs from frozen baseline", "no replacement idle sample after first reply",
-        "replacement memory outside frozen baseline tolerance", "adapter not ready", "incorrect first replacement reply",
-    }
-
-    def reason(value):
-        if isinstance(value, str):
-            if value in known:
-                return value
-            if match := re.match(r"^\[Errno ([0-9]{1,3})\]", value):
-                return f"errno={match[1]}"
-        return "detail redacted"
-
-    detail = {}
-    try:
-        for row in read_trace(trace):
-            event = row["event"]
-            if event in {"refused", "sample-gap", "guard-failure", "cleanup-unconfirmed", "workload-error"}:
-                detail[event] = reason(row.get("reason"))
-            elif event == "teardown":
-                code = row.get("adapter_returncode")
-                detail[event] = {"adapter_returncode": code if type(code) is int else None,
-                                 "cleaned": row.get("cleaned") is True,
-                                 "survivors": bool(row.get("survivors")), "leaked": bool(row.get("leaked")),
-                                 "guard_failure": reason(row["guard_failure"]) if row.get("guard_failure") else None}
-    except (OSError, RuntimeError, ValueError, KeyError):
-        detail["trace"] = "unavailable or incomplete"
-    return detail or {"trace": "no watchdog failure records"}
 
 
 class RecoveryTests(unittest.TestCase):
     def run_rehearsal(self, name, **options):
         path = self.directory / name
         result = recovery_rehearsal(self.adapter, self.vocabulary, path, **options)
-        self.assertIn("injection", result, result["failure"])
+        if "injection" not in result:
+            self.fail(f"original failed before injection: {watchdog_detail(path / 'original' / 'trace.jsonl')}")
         verdict_path = path / "interval.json"
         trace = path / "original/trace.jsonl"
         verdict = json.loads(verdict_path.read_text())
