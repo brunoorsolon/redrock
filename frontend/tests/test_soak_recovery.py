@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import select
 import signal
 import sys
@@ -16,6 +17,44 @@ from owned_run import RunFailed
 from soak_recovery import MEMORY, RECOVERY_SOAK, fail_engine, first_reply, persist, recovery_rehearsal, sealed_prefix
 from soak_replay import MIN_CYCLES, MIN_NS, read_trace, replay
 from test_owned_run import fault_worker
+
+
+def watchdog_detail(trace):
+    # Public CI logs must not include trace payloads, commands, paths or arbitrary exception text.
+    known = {
+        "adapter/engine ownership changed", "sampling gap exceeded limit", "late sample",
+        "resource sampling overran gap limit", "sample publication overran gap limit",
+        "incomplete resource sample", "controller closed without completing the workload",
+        "expected exactly one direct engine child", "time limit reached", "memory limit reached",
+        "storage limit reached", "no-swap limit violated", "host headroom or scratch limit reached during teardown",
+        "memory or no-swap limit violated during teardown", "watchdog did not exit within cleanup bound",
+        "replacement idle occupancy differs from frozen baseline", "no replacement idle sample after first reply",
+        "replacement memory outside frozen baseline tolerance", "adapter not ready", "incorrect first replacement reply",
+    }
+
+    def reason(value):
+        if isinstance(value, str):
+            if value in known:
+                return value
+            if match := re.match(r"^\[Errno ([0-9]{1,3})\]", value):
+                return f"errno={match[1]}"
+        return "detail redacted"
+
+    detail = {}
+    try:
+        for row in read_trace(trace):
+            event = row["event"]
+            if event in {"refused", "sample-gap", "guard-failure", "cleanup-unconfirmed", "workload-error"}:
+                detail[event] = reason(row.get("reason"))
+            elif event == "teardown":
+                code = row.get("adapter_returncode")
+                detail[event] = {"adapter_returncode": code if type(code) is int else None,
+                                 "cleaned": row.get("cleaned") is True,
+                                 "survivors": bool(row.get("survivors")), "leaked": bool(row.get("leaked")),
+                                 "guard_failure": reason(row["guard_failure"]) if row.get("guard_failure") else None}
+    except (OSError, RuntimeError, ValueError, KeyError):
+        detail["trace"] = "unavailable or incomplete"
+    return detail or {"trace": "no watchdog failure records"}
 
 
 class RecoveryTests(unittest.TestCase):
@@ -57,7 +96,10 @@ class RecoveryTests(unittest.TestCase):
     def test_sealed_interval_then_clean_recovery(self):
         with patch("soak_recovery.fail_engine", side_effect=self.fail_original):
             path, result, verdict, growth = self.run_rehearsal("clean")
-        self.assertTrue(result["passed"], result["failure"])
+        if not result["passed"]:
+            stage = result["failure"]["stage"]
+            attempt = "replacement" if stage == "replacement" else "original"
+            self.fail(f"{stage} failed: {watchdog_detail(path / attempt / 'trace.jsonl')}")
         self.assertTrue(result["cleanup"]["cleaned"])
         self.assertFalse(result["cleanup"]["survivors"])
         self.assertLessEqual(result["cleanup_elapsed_ns"], result["cleanup_bound_ns"])
@@ -119,7 +161,11 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(result["cleanup"]["cleaned"])
         self.assertEqual(result["failure"], {"stage": "replacement", "reason": "wrong reply"})
-        reply, = [row for row in read_trace(path / result["replacement_trace"]) if row["event"] == "result"]
+        trace = path / result["replacement_trace"]
+        detail = watchdog_detail(trace)
+        self.assertEqual(detail["workload-error"], "detail redacted")
+        self.assertTrue(detail["teardown"]["cleaned"])
+        reply, = [row for row in read_trace(trace) if row["event"] == "result"]
         self.assertEqual(reply["status"], 200)
         self.assertEqual(reply["body"]["choices"][0]["message"]["content"], "Wrong first reply.")
 
