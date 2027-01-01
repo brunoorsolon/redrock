@@ -1190,6 +1190,7 @@ struct strata_context_impl {
 
         res->id    = t.id;
         res->index = t.index;
+        if (slot.batch_owner) res->id_slot = slot.batch_owner->slot;
 
         if (is_progress) {
             res->is_progress        = true;
@@ -1227,7 +1228,7 @@ struct strata_context_impl {
         server_task & t = *slot.task;
 
         res->id      = t.id;
-        res->id_slot = 0;
+        res->id_slot = slot.batch_owner ? slot.batch_owner->slot : 0;
         res->index   = t.index;
 
         if (t.params.stream) {

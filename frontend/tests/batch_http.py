@@ -219,6 +219,33 @@ def check_overlap(root, expected_single):
     print("batch: interleaved continued output, reduced capacity, bounded 503s, refusal, and slot reuse")
 
 
+def native_events(res):
+    return [json.loads(line[6:]) for line in res if line.startswith(b"data: ")]
+
+
+def check_native_slot(root, stream):
+    gate = root / f"finish-native-peer-{stream}"
+    replay = (">BGEN 0 2 9707\n" + admission(0, 9707, continues=True) +
+              ">BGEN 1 2 1879\n" + admission(1, 1879, continues=True) +
+              f"BT 1 1879\nBDONE 1 2 length 1\n@{gate.name}\nBT 0 9707\nBDONE 0 2 length 1\n")
+    with batch_server(root, f"native-slot-{stream}", replay) as (port, _):
+        with completion(port, [9707], 2, stream=True) as a:
+            stream_a = events(a)
+            assert next(texts(stream_a)) == "Hello"
+            body = {"prompt": [1879], "n_predict": 2, "temperature": 0, "stream": stream}
+            with post(port, "/completion", body) as b:
+                res = b.getresponse()
+                assert res.status == 200, (res.status, res.read())
+                parts = native_events(res) if stream else [json.load(res)]
+                attribution = [(part["stop"], part["id_slot"]) for part in parts]
+                assert attribution == ([(False, 1)] * 2 if stream else []) + [(True, 1)], attribution
+                assert "".join(part["content"] for part in parts) == " world world", parts
+            assert get(port, "/health")["busy"]
+            gate.touch()
+            assert list(texts(stream_a)) == ["Hello"]
+    print(f"batch: native /completion reports slot 1 while slot 0 is active (stream={stream})")
+
+
 def check_stops(root, stream_a):
     replay = (">BGEN 0 4 9707\n" + admission(0, 9707, continues=True) +
               ">BGEN 1 2 1879\nRESUME 0\nBT 0 1879\n" +
@@ -602,10 +629,18 @@ with tempfile.TemporaryDirectory() as tmp:
             assert_capacity(port, 1, 1, 64)
             single = one(port, [9707], 1000)
             assert single == "Hello" and gen_file.read_text() == "GEN 55 9707\n"
+            with post(port, "/completion", {"prompt": [9707], "n_predict": 1, "stream": True}) as conn:
+                res = conn.getresponse()
+                assert res.status == 200, (res.status, res.read())
+                assert [(part["stop"], part["id_slot"]) for part in native_events(res)] == [
+                    (False, -1), (True, 0),
+                ]
     print("serial: default and explicit one use GEN without requesting batch slots")
     check_long_context(root)
     check_serial_contention(root)
     check_overlap(root, single)
+    for stream in (False, True):
+        check_native_slot(root, stream)
     check_stops(root, True)
     check_stops(root, False)
     check_chat(root)
