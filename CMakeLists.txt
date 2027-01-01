@@ -2336,7 +2336,7 @@ if(STRATA_FRONTEND AND STRATA_NATIVE_EXPERTS)
   # server-http.cpp wants the web UI's asset table; frontend/ui_stub provides an empty one.
   find_package(Threads REQUIRED)
   set(_strata_srv ${STRATA_GGML_DIR}/tools/server)
-  # Keep the disconnect poll bounded even when unrelated results continually wake this reader.
+  # Adapt only the pinned llama.cpp queue's poll in the build tree; peer wakeups must not extend it.
   set(_queue_source "${_strata_srv}/server-queue.cpp")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_queue_source}")
   file(READ "${_queue_source}" _queue)
@@ -2344,7 +2344,9 @@ if(STRATA_FRONTEND AND STRATA_NATIVE_EXPERTS)
   set(_relative_wait "std::cv_status cr_res = condition_results.wait_for(lock, std::chrono::seconds(timeout));")
   string(FIND "${_queue}" "${_recv_sig}" _recv_pos)
   string(FIND "${_queue}" "${_relative_wait}" _wait_pos)
-  if(_recv_pos LESS 0 OR _wait_pos LESS _recv_pos)
+  string(FIND "${_queue}" "${_recv_sig}" _last_recv REVERSE)
+  string(FIND "${_queue}" "${_relative_wait}" _last_wait REVERSE)
+  if(_recv_pos LESS 0 OR _wait_pos LESS _recv_pos OR NOT _recv_pos EQUAL _last_recv OR NOT _wait_pos EQUAL _last_wait)
     message(FATAL_ERROR "llama.cpp server_response::recv_with_timeout changed; review the polling deadline adaptation")
   endif()
   string(REPLACE "${_recv_sig}"
