@@ -118,9 +118,9 @@ def admission(slot, token, *, continues=False, prompt=1, cached=0, finish="stop"
 def check_overlap(root, expected_single):
     replay = (
         ">BGEN 0 55 9707\n" + admission(0, 9707) +  # 64 context - 1 prompt - 8 reserve
-        ">BGEN 0 3 9707\n@finish-admission\n" + admission(0, 9707, continues=True) +
+        ">BGEN 0 2 9707\n@finish-admission\n" + admission(0, 9707, continues=True) +
         ">BGEN 1 3 1879\nRESUME 0\nBT 0 9707\n" + admission(1, 1879, continues=True).removeprefix("RESUME 0\n") +
-        "BT 1 1879\n@finish-first\nBDONE 0 2 stop 1\n" +
+        "BT 1 1879\n@finish-first\nBDONE 0 2 length 1\n" +
         ">BGEN 0 1 11\nERR BGEN: no such free slot (--batch 2) or a bad max_new\n" +
         ">BGEN 0 1 11\n" + admission(0, 11) + "BT 1 1879\nBDONE 1 3 length 1\n"
     )
@@ -133,7 +133,7 @@ def check_overlap(root, expected_single):
         with completion(port, "x" * (1024 * 1024), 1) as too_large:
             assert too_large.status == 400 and "exceeds 1 MiB" in json.load(too_large)["error"]["message"]
         assert one(port, [9707], 1000) == expected_single
-        with completion(port, [9707], 3, stream=True) as a:
+        with completion(port, [9707], 2, stream=True) as a:
             stream_a = events(a)
             with post_completion(port, [1879], 3, stream=True) as pending_b:
                 wait_for_log(log, "defer task, id =")
@@ -147,7 +147,7 @@ def check_overlap(root, expected_single):
                         assert excess.status == 503 and "admission is full" in json.load(excess)["error"]["message"]
                 (root / "finish-first").touch()
                 end_a = list(stream_a)
-                assert end_a[-1]["usage"]["completion_tokens"] == 2, end_a
+                assert_finished(end_a, "length", 2, 1, 0)
                 until = deadline()
                 while True:
                     with completion(port, [11], 1, cache_prompt=False) as unsupported:
