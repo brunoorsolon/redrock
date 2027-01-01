@@ -91,6 +91,26 @@ def fault_worker(source):
         yield
 
 
+def observe_adapter_exit():
+    # Separate adapter exit from sampling its newly adopted child. The grace clock still runs.
+    return fault_worker("""
+real_signal = owned_run._signal
+
+def observe_exit(owner, ident, sig):
+    if sig != owned_run.signal.SIGTERM:
+        return real_signal(owner, ident, sig)
+    fd = owned_run.os.pidfd_open(ident['pid'])
+    try:
+        sent = real_signal(owner, ident, sig)
+        assert sent and owned_run.select.select([fd], [], [], .2)[0], 'adapter did not exit'
+    finally:
+        owned_run.os.close(fd)
+    return sent
+
+owned_run._signal = observe_exit
+""")
+
+
 class OwnedRunTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -172,24 +192,8 @@ child = spawn_engine()
 """)
         self.assertIn("child = spawn_engine()", run.command[2])
         # Observe exit directly here; the existing clean case covers teardown sampling.
-        with fault_worker("""
-real_signal = owned_run._signal
-
-def observe_exit(owner, ident, sig):
-    if sig != owned_run.signal.SIGTERM:
-        return real_signal(owner, ident, sig)
-    fd = owned_run.os.pidfd_open(ident['pid'])
-    try:
-        sent = real_signal(owner, ident, sig)
-        assert sent and owned_run.select.select([fd], [], [], .2)[0], 'adapter did not exit'
-    finally:
-        owned_run.os.close(fd)
-    return sent
-
-owned_run._signal = observe_exit
-"""):
-            with self.clean_fixture(run):
-                wait_event(run, "owned-pair")
+        with observe_adapter_exit(), self.clean_fixture(run):
+            wait_event(run, "owned-pair")
         stop = wait_event(run, "teardown")
         self.assertTrue(stop["cleaned"])
         self.assertEqual(stop["adapter_returncode"], 0)
@@ -215,12 +219,14 @@ owned_run._signal = observe_exit
         sentinel = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"], start_new_session=True)
         self.addCleanup(sentinel.wait, 2)
         self.addCleanup(sentinel.kill)
-        with self.assertRaises(RunFailed), self.run_fixture(mode="leak") as run:
+        with observe_adapter_exit(), self.assertRaises(RunFailed), self.run_fixture(mode="leak") as run:
             pair = wait_event(run, "owned-pair")["identity"]
             child_fd = os.pidfd_open(pair["engine"]["pid"])
             self.addCleanup(os.close, child_fd)
         self.assertTrue(select.select([child_fd], [], [], 0)[0], "detached child still alive")
         result = wait_event(run, "teardown")
+        self.assertIsNone(result["guard_failure"], owned_run.watchdog_detail(run.trace))
+        self.assertEqual(result["adapter_returncode"], 0)
         self.assertTrue(result["cleaned"])
         self.assertEqual([(p["pid"], p["start_ticks"]) for p in result["leaked"]],
                          [(pair["engine"]["pid"], pair["engine"]["start_ticks"])])
