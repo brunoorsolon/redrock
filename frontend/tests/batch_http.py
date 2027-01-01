@@ -489,6 +489,27 @@ def check_sampling_contract(root, protocol):
             assert_finished(remaining, "length", 2, 1, 0)
 
 
+def check_poly_request_seed(root, protocol):
+    sampling = "temperature=0.5 top_k=7"
+    replay = (f">BGEN 0 2 {sampling} seed=17 9707\n" + admission(0, 9707, continues=True, protocol=protocol) +
+              (f">~BGEN 1 1 {sampling} seed=[1-9][0-9]* 1879\n" +
+               admission(1, 1879, finish="length", protocol=protocol)) * 3 +
+              "BT 0 9707\nBDONE 0 2 length 1\n")
+    with batch_server(root, "seed", replay, startup=STARTUP.replace(POLY, protocol)) as (port, _):
+        options = {"temperature": 0.5, "top_k": 7, "top_p": 1, "min_p": 0}
+        with completion(port, [9707], 2, stream=True, seed=17, **options) as peer:
+            stream = events(peer)
+            assert next(texts(stream)) == "Hello"
+            for seed in ({}, {"seed": 0}, {}):
+                assert one(port, [1879], 1, **options, **seed) == " world"
+            remaining = list(stream)
+            assert list(texts(remaining)) == ["Hello"], remaining
+            assert_finished(remaining, "length", 2, 1, 0)
+        seeds = [int(m) for m in re.findall(r"seed=(\d+)", (root / "seed.wire").read_text())]
+        # Do not require uniqueness: independent draws can collide.
+        assert seeds[0] == 17 and len(seeds) == 4 and len(set(seeds[1:])) > 1, seeds
+
+
 def check_admission_cancel(root):
     # While admission is quiet longer than the decode timeout, the active peer is not stalled by definition.
     replay = (">BGEN 0 3 9707\n" + admission(0, 9707, continues=True) +
@@ -775,6 +796,7 @@ cases = [
     *((check_batch_token_or_copy_failure, fault) for fault in ("admission-token", "decode-token", "copy")),
     *((check, protocol) for protocol in (POLY, STRATA, QWEN4)
       for check in (check_overlap, check_sampling_contract, check_decode_and_queue_cancel)),
+    *((check_poly_request_seed, protocol) for protocol in (POLY, QWEN4)),
     *((check_failed_child, "killed", b"batch child", protocol) for protocol in (POLY, STRATA, QWEN4)),
 ]
 with ThreadPoolExecutor(max_workers=4) as pool:

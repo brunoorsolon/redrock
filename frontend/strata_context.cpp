@@ -37,6 +37,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <mutex>
+#include <random>
 #include <set>
 #include <semaphore>
 #include <chrono>
@@ -669,6 +670,18 @@ struct strata_context_impl {
                 if (std::isinf(bias.bias) && bias.bias < 0.0f) bias.bias = -100.0f;
                 if (!std::isfinite(bias.bias)) {
                     send_error(t, "logit_bias must be finite or a token ban", ERROR_TYPE_INVALID_REQUEST);
+                    slot.release();
+                    return;
+                }
+            }
+            // Poly's shared admission RNG only reseeds for a nonzero wire seed.
+            if (batch->protocol != strata_frontend::BatchProtocol::strata_bgen_v1 && sampling.temp > 0.0f &&
+                (sampling.seed == 0 || sampling.seed == LLAMA_DEFAULT_SEED)) {
+                try {
+                    std::random_device entropy;
+                    sampling.seed = std::uniform_int_distribution<uint32_t>{1, LLAMA_DEFAULT_SEED - 1}(entropy);
+                } catch (const std::exception &) {
+                    send_error(t, "could not generate a batch sampling seed", ERROR_TYPE_SERVER);
                     slot.release();
                     return;
                 }
