@@ -8,12 +8,15 @@
 
 #include <atomic>
 #include <cerrno>
+#include <charconv>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -67,6 +70,15 @@ struct EngineLine {
     std::string message;  // ERR text
 };
 
+enum class BatchProtocol { strata_bgen_v1, poly_bgen_v1, poly_qwen4_bgen_v1 };
+
+struct BatchCapacity {
+    BatchProtocol protocol;
+    int requested_slots;
+    int effective_slots;
+    long long context_per_sequence; // independent limit, not a shared token pool
+};
+
 class Engine {
 public:
     Engine() = default;
@@ -75,7 +87,28 @@ public:
     ~Engine() { quit(); }
 
     // fork+exec `executable` with `args` (args[0] is argv[0]). Must be called before any thread exists.
-    bool start(const std::string & executable, const std::vector<std::string> & args, std::string & err) {
+    bool start(const std::string & executable, std::vector<std::string> args, std::string & err, int requested_batch_slots = 0) {
+        ready_ = can_stop_ = busy_ = false;
+        max_context_ = 0;
+        info_.clear();
+        buf_.clear();
+        batch_capacity_.reset();
+        invalid_batch_info_ = false;
+        requested_batch_slots_ = requested_batch_slots;
+        if (requested_batch_slots != 0) {
+            if (requested_batch_slots < 2 || requested_batch_slots > 8) {
+                err = "internal BGEN launch requires 2 to 8 batch slots";
+                return false;
+            }
+            for (const auto & arg : args) {
+                const auto name = arg.substr(0, arg.find('='));
+                if (name == "--batch" || name == "--slots" || name == "--parallel") {
+                    err = "internal BGEN launch conflicts with child option " + arg;
+                    return false;
+                }
+            }
+            args.insert(args.end(), {"--batch", std::to_string(requested_batch_slots)});
+        }
         int to_child[2], from_child[2];
         if (::pipe(to_child) != 0 || ::pipe(from_child) != 0) {
             err = std::string("pipe: ") + std::strerror(errno);
@@ -110,7 +143,8 @@ public:
 
     // Reads start-up lines until READY. Loading a model takes minutes; `timeout_s` bounds the wait (<= 0: forever).
     // `READY <max_context> [stop]`: the context the engine actually allocated (its VRAM plan may lower the request);
-    // `stop` means it honours STOP mid-request. INFO lines land in `info`.
+    // `stop` means it honours STOP mid-request. For internal BGEN opt-in, require the child's protocol marker
+    // and a consistent INFO capacity before publishing readiness.
     bool wait_ready(std::string & err, int timeout_s = 0) {
         const int64_t deadline = timeout_s > 0 ? now_ms() + (int64_t) timeout_s * 1000 : 0;
         std::string line;
@@ -124,7 +158,7 @@ public:
                 }
                 wait_ms = (int) std::min<int64_t>(left, 1000);
             }
-            const int rc = read_line(line, wait_ms);
+            const int rc = read_line(line, wait_ms, requested_batch_slots_ != 0);
             if (rc < 0) {
                 err = "the engine exited before it was ready (its messages are above)";
                 return false;
@@ -133,12 +167,16 @@ public:
                 continue;
             }
             if (line.rfind("READY", 0) == 0) {
-                char stop[16] = {0};
-                long long ctx = 0;
-                std::sscanf(line.c_str(), "READY %lld %15s", &ctx, stop);
-                max_context_ = ctx;
-                can_stop_    = std::strcmp(stop, "stop") == 0;
-                ready_       = true;
+                if (requested_batch_slots_ != 0) {
+                    if (!negotiate_batch(line, err)) return false;
+                } else {
+                    char stop[16] = {0};
+                    long long ctx = 0;
+                    std::sscanf(line.c_str(), "READY %lld %15s", &ctx, stop);
+                    max_context_ = ctx;
+                    can_stop_ = std::strcmp(stop, "stop") == 0;
+                }
+                ready_ = true;
                 return true;
             }
             if (line.rfind("INFO ", 0) == 0) {
@@ -252,6 +290,7 @@ public:
     bool ready() const { return ready_; }
     bool can_stop() const { return can_stop_; }
     long long max_context() const { return max_context_; }
+    std::optional<BatchCapacity> batch_capacity() const { return alive_ ? batch_capacity_ : std::nullopt; }
     const std::map<std::string, std::string> & info() const { return info_; }
     pid_t pid() const { return pid_; }
 
@@ -262,6 +301,49 @@ public:
     }
 
 private:
+    template <typename Int>
+    static bool parse_decimal(const std::string & text, Int & value) {
+        const auto end = text.data() + text.size();
+        const auto result = std::from_chars(text.data(), end, value);
+        return result.ec == std::errc{} && result.ptr == end && value >= 0;
+    }
+
+    bool negotiate_batch(const std::string & line, std::string & err) {
+        std::istringstream ready(line);
+        std::string tag, context, stop, marker, extra;
+        if (!(ready >> tag >> context >> stop >> marker) || tag != "READY" || stop != "stop" || ready >> extra) {
+            err = "batch opt-in refused: expected an explicit BGEN READY record";
+            return false;
+        }
+        BatchProtocol protocol;
+        if (marker == "batch=strata-bgen-v1") protocol = BatchProtocol::strata_bgen_v1;
+        else if (marker == "batch=poly-bgen-v1") protocol = BatchProtocol::poly_bgen_v1;
+        else if (marker == "batch=poly-qwen4-bgen-v1") protocol = BatchProtocol::poly_qwen4_bgen_v1;
+        else {
+            err = "batch opt-in refused: unsupported child batch protocol";
+            return false;
+        }
+        const auto ctx_info = info_.find("context");
+        const auto slots_info = info_.find("batch_slots");
+        long long ctx = 0, info_ctx = 0;
+        int slots = 0;
+        if (invalid_batch_info_ || ctx_info == info_.end() || slots_info == info_.end() ||
+            !parse_decimal(context, ctx) || ctx <= 0 || !parse_decimal(ctx_info->second, info_ctx) || ctx != info_ctx ||
+            !parse_decimal(slots_info->second, slots) || slots > requested_batch_slots_) {
+            err = "batch opt-in refused: malformed or contradictory startup capacity";
+            return false;
+        }
+        if (slots < 2) {
+            err = "batch opt-in refused: engine admitted " + std::to_string(slots) + " of " +
+                  std::to_string(requested_batch_slots_) + " requested slots (at least two required)";
+            return false;
+        }
+        max_context_ = ctx;
+        can_stop_ = true;
+        batch_capacity_ = BatchCapacity{protocol, requested_batch_slots_, slots, ctx};
+        return true;
+    }
+
     bool send(const std::string & s) {
         if (in_fd_ < 0) {
             return false;
@@ -282,7 +364,7 @@ private:
     }
 
     // 1: a line; 0: timeout; -1: EOF/error
-    int read_line(std::string & line, int timeout_ms) {
+    int read_line(std::string & line, int timeout_ms, bool require_newline = false) {
         const int64_t deadline = now_ms() + timeout_ms;
         while (true) {
             const size_t nl = buf_.find('\n');
@@ -317,7 +399,7 @@ private:
             }
             if (n <= 0) {
                 // EOF: the engine closed stdout. Hand out what is buffered without a newline, then -1.
-                if (!buf_.empty()) {
+                if (!require_newline && !buf_.empty()) {
                     line.swap(buf_);
                     buf_.clear();
                     return 1;
@@ -336,8 +418,13 @@ private:
             const size_t j = kv.find(' ', i);
             const std::string tok = kv.substr(i, j == std::string::npos ? std::string::npos : j - i);
             const size_t eq = tok.find('=');
+            const std::string key = tok.substr(0, eq);
+            if (requested_batch_slots_ != 0 && (key == "context" || key == "batch_slots") &&
+                (eq == std::string::npos || info_.count(key) != 0)) {
+                invalid_batch_info_ = true;
+            }
             if (eq != std::string::npos) {
-                info_[tok.substr(0, eq)] = tok.substr(eq + 1);
+                info_[key] = tok.substr(eq + 1);
             }
             if (j == std::string::npos) break;
             i = j + 1;
@@ -387,6 +474,9 @@ private:
     bool can_stop_  = false;
     long long max_context_ = 0;
     std::map<std::string, std::string> info_;
+    int requested_batch_slots_ = 0;
+    bool invalid_batch_info_ = false;
+    std::optional<BatchCapacity> batch_capacity_;
 };
 
 } // namespace strata_frontend

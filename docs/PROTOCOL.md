@@ -64,7 +64,7 @@ These inherited commands are not a portable capability promise and are not exerc
 | --- | --- |
 | `SAVE <path>` / `RESTORE <path>` | `strata` disk sessions, between requests. Replies are `SAVED <tokens> <bytes> <ms>` or `RESTORED <tokens> <bytes> <ms>`, or `SERR <invalid\|storage\|memory\|io> <published 0\|1> <reason>`. These are not ordinary `DONE`/`ERR` replies; the published flag matters to storage recovery. See the disk-session handling in `generate.cpp` and [conversation_file.hpp](../include/strata/core/conversation_file.hpp) before use. |
 | `VRAM [reserve_mib]` | `strata` and `strata-poly` expert-cache resizing between requests; success is `VRAM key=value ...`, refusal is `ERR ...`. This is not a model-switch command. |
-| `BGEN`, `BGENI`, `BSTOP`, `BYIELD`, `BT`, `BDONE`, etc. | Engine-specific batch interfaces. They are outside this single-request contract; their presence in source does not establish concurrent-request support in the retained HTTP adapter. |
+| `BGEN`, `BGENI`, `BSTOP`, `BYIELD`, `BT`, `BDONE`, etc. | Engine-specific batch interfaces outside this single-request contract. See [retained variants and internal startup negotiation](BATCHING.md); the HTTP adapter still does not route batch requests. |
 
 ## Source and offline verification
 

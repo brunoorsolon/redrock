@@ -57,6 +57,10 @@ Real-device downstream corrections preserve unit-scale FP8 signed zeros and rest
 
 `src/ik2/ik2_fatal.hpp` takes the exit from UnbiasedStrata [`9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56`](https://github.com/robertkarl/UnbiasedStrata/commit/9bcb4cafe3fbbd3f42e513e5c505ac95a6a04d56): a failed GPU or BLAS call and `die()` flush stdout and stderr, then leave with `_Exit(1)`, because `std::exit` waits forever for the stdin lock that the serving thread holds. Redrock moves these paths out of `ik2_main.cu` so that `tests/ik2_fatal_test.cpp` can run them without a GPU. The [Inkling qualification](docs/INKLING_MINI_HIP.md) still covers only the binary it tested; a build with this change is not qualified. The [2026-12-22 check](#2026-12-22-unbiasedstrata-9f7519284445bc-issue-66) covers the rest of the range.
 
+### Internal BGEN startup negotiation (issue #176)
+
+Redrock retains the Strata, PolyStrata and Qwen4 batch loops already present in v1.3.1. The local startup markers distinguish their wire variants; the two Poly runners bound the advertised slots by the existing decode step width. The [source inventory and handshake contract](docs/BATCHING.md) cite the pinned upstream server checks and explain the distinct RID protocols, per-sequence limits and release backend coverage. No upstream or dependency pin advances, and no new hardware result is claimed.
+
 ### Qwen4 engine import (issue #59)
 
 On 2026-12-21 Redrock adopted the upstream Qwen4 engine for HIP `gfx1201` and CUDA `86`. For this engine only, that replaces #21's rule against importing a whole upstream tree. The engine reads the model's shape from the GGUF file, so Redrock's own rewrite of the Qwen4 kernels (#33, #36, #37, #38 and #39) is no longer needed.

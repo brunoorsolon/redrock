@@ -15,8 +15,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <tuple>
 #include <vector>
 
+using strata_frontend::BatchProtocol;
 using strata_frontend::Engine;
 using strata_frontend::EngineLine;
 
@@ -61,6 +63,66 @@ static bool start(Engine & e, const std::string & script, const std::vector<std:
     for (auto & kv : env) ::unsetenv(kv.first.c_str());
     if (!ok) std::fprintf(stderr, "start: %s\n", err.c_str());
     return ok;
+}
+
+static void check_batch_startup(const std::string & script) {
+    Engine e;
+    std::string err;
+    const auto launch = [&](int requested, const std::string & startup) {
+        ::setenv("FAKE_STARTUP", startup.c_str(), 1);
+        ::setenv("FAKE_BATCH_ARG", requested ? std::to_string(requested).c_str() : "", 1);
+        err.clear();
+        const bool ok = e.start(script, {script}, err, requested) && e.wait_ready(err, 2);
+        ::unsetenv("FAKE_STARTUP");
+        ::unsetenv("FAKE_BATCH_ARG");
+        return ok;
+    };
+    const std::string info = "INFO context=3072 batch_slots=4\n";
+    const std::string ready = "READY 3072 stop batch=strata-bgen-v1\n";
+    CHECK(launch(0, info + ready)); // unsolicited advertisement does not change a serial launch
+    CHECK(e.ready() && e.can_stop() && e.max_context() == 3072 && !e.batch_capacity());
+    CHECK(e.send_request("GEN 1", {33}));
+    CHECK(run(e).tokens == std::vector<int32_t>{33});
+    e.quit();
+
+    for (const auto & [tag, protocol, requested] : {
+            std::tuple{"strata-bgen-v1", BatchProtocol::strata_bgen_v1, 4},
+            std::tuple{"poly-bgen-v1", BatchProtocol::poly_bgen_v1, 6},
+            std::tuple{"poly-qwen4-bgen-v1", BatchProtocol::poly_qwen4_bgen_v1, 8}}) {
+        CHECK(launch(requested, info + "READY 3072 stop batch=" + tag + "\n"));
+        const auto batch = e.batch_capacity();
+        CHECK(e.ready() && e.can_stop() && e.max_context() == 3072);
+        CHECK(batch && batch->protocol == protocol && batch->requested_slots == requested &&
+              batch->effective_slots == 4 && batch->context_per_sequence == 3072);
+        e.quit();
+        CHECK(!e.batch_capacity());
+    }
+
+    const auto reject = [&](const std::string & startup, const std::string & why) {
+        CHECK(!launch(4, startup));
+        CHECK(!e.ready() && !e.batch_capacity() && e.max_context() == 0);
+        CHECK(err.find(why) != std::string::npos);
+        e.quit();
+    };
+    reject("INFO context=3072 batch_slots=0\n" + ready, "0 of 4");
+    reject("INFO context=3072 batch_slots=1\n" + ready, "1 of 4");
+    reject(info + "READY 3072 stop\n", "explicit BGEN READY"); // legacy, even if it reports slots
+    reject(info + "READY 3072 stop multi=4\n", "unsupported child batch protocol");
+    reject(info + "READY 3072 stop batch=unknown\n", "unsupported child batch protocol");
+    reject(info + "READY 3072 stop batch=strata-bgen-v1 multi=4\n", "explicit BGEN READY");
+    reject(info + "READY 3072oops stop batch=strata-bgen-v1\n", "malformed or contradictory");
+    reject(info + "READY 3012 stop batch=strata-bgen-v1\n", "malformed or contradictory");
+    reject(info + "INFO batch_slots=3\n" + ready, "malformed or contradictory");
+    reject("INFO context=3072 batch_slots=5\n" + ready, "malformed or contradictory");
+    reject("INFO context=3072 batch_slots=99999999999999999999\n" + ready, "malformed or contradictory");
+    reject("INFO context=3072 batch_slots\n" + ready, "malformed or contradictory");
+    reject(ready, "malformed or contradictory");
+    reject(info + "ERR allocation failed\n" + ready, "allocation failed");
+    reject(info + "FATAL startup broke\n", "FATAL startup broke");
+    reject(info + "READY 3072 stop batch=strata-bgen-v1", "exited before it was ready");
+    CHECK(!e.start(script, {script}, err, 1) && err.find("2 to 8") != std::string::npos);
+    CHECK(!e.start(script, {script, "--slots", "3"}, err, 4) && err.find("conflicts") != std::string::npos);
+    CHECK(launch(4, info + ready)); // a fresh child can negotiate after failed startup
 }
 
 int main(int argc, char ** argv) {
@@ -156,7 +218,10 @@ int main(int argc, char ** argv) {
         e.quit();
     }
 
+    // The adapter ignores SIGPIPE globally; startup failure also exercises writing QUIT to a dead child.
+    std::signal(SIGPIPE, SIG_IGN);
+    check_batch_startup(script);
     if (failures) { std::fprintf(stderr, "%d failure(s)\n", failures); return 1; }
-    std::printf("engine_test: 7 cases passed\n");
+    std::printf("engine_test: serial lifecycle and batch startup cases passed\n");
     return 0;
 }

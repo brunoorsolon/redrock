@@ -1488,7 +1488,7 @@ strata_context::strata_context() : impl(std::make_unique<strata_context_impl>())
 strata_context::~strata_context() = default;
 
 bool strata_context::start_engine(const common_params & params, const std::string & engine_exe,
-                                  const std::vector<std::string> & engine_args, std::string & err) {
+                                  const std::vector<std::string> & engine_args, std::string & err, int requested_batch_slots) {
     impl->params      = params;
     impl->engine_exe  = engine_exe;
     impl->engine_args = engine_args;
@@ -1586,7 +1586,7 @@ bool strata_context::start_engine(const common_params & params, const std::strin
     for (const auto & a : engine_args) {
         argv.push_back(a);
     }
-    return impl->engine.start(engine_exe, argv, err);
+    return impl->engine.start(engine_exe, std::move(argv), err, requested_batch_slots);
 }
 
 void strata_context::set_picture_cache(size_t entries, size_t bytes) {
@@ -1756,6 +1756,10 @@ bool strata_context::load(common_params & params, std::string & err) {
     if (!I.engine.wait_ready(eerr, /* timeout_s */ 3600)) {
         err = "engine: " + eerr;
         return false;
+    }
+    if (const auto batch = I.engine.batch_capacity()) {
+        LOG_INF("engine batch capacity: %d requested, %d admitted; %lld context per sequence\n",
+                batch->requested_slots, batch->effective_slots, batch->context_per_sequence);
     }
     const auto & info = I.engine.info();
     I.engine_is_inkling_metal = info.count("engine_kind") && info.at("engine_kind") == "inkling-metal";

@@ -1299,7 +1299,8 @@ bool session_file(Session& ss, bool save, const std::string& name, bool batch) {
 
 int serve(Session& ss) {
     Engine& engine = ss.engine;
-    std::vector<Slot> slots((size_t) engine.sequences() - 1);
+    // A decode step must be able to advance every advertised slot together.
+    std::vector<Slot> slots((size_t) std::min(engine.sequences() - 1, engine.max_rows()));
     if (!ss.pinned.empty()) {
         // A file that cannot be used is named and the engine starts without it: the first request that brings the
         // prompt reads it then.
@@ -1336,7 +1337,7 @@ int serve(Session& ss) {
                 engine.threads(), (long long) ss.flags.o.park_mib, ss.flags.o.park_slots, ss.flags.min_free_mib,
                 engine.reserve_mib(), (long long) engine.vram_free_mib(), (int) slots.size(),
                 !slots.empty() && engine.co_reads() ? 1 : 0, (long long) ss.kept.pinned_tokens(), ss.kept.pinned_count());
-    std::printf("READY %d stop\n", engine.max_context());
+    std::printf("READY %d stop%s\n", engine.max_context(), slots.empty() ? "" : " batch=poly-qwen4-bgen-v1");
     std::fflush(stdout);
     // READY goes to the server alone: without this line the log of an engine that waits for its first request ends
     // where the log of one that hangs before READY does (#195)
