@@ -597,14 +597,15 @@ struct Slot {
 
 int serve(Session& ss) {
     Engine& engine = ss.engine;
-    std::vector<Slot> slots((size_t) engine.sequences() - 1);
+    // A decode step must be able to advance every advertised slot together.
+    std::vector<Slot> slots((size_t) std::min(engine.sequences() - 1, engine.max_rows()));
     std::printf("INFO context=%d expert_slots=%d expert_cache_mib=%lld pool_workers=%d conversation_cache_mib=%lld "
                 "conversation_cache_slots=%d conversation_cache_min_free_mib=%lld vram_free_mib=%lld vram_elastic=1 "
                 "batch_slots=%d engine=" STRATA_VERSION "\n",
                 engine.max_context(), engine.cached_experts(), (long long) (engine.cached_gib() * 1024.0),
                 engine.threads(), (long long) ss.flags.o.park_mib, ss.flags.o.park_slots, ss.flags.min_free_mib,
                 (long long) engine.vram_free_mib(), (int) slots.size());
-    std::printf("READY %d stop\n", engine.max_context());
+    std::printf("READY %d stop%s\n", engine.max_context(), slots.empty() ? "" : " batch=poly-bgen-v1");
     std::fflush(stdout);
 
     static Lines lines;   // its thread may still be in a read when this function returns
